@@ -1,0 +1,538 @@
+export const PERMISSIONS = {
+	ALL: {
+		value: 'all',
+		description: 'All application permissions',
+		isAdminOnly: true,
+	},
+	USERS_CREATE: {
+		value: 'users.create',
+		description: 'Create a new user',
+		isAdminOnly: true,
+	},
+	USERS_UPDATE: {
+		value: 'users.update',
+		description: 'Update a user',
+		isAdminOnly: true,
+	},
+	USERS_VIEW: {
+		value: 'users.view',
+		description: 'View users',
+		isAdminOnly: false,
+	},
+	USERS_TOGGLE_STATUS: {
+		value: 'users.toggleStatus',
+		description: 'Toggle user status (activate/deactivate)',
+		isAdminOnly: true,
+	},
+
+	// currency permissions
+	CURRENCY_VIEW: {
+		value: 'currency.view',
+		description: 'View currencies',
+		isAdminOnly: false,
+	},
+	CURRENCY_IMPORT: {
+		value: 'currency.import',
+		description: 'Import currencies',
+		isAdminOnly: false,
+	},
+	CURRENCY_CREATE: {
+		value: 'currency.create',
+		description: 'Create a new currency',
+		isAdminOnly: false,
+	},
+	CURRENCY_UPDATE: {
+		value: 'currency.update',
+		description: 'Update a currency',
+		isAdminOnly: false,
+	},
+	CURRENCY_DELETE: {
+		value: 'currency.delete',
+		description: 'Delete a currency',
+		isAdminOnly: false,
+	},
+	CURRENCY_EXPORT: {
+		value: 'currency.export',
+		description: 'Export currencies',
+		isAdminOnly: false,
+	},
+
+	// pay-terms permissions
+	PAY_TERMS_VIEW: {
+		value: 'pay-terms.view',
+		description: 'View payment terms',
+		isAdminOnly: false,
+	},
+	PAY_TERMS_CREATE: {
+		value: 'pay-terms.create',
+		description: 'Create a payment term',
+		isAdminOnly: false,
+	},
+	PAY_TERMS_UPDATE: {
+		value: 'pay-terms.update',
+		description: 'Update a payment term',
+		isAdminOnly: false,
+	},
+	PAY_TERMS_DELETE: {
+		value: 'pay-terms.delete',
+		description: 'Delete a payment term',
+		isAdminOnly: false,
+	},
+	PAY_TERMS_IMPORT: {
+		value: 'pay-terms.import',
+		description: 'Import payment terms',
+		isAdminOnly: false,
+	},
+	PAY_TERMS_EXPORT: {
+		value: 'pay-terms.export',
+		description: 'Export payment terms',
+		isAdminOnly: false,
+	},
+
+	// uom permissions
+	UOM_VIEW: {
+		value: 'uom.view',
+		description: 'View UOMs',
+		isAdminOnly: false,
+	},
+	UOM_IMPORT: {
+		value: 'uom.import',
+		description: 'Import UOMs',
+		isAdminOnly: false,
+	},
+	UOM_CREATE: {
+		value: 'uom.create',
+		description: 'Create a new UOM',
+		isAdminOnly: false,
+	},
+	UOM_UPDATE: {
+		value: 'uom.update',
+		description: 'Update a UOM',
+		isAdminOnly: false,
+	},
+	UOM_DELETE: {
+		value: 'uom.delete',
+		description: 'Delete a UOM',
+		isAdminOnly: false,
+	},
+	UOM_EXPORT: {
+		value: 'uom.export',
+		description: 'Export UOMs',
+		isAdminOnly: false,
+	},
+
+	// document-types permissions
+	DOCUMENT_TYPES_VIEW: {
+		value: 'document-types.view',
+		description: 'View document types',
+		isAdminOnly: false,
+	},
+	DOCUMENT_TYPES_CREATE: {
+		value: 'document-types.create',
+		description: 'Create a new document type',
+		isAdminOnly: false,
+	},
+	DOCUMENT_TYPES_UPDATE: {
+		value: 'document-types.update',
+		description: 'Update a document type',
+		isAdminOnly: false,
+	},
+	DOCUMENT_TYPES_DELETE: {
+		value: 'document-types.delete',
+		description: 'Delete a document type',
+		isAdminOnly: false,
+	},
+	DOCUMENT_TYPES_EXPORT: {
+		value: 'document-types.export',
+		description: 'Export document types',
+		isAdminOnly: false,
+	},
+	DOCUMENT_TYPES_IMPORT: {
+		value: 'document-types.import',
+		description: 'Import document types',
+		isAdminOnly: false,
+	},
+
+	// container-types permissions
+	CONTAINER_TYPES_VIEW: {
+		value: 'container-types.view',
+		description: 'View container types',
+		isAdminOnly: false,
+	},
+	CONTAINER_TYPES_CREATE: {
+		value: 'container-types.create',
+		description: 'Create a new container type',
+		isAdminOnly: false,
+	},
+	CONTAINER_TYPES_UPDATE: {
+		value: 'container-types.update',
+		description: 'Update a container type',
+		isAdminOnly: false,
+	},
+	CONTAINER_TYPES_DELETE: {
+		value: 'container-types.delete',
+		description: 'Delete a container type',
+		isAdminOnly: false,
+	},
+	CONTAINER_TYPES_EXPORT: {
+		value: 'container-types.export',
+		description: 'Export container types',
+		isAdminOnly: false,
+	},
+	CONTAINER_TYPES_IMPORT: {
+		value: 'container-types.import',
+		description: 'Import container types',
+		isAdminOnly: false,
+	},
+
+	// airlines permissions
+	AIRLINES_VIEW: {
+		value: 'airlines.view',
+		description: 'View airlines',
+		isAdminOnly: false,
+	},
+	AIRLINES_CREATE: {
+		value: 'airlines.create',
+		description: 'Create a new airline',
+		isAdminOnly: false,
+	},
+	AIRLINES_UPDATE: {
+		value: 'airlines.update',
+		description: 'Update an airline',
+		isAdminOnly: false,
+	},
+	AIRLINES_DELETE: {
+		value: 'airlines.delete',
+		description: 'Delete an airline',
+		isAdminOnly: false,
+	},
+	AIRLINES_EXPORT: {
+		value: 'airlines.export',
+		description: 'Export airlines',
+		isAdminOnly: false,
+	},
+	AIRLINES_IMPORT: {
+		value: 'airlines.import',
+		description: 'Import airlines',
+		isAdminOnly: false,
+	},
+
+	// carton permissions
+	CARTONS_VIEW: {
+		value: 'cartons.view',
+		description: 'View cartons',
+		isAdminOnly: false,
+	},
+	CARTONS_CREATE: {
+		value: 'cartons.create',
+		description: 'Create a new carton',
+		isAdminOnly: false,
+	},
+	CARTONS_UPDATE: {
+		value: 'cartons.update',
+		description: 'Update a carton',
+		isAdminOnly: false,
+	},
+	CARTONS_DELETE: {
+		value: 'cartons.delete',
+		description: 'Delete a carton',
+		isAdminOnly: false,
+	},
+	CARTONS_IMPORT: {
+		value: 'cartons.import',
+		description: 'Import cartons from file',
+		isAdminOnly: false,
+	},
+
+	// permits permissions
+	PERMITS_VIEW: {
+		value: 'permits.view',
+		description: 'View permits',
+		isAdminOnly: false,
+	},
+	PERMITS_CREATE: {
+		value: 'permits.create',
+		description: 'Create a new permit',
+		isAdminOnly: false,
+	},
+	PERMITS_UPDATE: {
+		value: 'permits.update',
+		description: 'Update a permit',
+		isAdminOnly: false,
+	},
+	PERMITS_DELETE: {
+		value: 'permits.delete',
+		description: 'Delete a permit',
+		isAdminOnly: false,
+	},
+
+	// exemptions permissions
+	EXEMPTIONS_VIEW: {
+		value: 'exemptions.view',
+		description: 'View exemptions',
+		isAdminOnly: false,
+	},
+	EXEMPTIONS_CREATE: {
+		value: 'exemptions.create',
+		description: 'Create a new exemption',
+		isAdminOnly: false,
+	},
+	EXEMPTIONS_UPDATE: {
+		value: 'exemptions.update',
+		description: 'Update an exemption',
+		isAdminOnly: false,
+	},
+	EXEMPTIONS_DELETE: {
+		value: 'exemptions.delete',
+		description: 'Delete an exemption',
+		isAdminOnly: false,
+	},
+
+	// designation permissions
+	DESIGNATIONS_VIEW: {
+		value: 'designations.view',
+		description: 'View designations',
+		isAdminOnly: false,
+	},
+	DESIGNATIONS_CREATE: {
+		value: 'designations.create',
+		description: 'Create a new designation',
+		isAdminOnly: true,
+	},
+	DESIGNATIONS_UPDATE: {
+		value: 'designations.update',
+		description: 'Update a designation',
+		isAdminOnly: true,
+	},
+
+	// ports and airports permissions
+	PORTS_AND_AIRPORTS_VIEW: {
+		value: 'portsAndAirports.view',
+		description: 'View ports and airports',
+		isAdminOnly: false,
+	},
+	PORTS_AND_AIRPORTS_IMPORT: {
+		value: 'portsAndAirports.import',
+		description: 'Import ports and airports',
+		isAdminOnly: false,
+	},
+	PORTS_AND_AIRPORTS_EXPORT: {
+		value: 'portsAndAirports.export',
+		description: 'Export ports and airports',
+		isAdminOnly: false,
+	},
+	PORTS_AND_AIRPORTS_CREATE: {
+		value: 'portsAndAirports.create',
+		description: 'Create a new port or airport',
+		isAdminOnly: false,
+	},
+	PORTS_AND_AIRPORTS_UPDATE: {
+		value: 'portsAndAirports.update',
+		description: 'Update a port or airport',
+		isAdminOnly: false,
+	},
+	PORTS_AND_AIRPORTS_DELETE: {
+		value: 'portsAndAirports.delete',
+		description: 'Delete a port or airport',
+		isAdminOnly: false,
+	},
+
+	// categories permissions
+	CATEGORIES_VIEW: {
+		value: 'categories.view',
+		description: 'View categories',
+		isAdminOnly: false,
+	},
+	CATEGORIES_EXPORT: {
+		value: 'categories.export',
+		description: 'Export categories',
+		isAdminOnly: false,
+	},
+	CATEGORIES_CREATE: {
+		value: 'categories.create',
+		description: 'Create a new category',
+		isAdminOnly: false,
+	},
+	CATEGORIES_UPDATE: {
+		value: 'categories.update',
+		description: 'Update a category',
+		isAdminOnly: false,
+	},
+	CATEGORIES_DELETE: {
+		value: 'categories.delete',
+		description: 'Delete a category',
+		isAdminOnly: false,
+	},
+
+	// organisations permissions
+	ORGANISATIONS_VIEW: {
+		value: 'organisations.view',
+		description: 'View organisations',
+		isAdminOnly: false,
+	},
+	ORGANISATIONS_EXPORT: {
+		value: 'organisations.export',
+		description: 'Export organisations',
+		isAdminOnly: false,
+	},
+	ORGANISATIONS_CREATE: {
+		value: 'organisations.create',
+		description: 'Create a new organisation',
+		isAdminOnly: false,
+	},
+	ORGANISATIONS_UPDATE: {
+		value: 'organisations.update',
+		description: 'Update an organisation',
+		isAdminOnly: false,
+	},
+	ORGANISATIONS_DELETE: {
+		value: 'organisations.delete',
+		description: 'Delete an organisation',
+		isAdminOnly: false,
+	},
+
+	// items permissions
+	ITEMS_VIEW: {
+		value: 'items.view',
+		description: 'View items',
+		isAdminOnly: false,
+	},
+	ITEMS_CREATE: {
+		value: 'items.create',
+		description: 'Create a new item',
+		isAdminOnly: false,
+	},
+	ITEMS_UPDATE: {
+		value: 'items.update',
+		description: 'Update an item',
+		isAdminOnly: false,
+	},
+	ITEMS_APPROVE: {
+		value: 'items.approve',
+		description: 'Approve an item',
+		isAdminOnly: false,
+	},
+	ITEMS_REJECT: {
+		value: 'items.reject',
+		description: 'Reject an item',
+		isAdminOnly: false,
+	},
+	ITEMS_DELETE: {
+		value: 'items.delete',
+		description: 'Delete an item',
+		isAdminOnly: false,
+	},
+	ITEMS_EXPORT: {
+		value: 'items.export',
+		description: 'Export items',
+		isAdminOnly: false,
+	},
+
+	// supplier permissions
+	SUPPLIERS_VIEW: {
+		value: 'suppliers.view',
+		description: 'View suppliers',
+		isAdminOnly: false,
+	},
+	SUPPLIERS_EXPORT: {
+		value: 'suppliers.export',
+		description: 'Export suppliers',
+		isAdminOnly: false,
+	},
+	SUPPLIERS_CREATE: {
+		value: 'suppliers.create',
+		description: 'Create a new supplier',
+		isAdminOnly: false,
+	},
+	SUPPLIERS_UPDATE: {
+		value: 'suppliers.update',
+		description: 'Update a supplier',
+		isAdminOnly: false,
+	},
+
+	// requisition permissions
+	REQUESTS_VIEW: {
+		value: 'requests.view',
+		description: 'View and submit requisitions',
+		isAdminOnly: false,
+	},
+	REQUESTS_EDIT: {
+		value: 'requests.edit',
+		description: 'Edit a requisition',
+		isAdminOnly: false,
+	},
+	REQUESTS_WITHDRAW: {
+		value: 'requests.withdraw',
+		description: 'Withdraw a requisition',
+		isAdminOnly: false,
+	},
+	REQUESTS_CREATE: {
+		value: 'requests.create',
+		description: 'Create a new requisition',
+		isAdminOnly: false,
+	},
+	REQUESTS_APPROVE: {
+		value: 'requests.approve',
+		description: 'Approve a requisition at its current stage',
+		isAdminOnly: false,
+	},
+	REQUESTS_REJECT: {
+		value: 'requests.reject',
+		description: 'Reject a requisition at its current stage',
+		isAdminOnly: false,
+	},
+
+	// rfq permissions
+	RFQ_VIEW: {
+		value: 'rfq.view',
+		description: 'View RFQs and sourcing matrix',
+		isAdminOnly: false,
+	},
+	RFQ_MANAGE: {
+		value: 'rfq.manage',
+		description: 'Create RFQ, send to suppliers, and log quotes',
+		isAdminOnly: false,
+	},
+	RFQ_APPROVE: {
+		value: 'rfq.approve',
+		description: 'Approve or reject supplier awards as Purchase Head',
+		isAdminOnly: false,
+	},
+
+	// po permissions
+	PO_VIEW: {
+		value: 'po.view',
+		description: 'View POs',
+		isAdminOnly: false,
+	},
+	PO_CREATE: {
+		value: 'po.create',
+		description: 'Create a new PO',
+		isAdminOnly: false,
+	},
+	PO_UPDATE: {
+		value: 'po.update',
+		description: 'Update a PO',
+		isAdminOnly: false,
+	},
+	PO_DELETE: {
+		value: 'po.delete',
+		description: 'Delete a PO',
+		isAdminOnly: false,
+	},
+	PO_APPROVE: {
+		value: 'po.approve',
+		description: 'Approve a PO',
+		isAdminOnly: false,
+	},
+	PO_REJECT: {
+		value: 'po.reject',
+		description: 'Reject a PO',
+		isAdminOnly: false,
+	},
+	GRN_CREATE: {
+		value: 'grn.create',
+		description: 'Record a GRN for a PO',
+		isAdminOnly: false,
+	},
+};

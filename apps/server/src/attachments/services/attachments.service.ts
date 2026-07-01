@@ -1,0 +1,289 @@
+import {
+	BadRequestException,
+	Injectable,
+	InternalServerErrorException,
+	NotFoundException,
+} from '@nestjs/common';
+import type { RequisitionAttachment } from '@repo/db';
+import { S3Service } from 'src/aws/services/s3.service';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { v4 as uuid } from 'uuid';
+
+@Injectable()
+export class AttachmentsService {
+	constructor(
+		private readonly prisma: PrismaService,
+		private readonly s3: S3Service
+	) {}
+
+	private static readonly MAX_FILES_PER_ITEM = 5;
+
+	async uploadRequisitionAttachments(params: {
+		requisitionId: string;
+		files: Express.Multer.File[];
+		itemIds: (string | null)[];
+	}) {
+		const { requisitionId, files, itemIds } = params;
+
+		const requisition = await this.prisma.requisition.findUnique({
+			where: { id: requisitionId },
+			select: { id: true },
+		});
+
+		if (!requisition) {
+			throw new NotFoundException('Requisition not found');
+		}
+
+		// Check per-item file count limits
+		const newCountsByItem = new Map<string | null, number>();
+		for (const itemId of itemIds) {
+			newCountsByItem.set(itemId, (newCountsByItem.get(itemId) ?? 0) + 1);
+		}
+
+		for (const [itemId, newCount] of newCountsByItem) {
+			const existingCount = await this.prisma.requisitionAttachment.count({
+				where: { requisitionId, itemId },
+			});
+			if (existingCount + newCount > AttachmentsService.MAX_FILES_PER_ITEM) {
+				throw new BadRequestException(
+					`Max ${AttachmentsService.MAX_FILES_PER_ITEM} files per item. ${itemId ? `Item ${itemId}` : 'Requisition level'} already has ${existingCount}.`
+				);
+			}
+		}
+
+		const results: RequisitionAttachment[] = [];
+
+		for (let i = 0; i < files.length; i++) {
+			const file = files[i];
+			const itemId = itemIds[i] ?? null;
+			const ext = file.originalname.split('.').pop() ?? '';
+			const fileName = `${uuid()}.${ext}`;
+			const folder = itemId
+				? `requisitions/${requisitionId}/items/${itemId}`
+				: `requisitions/${requisitionId}`;
+
+			const { key, url } = await this.s3.uploadFile(file, folder, fileName);
+
+			const attachment = await this.prisma.requisitionAttachment.create({
+				data: {
+					requisitionId,
+					itemId,
+					type: file.mimetype,
+					url,
+					key,
+					name: file.originalname,
+				},
+			});
+
+			results.push(attachment);
+		}
+
+		return results;
+	}
+
+	async uploadOrganisationDocument(params: {
+		organisationId: string;
+		field: 'headerUrl' | 'footerUrl' | 'stampUrl';
+		file: Express.Multer.File;
+	}) {
+		const { organisationId, field, file } = params;
+
+		const org = await this.prisma.organisation.findUnique({
+			where: { id: organisationId },
+			select: { id: true, [field]: true },
+		});
+
+		if (!org) {
+			throw new NotFoundException('Organisation not found');
+		}
+
+		const oldUrl = (org as Record<string, unknown>)[field] as string | null;
+
+		const ext = file.originalname.split('.').pop() ?? '';
+		const fileName = `${uuid()}.${ext}`;
+		const { url, key: newKey } = await this.s3.uploadFile(
+			file,
+			`organisations/${organisationId}`,
+			fileName
+		);
+
+		try {
+			await this.prisma.organisation.update({
+				where: { id: organisationId },
+				data: { [field]: url },
+			});
+		} catch (error) {
+			await this.s3.deleteFile(newKey).catch(() => {});
+			throw error;
+		}
+
+		// Delete old file only after successful upload + DB save
+		if (oldUrl) {
+			const oldKey = this.extractKeyFromUrl(oldUrl);
+			if (oldKey) {
+				await this.s3.deleteFile(oldKey).catch(() => {});
+			}
+		}
+
+		return { url };
+	}
+
+	async deleteOrganisationDocument(params: {
+		organisationId: string;
+		field: 'headerUrl' | 'footerUrl' | 'stampUrl';
+	}) {
+		const { organisationId, field } = params;
+
+		const org = await this.prisma.organisation.findUnique({
+			where: { id: organisationId },
+			select: { [field]: true },
+		});
+
+		if (!org) {
+			throw new NotFoundException('Organisation not found');
+		}
+
+		const url = (org as Record<string, unknown>)[field] as string | null;
+		if (url) {
+			const key = this.extractKeyFromUrl(url);
+			if (key) {
+				await this.s3.deleteFile(key);
+			}
+		}
+
+		await this.prisma.organisation.update({
+			where: { id: organisationId },
+			data: { [field]: null },
+		});
+
+		return { message: 'Document removed' };
+	}
+
+	private extractKeyFromUrl(url: string): string | null {
+		try {
+			const u = new URL(url);
+			return u.pathname.startsWith('/') ? u.pathname.slice(1) : u.pathname;
+		} catch {
+			return null;
+		}
+	}
+
+	async deleteRequisitionAttachments(params: {
+		requisitionId: string;
+		documentIds: string[];
+	}) {
+		const { requisitionId, documentIds } = params;
+
+		const attachments = await this.prisma.requisitionAttachment.findMany({
+			where: {
+				id: { in: documentIds },
+				requisitionId,
+			},
+			select: { id: true, key: true },
+		});
+
+		if (attachments.length !== documentIds.length) {
+			const foundIds = new Set(attachments.map((a) => a.id));
+			const missing = documentIds.filter((id) => !foundIds.has(id));
+			throw new BadRequestException(
+				`Documents not found for this requisition: ${missing.join(', ')}`
+			);
+		}
+
+		// Delete from S3
+		await Promise.all(attachments.map((a) => this.s3.deleteFile(a.key)));
+
+		// Delete from DB
+		await this.prisma.requisitionAttachment.deleteMany({
+			where: {
+				id: { in: documentIds },
+				requisitionId,
+			},
+		});
+
+		return { message: `${documentIds.length} document(s) deleted` };
+	}
+
+	async deleteFilesByKeys(keys: string[]): Promise<void> {
+		await Promise.allSettled(keys.map((key) => this.s3.deleteFile(key)));
+	}
+
+	async uploadImportDocumentAttachments(params: {
+		documentId: string;
+		folder: string;
+		files: Express.Multer.File[];
+	}) {
+		const { documentId, folder, files } = params;
+
+		const doc = await this.prisma.importDocument.findUnique({
+			where: { id: documentId },
+			select: { id: true },
+		});
+
+		if (!doc) {
+			throw new NotFoundException(`Document with id '${documentId}' not found`);
+		}
+
+		const uploadedKeys: string[] = [];
+		const uploads: { key: string; url: string; file: Express.Multer.File }[] =
+			[];
+
+		try {
+			for (const file of files) {
+				const ext = file.originalname.split('.').pop() ?? '';
+				const fileName = `${uuid()}.${ext}`;
+				const { key, url } = await this.s3.uploadFile(file, folder, fileName);
+				uploadedKeys.push(key);
+				uploads.push({ key, url, file });
+			}
+
+			return await this.prisma.$transaction(
+				uploads.map(({ key, url, file }) =>
+					this.prisma.importDocumentAttachment.create({
+						data: {
+							documentId,
+							type: file.mimetype,
+							url,
+							key,
+							name: file.originalname,
+						},
+					})
+				)
+			);
+		} catch (err) {
+			console.error('Import document attachment upload error:', err);
+			await Promise.allSettled(
+				uploadedKeys.map((key) => this.s3.deleteFile(key))
+			);
+			throw new InternalServerErrorException('Failed to upload attachment(s)');
+		}
+	}
+
+	async deleteImportDocumentAttachments(params: {
+		documentId: string;
+		attachmentIds: string[];
+	}) {
+		const { documentId, attachmentIds } = params;
+
+		const attachments = await this.prisma.importDocumentAttachment.findMany({
+			where: { id: { in: attachmentIds }, documentId },
+			select: { id: true, key: true },
+		});
+
+		if (attachments.length !== attachmentIds.length) {
+			const foundIds = new Set(attachments.map((a) => a.id));
+			const missing = attachmentIds.filter((id) => !foundIds.has(id));
+			throw new BadRequestException(
+				`Attachments not found: ${missing.join(', ')}`
+			);
+		}
+
+		await Promise.all(attachments.map((a) => this.s3.deleteFile(a.key)));
+
+		await this.prisma.importDocumentAttachment.deleteMany({
+			where: { id: { in: attachmentIds }, documentId },
+		});
+
+		return { message: `${attachmentIds.length} attachment(s) deleted` };
+	}
+}

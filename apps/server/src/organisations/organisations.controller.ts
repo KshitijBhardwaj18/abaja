@@ -1,0 +1,193 @@
+import {
+	Body,
+	Controller,
+	Delete,
+	Get,
+	Param,
+	Patch,
+	Post,
+	Query,
+	Res,
+	UseGuards,
+} from '@nestjs/common';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PERMISSIONS } from '@repo/constants';
+import type { Response } from 'express';
+import { RequirePermissions } from 'src/common/decorators/permissions.decorator';
+import { PermissionsGuard } from 'src/common/guards/permissions.guard';
+import {
+	CreateOrganisationDto,
+	UpdateOrganisationDto,
+} from './dto/create-organisation.dto';
+import {
+	CreateOrganisationSiteDto,
+	UpdateOrganisationSiteDto,
+} from './dto/create-organisation-site.dto';
+import { OrganisationSitesQueryDto } from './dto/organisation-sites-query.dto';
+import { OrganisationsQueryDto } from './dto/organisations-query.dto';
+import { OrganisationSitesService } from './services/organisation-sites.service';
+import { OrganisationsService } from './services/organisations.service';
+import { OrganisationsExportService } from './services/organisations-export.service';
+import { SitesExportService } from './services/sites-export.service';
+
+@ApiTags('Organisations')
+@UseGuards(PermissionsGuard)
+@ApiCookieAuth()
+@Controller('organisations')
+export class OrganisationsController {
+	constructor(
+		private readonly organisationsService: OrganisationsService,
+		private readonly exportService: OrganisationsExportService,
+		private readonly sitesExportService: SitesExportService,
+		private readonly sitesService: OrganisationSitesService
+	) {}
+
+	@Get('stats')
+	@ApiOperation({ summary: 'Get organisation stats' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
+	async getStats() {
+		return this.organisationsService.getStats();
+	}
+
+	@Get('all')
+	@ApiOperation({ summary: 'Get all organisations' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
+	async getAllOrganisations() {
+		return this.organisationsService.getAllOrganisations();
+	}
+
+	@Get('export')
+	@ApiOperation({ summary: 'Export organisations as Excel' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_EXPORT)
+	async exportOrganisations(
+		@Query() query: OrganisationsQueryDto,
+		@Res() res: Response
+	) {
+		const { buffer, filename } =
+			await this.exportService.exportOrganisations(query);
+
+		res.set({
+			'Content-Type':
+				'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'Content-Disposition': `attachment; filename="${filename}"`,
+			'Content-Length': buffer.length,
+		});
+		res.end(buffer);
+	}
+
+	@Get('sites/export')
+	@ApiOperation({ summary: 'Export sites as Excel' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_EXPORT)
+	async exportSites(
+		@Query() query: OrganisationSitesQueryDto,
+		@Res() res: Response
+	) {
+		const { buffer, filename } =
+			await this.sitesExportService.exportSites(query);
+
+		res.set({
+			'Content-Type':
+				'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'Content-Disposition': `attachment; filename="${filename}"`,
+			'Content-Length': buffer.length,
+		});
+		res.end(buffer);
+	}
+
+	@Get('sites/all')
+	@ApiOperation({ summary: 'Get all sites' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
+	async getAllSites() {
+		return this.sitesService.getAllSites();
+	}
+
+	@Get('sites')
+	@ApiOperation({ summary: 'Get sites with pagination' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
+	async getSites(@Query() query: OrganisationSitesQueryDto) {
+		return this.sitesService.getSites(query);
+	}
+
+	@Get('sites/:siteId')
+	@ApiOperation({ summary: 'Get a site by ID' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
+	async getSiteById(@Param('siteId') siteId: string) {
+		return this.sitesService.getSiteById(siteId);
+	}
+
+	@Post('sites')
+	@ApiOperation({ summary: 'Create a new site' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_CREATE)
+	async createSite(@Body() dto: CreateOrganisationSiteDto) {
+		return this.sitesService.createSite(dto);
+	}
+
+	@Patch('sites/:siteId')
+	@ApiOperation({ summary: 'Update a site' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_UPDATE)
+	async updateSite(
+		@Param('siteId') siteId: string,
+		@Body() dto: UpdateOrganisationSiteDto
+	) {
+		return this.sitesService.updateSite(siteId, dto);
+	}
+
+	@Patch('sites/:siteId/toggle-active')
+	@ApiOperation({ summary: 'Toggle site active status' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_UPDATE)
+	async toggleSiteActive(@Param('siteId') siteId: string) {
+		return this.sitesService.toggleActive(siteId);
+	}
+
+	@Delete('sites/:siteId')
+	@ApiOperation({ summary: 'Delete a site' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_DELETE)
+	async removeSite(@Param('siteId') siteId: string) {
+		return this.sitesService.removeSite(siteId);
+	}
+
+	@Get()
+	@ApiOperation({ summary: 'Get organisations with pagination' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
+	async getOrganisations(@Query() query: OrganisationsQueryDto) {
+		return this.organisationsService.getOrganisations(query);
+	}
+
+	@Get(':id')
+	@ApiOperation({ summary: 'Get an organisation by ID' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
+	async getOrganisationById(@Param('id') id: string) {
+		return this.organisationsService.getOrganisationById(id);
+	}
+
+	@Post()
+	@ApiOperation({ summary: 'Create a new organisation' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_CREATE)
+	async createOrganisation(@Body() dto: CreateOrganisationDto) {
+		return this.organisationsService.createOrganisation(dto);
+	}
+
+	@Patch(':id')
+	@ApiOperation({ summary: 'Update an organisation' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_UPDATE)
+	async updateOrganisation(
+		@Param('id') id: string,
+		@Body() dto: UpdateOrganisationDto
+	) {
+		return this.organisationsService.updateOrganisation(id, dto);
+	}
+
+	@Patch(':id/toggle-active')
+	@ApiOperation({ summary: 'Toggle organisation active status' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_UPDATE)
+	async toggleOrgActive(@Param('id') id: string) {
+		return this.organisationsService.toggleActive(id);
+	}
+
+	@Delete(':id')
+	@ApiOperation({ summary: 'Delete an organisation' })
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_DELETE)
+	async removeOrganisation(@Param('id') id: string) {
+		return this.organisationsService.removeOrganisation(id);
+	}
+}

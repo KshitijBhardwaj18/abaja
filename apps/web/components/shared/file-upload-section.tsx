@@ -1,0 +1,126 @@
+'use client';
+
+import { Button } from '@repo/ui/components/button';
+import { cn } from '@repo/ui/lib/utils';
+import { Paperclip, UploadCloud, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+interface SavedAttachment {
+	id: string;
+	name: string;
+	url: string;
+}
+
+interface FileUploadSectionProps {
+	accept?: string;
+	hint?: string;
+	pendingFile: File | null;
+	onFileChange: (file: File | null) => void;
+	savedAttachments?: SavedAttachment[];
+	onDeleteSaved?: (id: string) => void;
+}
+
+export function FileUploadSection({
+	accept = 'image/*,.pdf',
+	hint = 'PNG, JPG or PDF',
+	pendingFile,
+	onFileChange,
+	savedAttachments = [],
+	onDeleteSaved,
+}: FileUploadSectionProps) {
+	const fileInputRef = useRef<HTMLInputElement>(null);
+	const [isDragging, setIsDragging] = useState(false);
+
+	return (
+		<div className='space-y-2'>
+			<div
+				onDrop={(e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					setIsDragging(false);
+					const file = e.dataTransfer.files[0] ?? null;
+					onFileChange(file);
+				}}
+				onDragOver={(e) => e.preventDefault()}
+				onDragEnter={(e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					setIsDragging(true);
+				}}
+				onDragLeave={(e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					setIsDragging(false);
+				}}
+				className={cn(
+					'flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-6 text-center text-muted-foreground transition-colors hover:bg-accent',
+					isDragging && 'border-primary bg-primary/10'
+				)}
+			>
+				<UploadCloud className='h-6 w-6' />
+				<p className='text-sm'>
+					Drag and drop here, or{' '}
+					<label className='cursor-pointer text-primary underline-offset-2 hover:underline'>
+						browse
+						<input
+							ref={fileInputRef}
+							type='file'
+							accept={accept}
+							className='hidden'
+							onChange={(e) => {
+								const file = e.target.files?.[0] ?? null;
+								onFileChange(file);
+								if (fileInputRef.current) fileInputRef.current.value = '';
+							}}
+						/>
+					</label>
+				</p>
+				<p className='text-xs'>{hint}</p>
+			</div>
+
+			{savedAttachments.map((a) => (
+				<div
+					key={a.id}
+					className='flex items-center justify-between rounded-md border px-3 py-1.5 text-sm'
+				>
+					<a
+						href={a.url}
+						target='_blank'
+						rel='noopener noreferrer'
+						className='flex items-center gap-2 text-muted-foreground hover:text-foreground'
+					>
+						<Paperclip className='h-3.5 w-3.5' />
+						{a.name}
+					</a>
+					<Button
+						type='button'
+						variant='ghost'
+						size='icon'
+						className='h-5 w-5 text-muted-foreground hover:text-destructive'
+						onClick={() => onDeleteSaved?.(a.id)}
+					>
+						<X className='h-3.5 w-3.5' />
+					</Button>
+				</div>
+			))}
+
+			{pendingFile && (
+				<div className='flex items-center justify-between rounded-md border px-3 py-1.5 text-sm'>
+					<div className='flex items-center gap-2 text-muted-foreground'>
+						<Paperclip className='h-3.5 w-3.5' />
+						{pendingFile.name}
+					</div>
+					<Button
+						type='button'
+						variant='ghost'
+						size='icon'
+						className='h-5 w-5 text-muted-foreground hover:text-destructive'
+						onClick={() => onFileChange(null)}
+					>
+						<X className='h-3.5 w-3.5' />
+					</Button>
+				</div>
+			)}
+		</div>
+	);
+}

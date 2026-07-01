@@ -1,0 +1,249 @@
+'use client';
+
+import { DesignationNameEnum, ItemTypeEnum } from '@repo/enums';
+import type { AttachmentType, CreateRequisitionInput } from '@repo/types';
+import { Alert, AlertDescription } from '@repo/ui/components/alert';
+import { Card, CardDescription, CardTitle } from '@repo/ui/components/card';
+import { Form } from '@repo/ui/components/form';
+import { Label } from '@repo/ui/components/label';
+import { cn } from '@repo/ui/lib/utils';
+import { hasAnyPermission } from '@repo/utils';
+import { Package, Save, TriangleAlert, Wrench } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
+import type { UseFormReturn } from 'react-hook-form';
+import LoadingButton from '@/components/general/LoadingButton';
+import { PageHeader } from '@/components/page-header';
+import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useAuth } from '@/contexts/AuthContext';
+import { useAllUsersQuery } from '@/queries';
+import { DepartmentScopeSection } from './sections/DepartmentScopeSection';
+import { ItemsServicesSection } from './sections/ItemsServicesSection';
+
+interface RequisitionFormContentProps {
+	form: UseFormReturn<CreateRequisitionInput>;
+	handleSubmit: () => void;
+	handleSaveDraft: () => void;
+	addLine: () => void;
+	removeLine: (index: number) => void;
+	isEditMode: boolean;
+	hasChanges: boolean;
+	isPendingDraft: boolean;
+	isPendingSubmit: boolean;
+	isAnyPending: boolean;
+	requiredPermission: string;
+	lineAttachments?: Map<number, AttachmentType[]>;
+	removeExistingAttachment?: (attachmentId: string) => void;
+}
+
+export function RequisitionFormContent({
+	form,
+	handleSubmit,
+	handleSaveDraft,
+	addLine,
+	removeLine,
+	isEditMode,
+	hasChanges,
+	isPendingDraft,
+	isPendingSubmit,
+	isAnyPending,
+	requiredPermission,
+	lineAttachments,
+	removeExistingAttachment,
+}: RequisitionFormContentProps) {
+	const { data: usersData } = useAllUsersQuery({
+		designation: DesignationNameEnum.REQUESTER,
+	});
+	const users = usersData ?? [];
+
+	const currentUser = useAuth();
+
+	const hasPermission = hasAnyPermission(
+		currentUser?.permissions ?? [],
+		requiredPermission
+	);
+
+	const lines = form.watch('lines');
+	const lineType = form.watch('lineType');
+	const requesterId = form.watch('requesterId');
+
+	useEffect(() => {
+		if (!isEditMode && currentUser?.id && !form.getValues('requesterId')) {
+			form.setValue('requesterId', currentUser.id);
+		}
+	}, [currentUser?.id, form, isEditMode]);
+
+	const requesterName = useMemo(
+		() =>
+			users.find((u) => u.id === requesterId)?.name ??
+			currentUser?.name ??
+			'...',
+		[users, requesterId, currentUser?.name]
+	);
+
+	const handleTypeSelect = (type: ItemTypeEnum) => {
+		if (isEditMode || type === lineType) return;
+		form.setValue('lineType', type);
+		const current = form.getValues('lines');
+		form.setValue(
+			'lines',
+			current.map((l) => ({ ...l, itemId: '' }))
+		);
+	};
+
+	return (
+		<>
+			<PageHeader
+				breadcrumbs={['Requests', isEditMode ? 'Edit request' : 'New request']}
+			/>
+			<div className='flex-1 min-w-0 overflow-y-auto'>
+				<div className='sticky top-0 z-10 bg-background border-b border-border px-6 pt-4 pb-2'>
+					<FormPageHeader
+						title={isEditMode ? 'Edit request' : 'New request'}
+						subtitle={
+							isEditMode
+								? `Editing as ${requesterName}`
+								: `Raising as ${requesterName}`
+						}
+						actions={
+							<div className='flex items-center gap-2'>
+								{!isEditMode && (
+									<LoadingButton
+										variant='outline'
+										onClick={handleSaveDraft}
+										isLoading={isPendingDraft}
+										disabled={isAnyPending || !hasPermission || isPendingDraft}
+									>
+										Save draft
+									</LoadingButton>
+								)}
+								<LoadingButton
+									onClick={handleSubmit}
+									isLoading={isPendingSubmit}
+									disabled={
+										isAnyPending ||
+										!hasPermission ||
+										(isEditMode && !hasChanges) ||
+										isPendingSubmit
+									}
+									className='text-white'
+								>
+									{!isPendingSubmit && <Save className='size-4 mr-1.5' />}
+									{isEditMode ? 'Save changes' : 'Submit for approval'}
+								</LoadingButton>
+							</div>
+						}
+					/>
+				</div>
+
+				<div className='p-6 space-y-6'>
+					{!hasPermission && (
+						<Alert className='border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-400'>
+							<TriangleAlert className='text-amber-600 dark:text-amber-400' />
+							<AlertDescription className='text-amber-800 dark:text-amber-400'>
+								You do not have permission to {isEditMode ? 'edit' : 'create'}{' '}
+								requests. Please contact your administrator to request access.
+							</AlertDescription>
+						</Alert>
+					)}
+
+					<div>
+						<Label className='mb-3'>What are you requesting?</Label>
+						<div className='grid grid-cols-2 gap-3'>
+							<Card
+								role='button'
+								tabIndex={isEditMode ? -1 : 0}
+								onClick={() => handleTypeSelect(ItemTypeEnum.ITEM)}
+								onKeyDown={(e) => {
+									if (e.key === 'Enter' || e.key === ' ') {
+										e.preventDefault();
+										handleTypeSelect(ItemTypeEnum.ITEM);
+									}
+								}}
+								className={cn(
+									'flex-row items-center gap-3 py-4 px-4 transition-all shadow-none',
+									isEditMode
+										? 'cursor-not-allowed opacity-60'
+										: 'cursor-pointer',
+									lineType === ItemTypeEnum.ITEM
+										? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+										: !isEditMode && 'hover:bg-accent/50'
+								)}
+							>
+								<div
+									className={cn(
+										'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors',
+										lineType === ItemTypeEnum.ITEM
+											? 'bg-primary/10 text-primary'
+											: 'bg-muted text-muted-foreground'
+									)}
+								>
+									<Package className='h-5 w-5' />
+								</div>
+								<div className='flex flex-col gap-0.5'>
+									<CardTitle className='text-sm'>Items</CardTitle>
+									<CardDescription className='text-xs'>
+										Physical goods — raw materials, packing, spares, trading
+										items.
+									</CardDescription>
+								</div>
+							</Card>
+							<Card
+								role='button'
+								tabIndex={isEditMode ? -1 : 0}
+								onClick={() => handleTypeSelect(ItemTypeEnum.SERVICE)}
+								onKeyDown={(e) => {
+									if (e.key === 'Enter' || e.key === ' ') {
+										e.preventDefault();
+										handleTypeSelect(ItemTypeEnum.SERVICE);
+									}
+								}}
+								className={cn(
+									'flex-row items-center gap-3 py-4 px-4 transition-all shadow-none',
+									isEditMode
+										? 'cursor-not-allowed opacity-60'
+										: 'cursor-pointer',
+									lineType === ItemTypeEnum.SERVICE
+										? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+										: !isEditMode && 'hover:bg-accent/50'
+								)}
+							>
+								<div
+									className={cn(
+										'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors',
+										lineType === ItemTypeEnum.SERVICE
+											? 'bg-primary/10 text-primary'
+											: 'bg-muted text-muted-foreground'
+									)}
+								>
+									<Wrench className='h-5 w-5' />
+								</div>
+								<div className='flex flex-col gap-0.5'>
+									<CardTitle className='text-sm'>Services</CardTitle>
+									<CardDescription className='text-xs'>
+										Work &amp; contracts — maintenance, AMC, civil, calibration.
+									</CardDescription>
+								</div>
+							</Card>
+						</div>
+					</div>
+
+					<Form {...form}>
+						<form className='space-y-6'>
+							<DepartmentScopeSection form={form} />
+
+							<ItemsServicesSection
+								form={form}
+								lines={lines}
+								lineType={lineType}
+								addLine={addLine}
+								removeLine={removeLine}
+								lineAttachments={lineAttachments}
+								onRemoveExistingAttachment={removeExistingAttachment}
+							/>
+						</form>
+					</Form>
+				</div>
+			</div>
+		</>
+	);
+}

@@ -1,0 +1,12 @@
+{
+	"extends": "@repo/typescript-config/base.json",
+	"compilerOptions": {
+		"target": "ES5",
+		"resolveJsonModule": true,
+		"outDir": "dist",
+		"emitDecoratorMetadata": true,
+		"experimentalDecorators": true
+	},
+	"include": ["."],
+	"exclude": ["dist", "build", "**/node_modules/**"]
+}

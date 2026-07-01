@@ -1,0 +1,22 @@
+{
+	"extends": "@repo/typescript-config/nextjs.json",
+	"compilerOptions": {
+		"experimentalDecorators": true,
+		"baseUrl": ".",
+		"paths": {
+			"@/*": ["./*"],
+			"@repo/ui/*": ["../../packages/ui/src/*"],
+			"@repo/types/*": ["../../packages/types/*"],
+			"@repo/enums/*": ["../../packages/enums/*"],
+			"@repo/constants/*": ["../../packages/constants/*"]
+		},
+		"plugins": [
+			{
+				"name": "next"
+			}
+		],
+		"strictNullChecks": true
+	},
+	"include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+	"exclude": ["**/node_modules/**", ".next"]
+}

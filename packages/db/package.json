@@ -1,0 +1,35 @@
+{
+	"name": "@repo/db",
+	"version": "0.0.0",
+	"main": "./generated/prisma/index.js",
+	"types": "./generated/prisma/index.d.ts",
+	"exports": {
+		".": "./generated/prisma/index.js"
+	},
+	"scripts": {
+		"postinstall": "prisma generate",
+		"db:generate": "heizen-secrets run -e ../../apps/server/.env -- prisma generate",
+		"db:migrate": "heizen-secrets run -e ../../apps/server/.env -- prisma migrate dev",
+		"db:migrate-create-only": "heizen-secrets run -e ../../apps/server/.env -- prisma migrate dev --create-only",
+		"db:deploy": "heizen-secrets run -e ../../apps/server/.env -- prisma migrate deploy",
+		"db:reset": "heizen-secrets run -e ../../apps/server/.env -- prisma migrate reset",
+		"db:studio": "heizen-secrets run -e ../../apps/server/.env -- prisma studio",
+		"db:scripts": "heizen-secrets run -e ../../apps/server/.env -- tsx prisma/scripts/runner.ts"
+	},
+	"devDependencies": {
+		"@repo/typescript-config": "workspace:*",
+		"@types/bcrypt": "^5.0.2",
+		"bcrypt": "^6.0.0",
+		"dotenv-cli": "^7.4.2",
+		"prisma": "^7.2.0",
+		"ts-node": "^10.9.2",
+		"tsx": "^4.19.0",
+		"typescript": "^5.8.2"
+	},
+	"dependencies": {
+		"@prisma/adapter-pg": "^7.2.0",
+		"@repo/constants": "workspace:*",
+		"@prisma/client": "^7.2.0",
+		"dotenv": "^16.5.0"
+	}
+}

@@ -1,0 +1,1198 @@
+generator client {
+  provider   = "prisma-client-js"
+  output     = "../generated/prisma"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id @default(uuid()) @db.Uuid
+  accountId             String
+  providerId            String
+  userId                String    @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @default(uuid()) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+model User {
+  id            String     @id @default(uuid()) @db.Uuid
+  name          String
+  email         String
+  emailVerified Boolean    @default(false)
+  image         String?
+  status        UserStatus @default(ACTIVE)
+  userType      UserType   @default(STAFF)
+
+  designationId String? @db.Uuid
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  designation              Designation?                @relation(fields: [designationId], references: [id], onDelete: Cascade)
+  supplierUser             SupplierUser?
+  userRole                 UserRole?
+  sessions                 Session[]
+  accounts                 Account[]
+  requestedBy              Item[]                      @relation("RequestedBy")
+  actionedBy               Item[]                      @relation("ActionedBy")
+  requisitions             Requisition[]
+  revisionThreads          RequisitionRevisionThread[]
+  purchaseHead             Requisition[]               @relation("purchaseHead")
+  factoryManager           Requisition[]               @relation("factoryManager")
+  procurementHandler1      Requisition[]               @relation("procurementHandler1")
+  procurementHandler2      Requisition[]               @relation("procurementHandler2")
+  rfqs                     Rfq[]
+  requisitionLines         RequisitionLineItem[]
+  purchaseOrdersCreatedBy  PurchaseOrder[]             @relation("poCreatedBy")
+  purchaseOrdersApprovedBy PurchaseOrder[]             @relation("poApprovedBy")
+  reviewedSuppliers        Supplier[]                  @relation("supplierReviewedBy")
+  auditLogs                AuditLog[]
+  goodsReceipts            GoodsReceipt[]
+  organisations            Organisation[]              @relation("factoryManager")
+
+  @@unique([email])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  permissions String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  userRoles UserRole[]
+
+  @@unique([name])
+  @@map("roles")
+}
+
+model UserRole {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  roleId      String   @db.Uuid
+  permissions String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model Designation {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  label       String
+  level       String
+  description String?
+  permissions String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  users User[]
+
+  @@map("designations")
+}
+
+model Uom {
+  id           String  @id @default(uuid()) @db.Uuid
+  uom          String  @unique
+  uomDesc      String
+  uomClass     String?
+  uomClassDesc String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("uoms")
+}
+
+model Currency {
+  id              String  @id @default(uuid()) @db.Uuid
+  isoCode         String  @unique
+  numericIsoCode  String?
+  currencyName    String
+  countryOrRegion String?
+  symbol          String?
+
+  rateToOmanRial Decimal? 
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("currencies")
+}
+
+model PortAndAirport {
+  id String @id @default(uuid()) @db.Uuid
+
+  type    PortAndAirportType
+  code    String             @unique
+  name    String
+  city    String?
+  country String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("port_and_airports")
+}
+
+model Category {
+  id String @id @default(uuid()) @db.Uuid
+
+  code        String  @unique
+  name        String
+  description String?
+
+  isActive Boolean @default(true)
+
+  // relations
+  organisations    OrganisationCategory[]
+  suppliers        SupplierCategory[]
+  items            Item[]
+  requisitionLines RequisitionLineItem[]
+  cartons          Carton[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("categories")
+}
+
+model Organisation {
+  id String @id @default(uuid()) @db.Uuid
+
+  code                 String  @unique
+  name                 String
+  isoFormNumber        String?
+  address              String?
+  isFMApprovalRequired Boolean @default(false)
+  isActive Boolean @default(true)
+
+  factoryManagerId String? @db.Uuid
+
+  headerUrl String?
+  footerUrl String?
+  stampUrl String?
+
+  // relations
+  organisationSites OrganisationSite[]
+  categories        OrganisationCategory[]
+  requisitions      Requisition[]
+  importDocuments   ImportDocument[]
+  cartons           Carton[]
+  factoryManager   User?         @relation(name: "factoryManager", fields: [factoryManagerId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("organisations")
+}
+
+model OrganisationSite {
+  id String @id @default(uuid()) @db.Uuid
+
+  code String @unique
+  organisationId String @db.Uuid
+  name           String
+
+  isActive Boolean @default(true)
+
+  // relations
+  organisation     Organisation          @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  itemSites        ItemSite[]
+  requisitionLines RequisitionLineItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("organisation_sites")
+}
+
+model OrganisationCategory {
+  id String @id @default(uuid()) @db.Uuid
+
+  organisationId String @db.Uuid
+  categoryId     String @db.Uuid
+
+  // relations
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  category     Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organisationId, categoryId])
+  @@index([categoryId])
+  @@map("organisation_categories")
+}
+
+model PayTerm {
+  id            String  @id @default(uuid()) @db.Uuid
+  
+  code          String  @unique
+  description   String
+  effectiveFrom DateTime?
+  effectiveTo   DateTime?
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("pay_terms")
+}
+
+
+model Supplier {
+  id String @id @default(uuid()) @db.Uuid
+
+  code    String         @unique
+  name    String
+  email   String         @unique
+  types   SupplierType[]
+  country String
+  status  SupplierStatus @default(ACTIVE)
+  onboardingStatus         OnboardingStatus @default(NOT_STARTED)
+  completionPercent Int       @default(0)
+  submittedAt       DateTime?
+  reviewedById      String?   @db.Uuid
+  reviewedAt        DateTime?
+  reviewNote        String?
+
+  // relations
+  categories   SupplierCategory[]
+  rfqSuppliers RfqSupplier[]
+  supplierUsers SupplierUser[]
+
+  profile    SupplierProfile?
+  contacts   SupplierContact[]
+  addresses  SupplierAddress[]
+  auditLogs  AuditLog[]
+  reviewedBy User?             @relation("supplierReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([reviewedById])
+  @@map("suppliers")
+}
+
+model AuditLog {
+  id         String           @id @default(uuid()) @db.Uuid
+  activity   String
+  category   AuditLogCategory
+  requestId  String?          @db.Uuid
+  supplierId String?          @db.Uuid
+  userId     String?          @db.Uuid
+  description String?
+  metadata   Json?
+
+  createdAt DateTime @default(now())
+
+  // relations
+  request  Requisition? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  supplier Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  user     User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([requestId])
+  @@index([supplierId])
+  @@index([userId])
+  @@index([category])
+  @@map("audit_logs")
+}
+
+model SupplierUser {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId     String @unique @db.Uuid
+  supplierId String @db.Uuid
+
+  // relations
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([supplierId])
+  @@map("supplier_users")
+}
+
+model SupplierCategory {
+  id String @id @default(uuid()) @db.Uuid
+
+  supplierId String @db.Uuid
+  categoryId String @db.Uuid
+
+  // relations
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([supplierId, categoryId])
+  @@index([categoryId])
+  @@map("supplier_categories")
+}
+
+model SupplierProfile {
+  id         String @id @default(uuid()) @db.Uuid
+  supplierId String @unique @db.Uuid
+
+  legalEntityName     String?
+  registrationNumber  String?
+  website             String?
+  yearEstablished     Int?
+  employeeCount       Int?
+  annualRevenue       Decimal? @db.Decimal(18, 2)
+  businessDescription String?
+
+  // relations
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("supplier_profiles")
+}
+
+model SupplierContact {
+  id         String @id @default(uuid()) @db.Uuid
+  supplierId String @db.Uuid
+
+  type        SupplierContactType
+  name        String?
+  email       String?
+  phone       String?
+  designation String?
+
+  // relations
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([supplierId, type])
+  @@index([supplierId])
+  @@map("supplier_contacts")
+}
+
+model SupplierAddress {
+  id         String @id @default(uuid()) @db.Uuid
+  supplierId String @db.Uuid
+
+  isDefault Boolean @default(false)
+
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  state        String?
+  postalCode   String?
+  country      String?
+
+  // relations
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([supplierId])
+  @@map("supplier_addresses")
+}
+
+model Item {
+  id String @id @default(uuid()) @db.Uuid
+
+  type        ItemType
+  name        String
+  code        String     @unique
+  description String?
+  uom         String
+  categoryId  String     @db.Uuid
+  status      ItemStatus @default(PENDING_APPROVAL)
+
+  isActive Boolean @default(false)
+
+  requestedById String? @db.Uuid
+  actionedById  String? @db.Uuid
+
+  // Item-only fields (null for services)
+  hsCode    String?
+  itemSites ItemSite[]
+
+  reasonForRejection String?
+
+  // relations
+  requisitionLines RequisitionLineItem[]
+  category         Category              @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  requestedBy      User?                 @relation(name: "RequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  actionedBy       User?                 @relation(name: "ActionedBy", fields: [actionedById], references: [id], onDelete: SetNull)
+  polines          POLineItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type])
+  @@map("items")
+}
+
+model ItemSite {
+  id String @id @default(uuid()) @db.Uuid
+
+  itemId String @db.Uuid
+  siteId String @db.Uuid
+
+  // relations
+  item Item             @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  site OrganisationSite @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([itemId, siteId])
+  @@index([siteId])
+  @@map("item_sites")
+}
+
+model Requisition {
+
+  id                String  @id @default(uuid()) @db.Uuid
+  requisitionNumber String  @unique
+  isoFormNo         String?
+
+  lineType LineType
+  purchaseType PurchaseType?
+
+  organisationId String?  @db.Uuid
+  requestedById  String   @db.Uuid
+  dateOfRequest  DateTime
+
+  purchaseHeadId         String?   @db.Uuid
+  factoryManagerId       String?   @db.Uuid
+  factoryManagerActionAt DateTime?
+  factoryManagerDecision String?
+  factoryManagerComments String?
+
+  purchaseHeadComments String?
+  purchaseHeadDecision String?
+  purchaseHeadActionAt DateTime?
+
+  procurementHandler1Id String? @db.Uuid
+  procurementHandler2Id String? @db.Uuid
+
+  returnFrom String?
+
+  status  RequisitionStatus @default(DRAFT)
+  remarks String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  purchaseHead        User?         @relation(name: "purchaseHead", fields: [purchaseHeadId], references: [id], onDelete: SetNull)
+  requestedBy         User          @relation(fields: [requestedById], references: [id], onDelete: Cascade)
+  organisation        Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  factoryManager      User?         @relation(name: "factoryManager", fields: [factoryManagerId], references: [id], onDelete: SetNull)
+  procurementHandler1 User?         @relation(name: "procurementHandler1", fields: [procurementHandler1Id], references: [id], onDelete: SetNull)
+  procurementHandler2 User?         @relation(name: "procurementHandler2", fields: [procurementHandler2Id], references: [id], onDelete: SetNull)
+
+  lines          RequisitionLineItem[]
+  attachments    RequisitionAttachment[]
+  rfq            Rfq?
+  purchaseOrders PurchaseOrder[]
+  auditLogs      AuditLog[]
+  revisionThreads RequisitionRevisionThread[]
+
+  @@index([requestedById])
+  @@map("requisitions")
+}
+
+model RequisitionLineItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  requisitionId String  @db.Uuid
+  siteId        String? @db.Uuid
+  categoryId    String? @db.Uuid
+  itemId        String  @db.Uuid
+  handlerId     String? @db.Uuid
+
+  itemName        String
+  itemDescription String?
+  itemCode        String?
+  itemHSCode      String?
+
+  needByDate     DateTime
+  etaDate        DateTime?
+  quantity       Decimal
+  uom            String
+  availableStock Decimal?
+  remarks        String?
+
+  // only for the when org is oman solar
+  workOrderNumber    String?
+  projectCode        String?
+  projectDescription String?
+
+  status          RequisitionLineItemStatus @default(PENDING_APPROVAL)
+  rejectionReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  attachments RequisitionAttachment[]
+  rfqLineItem RfqLineItem?
+  poline      POLineItem?
+  requisition Requisition             @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  site        OrganisationSite?       @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  category    Category?               @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  item        Item                    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  handler     User?                   @relation(fields: [handlerId], references: [id], onDelete: SetNull)
+
+  @@index([requisitionId])
+  @@map("requisition_lines_items")
+}
+
+model RequisitionRevisionThread {
+  id String @id @default(uuid()) @db.Uuid
+
+  requisitionId String @db.Uuid
+  userId        String @db.Uuid
+
+  comments String
+  type     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  requisition Requisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("requisition_revision_threads")
+}
+
+model RequisitionAttachment {
+  id String @id @default(uuid()) @db.Uuid
+
+  requisitionId String  @db.Uuid
+  itemId        String? @db.Uuid
+
+  type String
+  url  String
+  key  String
+  name String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  requisition Requisition          @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  item        RequisitionLineItem? @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@map("requisition_attachments")
+}
+
+model Rfq {
+  id String @id @default(uuid()) @db.Uuid
+
+  requisitionId     String    @unique @db.Uuid
+  requisitionNumber String
+  rfqNumber         String    @unique
+  rfqIssuedDate     DateTime
+  rfqDueDate        DateTime?
+
+  contactPersonId String? @db.Uuid
+
+  // relations
+  lineItems      RfqLineItem[]
+  rfqSuppliers   RfqSupplier[]
+  purchaseOrders PurchaseOrder[]
+  requisition    Requisition     @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  contactPerson  User?           @relation(fields: [contactPersonId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("rfqs")
+}
+
+model RfqLineItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  rfqId  String @db.Uuid
+  itemId String @unique @db.Uuid
+
+  remarks            String?
+  rewardedSupplierId String?       @db.Uuid
+  awardedStatus      AwardedStatus @default(NONE)
+  rejectionReason    String?
+
+  // relations
+  rfqSupplierItems RfqSupplierItem[]
+  poline           POLineItem?
+  rewardedSupplier RfqSupplier?        @relation(fields: [rewardedSupplierId], references: [id], onDelete: SetNull)
+  rfq              Rfq                 @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  item             RequisitionLineItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([rewardedSupplierId])
+  @@map("rfq_line_items")
+}
+
+model RfqSupplier {
+  id String @id @default(uuid()) @db.Uuid
+
+  rfqId      String @db.Uuid
+  supplierId String @db.Uuid
+
+  currency        String?
+  leadTimeDays    Int?
+  quoteValidUntil DateTime?
+  quotedTotal     Decimal?  @db.Decimal(18, 4)
+  discountPct     Decimal?  @db.Decimal(5, 2)
+  qualifications  String[]
+  remarks         String?
+
+  selectionStatus RfqSupplierStatus @default(DRAFT)
+
+  sendAt      DateTime?
+  respondedAt DateTime?
+
+  // relations
+  rfq              Rfq               @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  supplier         Supplier          @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  rfqSupplierItems RfqSupplierItem[]
+  rewardedSupplier RfqLineItem[]
+  purchaseOrders   PurchaseOrder[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([rfqId, supplierId])
+  @@map("rfq_supplier_selections")
+}
+
+model RfqSupplierItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  rfqSupplierId String   @db.Uuid
+  rfqLineId     String   @db.Uuid
+  unitPrice     Decimal? @db.Decimal(18, 4)
+  taxPct        Decimal? @db.Decimal(5, 2)
+  leadTimeDays  Int?
+  paymentTerms  String?
+
+  rfqLine     RfqLineItem @relation(fields: [rfqLineId], references: [id], onDelete: Cascade)
+  rfqSupplier RfqSupplier @relation(fields: [rfqSupplierId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([rfqSupplierId, rfqLineId]) // one quote per supplier per line
+  @@map("supplier_quotes")
+}
+
+model PurchaseOrder {
+  id String @id @default(uuid()) @db.Uuid
+
+  poNumber          String   @unique
+  requisitionNumber String
+  status            POStatus @default(DRAFT)
+
+  requisitionId String @db.Uuid
+  rfqId         String @db.Uuid
+  supplierId    String @db.Uuid
+
+  poDate             DateTime  @default(now())
+  isoDocumentRef     String?
+  deliveryRequiredBy DateTime?
+
+  toSupplier            String?
+  correspondenceAddress String?
+  currency              String?
+  rateToOmanRial        Decimal? @db.Decimal(18, 4)
+
+  deliveryTo String?
+  subject    String?
+
+  modeOfTransport     ModeOfTransport?
+  deliveryTerms       String?
+  inspectionTerms     String?
+  paymentTerms        String?
+  confirmationWriteup String?
+
+  supplierDiscountPercentage Decimal? @db.Decimal(18, 4)
+
+  // Compliance
+  // HS code validation result — "Ok" / "Not ok" — stored after check
+  hsCodeCheckStatus  String?
+  // Import permit status — "Required" / "Not required"
+  importPermitStatus String?
+  // Duty status — "Calculated" / "Exempt" etc.
+  dutyStatus         String?
+
+  // Financials — computed and stored for printing
+  subtotal         Decimal @default(0) @db.Decimal(18, 4)
+  vatAmount        Decimal @default(0) @db.Decimal(18, 4)
+  totalAmount      Decimal @default(0) @db.Decimal(18, 4)
+  // Grand total written out in words — e.g. "Omani Rials Two Thousand and Sixteen only"
+  totalAmountWords String?
+
+  finishedProductNotes String?
+
+  termsAndConditions String[]
+  documentsRequired  String[]
+
+  poCreatedById  String? @db.Uuid
+  poApprovedById String? @db.Uuid
+
+  approvedAt   DateTime?
+  sentAt       DateTime?
+  returnReason String?
+
+  acknowledgedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // relations
+  polines      POLineItem[]
+  requisition  Requisition  @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  rfq          Rfq          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  supplier     RfqSupplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  poCreatedBy   User?          @relation(name: "poCreatedBy", fields: [poCreatedById], references: [id], onDelete: SetNull)
+  poApprovedBy  User?          @relation(name: "poApprovedBy", fields: [poApprovedById], references: [id], onDelete: SetNull)
+  goodsReceipts GoodsReceipt[]
+
+  @@unique([requisitionId, rfqId, supplierId])
+  @@map("purchase_orders")
+}
+
+model POLineItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  purchaseOrderId   String @db.Uuid
+  rfqLineId         String @unique @db.Uuid
+  requisitionLineId String @unique @db.Uuid
+
+  itemId           String? @db.Uuid
+  importDocumentId String? @db.Uuid
+
+  // Printed serial number on PO (1, 2, 3...)
+  srNo        Int
+  productName String
+  hsCode      String?
+  needByDate  DateTime?
+  quantity    Decimal   @db.Decimal(12, 4)
+  // Agreed unit price from awarded quotation
+  unitRate    Decimal   @db.Decimal(18, 4)
+  vatPct      Decimal?  @db.Decimal(5, 2)
+  // Computed: quantity × unitRate × (1 + vatPct/100)
+  lineTotal   Decimal   @db.Decimal(18, 4)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  purchaseOrder   PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  requisitionLine RequisitionLineItem @relation(fields: [requisitionLineId], references: [id])
+  rfqLine         RfqLineItem         @relation(fields: [rfqLineId], references: [id])
+  item            Item?               @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  importDocument  ImportDocument?     @relation(fields: [importDocumentId], references: [id], onDelete: SetNull)
+  goodsReceiptLines GoodsReceiptLine[]
+
+  @@unique([purchaseOrderId, srNo])
+  @@map("po_lines_items")
+}
+
+model GoodsReceipt {
+  id String @id @default(uuid()) @db.Uuid
+
+  purchaseOrderId String @db.Uuid
+  grnNumber       String @unique
+  reason          GrnReason
+  otherReason     String?
+  note            String?
+
+  receivedById String @db.Uuid
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  purchaseOrder PurchaseOrder    @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  receivedBy    User             @relation(fields: [receivedById], references: [id])
+  lines         GoodsReceiptLine[]
+
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptLine {
+  id String @id @default(uuid()) @db.Uuid
+
+  goodsReceiptId  String  @db.Uuid
+  poLineItemId    String  @db.Uuid
+  receivedQty     Decimal @db.Decimal(12, 4)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  goodsReceipt GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  poLineItem   POLineItem   @relation(fields: [poLineItemId], references: [id], onDelete: Cascade)
+
+  @@map("goods_receipt_lines")
+}
+
+model DocumentType {
+  id String @id @default(uuid()) @db.Uuid
+
+  name String
+  description String?
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("document_types")
+}
+
+model Airline {
+  id String @id @default(uuid()) @db.Uuid
+
+  code     String  @unique
+  name     String
+  country  String?
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("airlines")
+}
+
+model ContainerType {
+  id String @id @default(uuid()) @db.Uuid
+
+  name        String
+  description String?
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("container_types")
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum UserType {
+  STAFF
+  SUPPLIER
+}
+
+enum PortAndAirportType {
+  PORT
+  AIRPORT
+}
+
+enum AwardedStatus {
+  NONE // No award decision yet (default)
+  PENDING // Supplier confirmed, awaiting PH approval
+  APPROVED // PH approved the award
+  REJECTED // PH rejected; rewardedSupplierId is cleared, rejectionReason is set
+}
+
+enum ItemType {
+  ITEM
+  SERVICE
+}
+
+enum ItemStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum SupplierType {
+  MANUFACTURER
+  DISTRIBUTOR
+  TRADER
+  SERVICE_PROVIDER
+  CONTRACTOR
+}
+
+enum OnboardingStatus {
+  NOT_STARTED
+  AWAITING_SUPPLIER
+  IN_PROGRESS
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum SupplierStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum SupplierContactType {
+  PRIMARY
+  SALES
+  FINANCE
+  COMPLIANCE
+}
+
+enum AuditLogCategory {
+  REQUEST
+  SUPPLIER
+  ADMIN
+}
+
+enum RequisitionStatus {
+  DRAFT // saved but not yet submitted by requester
+  PENDING_FM // submitted — waiting for Factory Manager approval
+  PENDING_PH // FM approved — waiting for Purchase Head approval
+  SOURCING // PH approved + handler assigned — RFQ in progress
+  COMPARISON // quotes received, being compared
+  ORDERED // PO issued to supplier
+  CLOSED // all lines GRN issued, requisition complete
+  REJECTED // PH rejected — terminal, no further action
+  WITHDRAWN // requester withdrew before approval — terminal
+  NEEDS_REVISION // PH or FM requested revision — back to Requester
+}
+
+enum LineType {
+  ITEM
+  SERVICE
+}
+
+enum PurchaseType {
+  LOCAL
+  IMPORT
+}
+
+enum RfqSupplierStatus {
+  DRAFT
+  INVITED
+  RESPONDED
+  DECLINED
+  LOCKED
+}
+
+enum POStatus {
+  DRAFT
+  PENDING_PH
+  RETURNED_BY_PH
+  APPROVED
+  SENT
+  ACKNOWLEDGED
+  CANCELLED
+}
+
+enum ModeOfTransport {
+  BY_AIR
+  BY_SEA
+  BY_ROAD
+  BY_COURIER
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  PARTIALLY_PAID
+}
+
+enum RequisitionLineItemStatus {
+  PENDING_APPROVAL
+  APPROVED
+  RETURNED
+  CANCELLED
+}
+
+enum GrnReason {
+  QUANTITY_VARIANCE
+  DAMAGED_GOODS
+  OTHER
+}
+
+enum ImportDocumentType {
+  PERMIT
+  EXEMPTION
+}
+
+enum ImportDocumentStatus {
+  ACTIVE
+  INACTIVE
+  EXPIRED
+  USED_UP
+}
+
+model ImportDocument {
+  id String @id @default(uuid()) @db.Uuid
+
+  type           ImportDocumentType
+  organisationId String             @db.Uuid
+
+  // Common fields
+  hsCode          String
+  itemDescription String
+  expiryDate      DateTime?
+  originalQty     Decimal?  @db.Decimal(12, 4)
+  originalUom     String?
+  availableQty    Decimal?  @db.Decimal(12, 4)
+  availableUom    String?
+  notes           String?
+  status          ImportDocumentStatus @default(ACTIVE)
+
+  // Permit-only fields
+  permitNumber String?
+  tradeName    String?
+  manufacturer String?
+
+  // Exemption-only fields
+  category        String?
+  exemptionNumber String?
+
+  /// Relations
+  organisation Organisation               @relation(fields: [organisationId], references: [id])
+  attachments  ImportDocumentAttachment[]
+  poLineItems  POLineItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type])
+  @@index([organisationId])
+  @@index([status])
+  @@map("import_documents")
+}
+
+model ImportDocumentAttachment {
+  id         String @id @default(uuid()) @db.Uuid
+  documentId String @db.Uuid
+
+  type String
+  url  String
+  key  String
+  name String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  document ImportDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("import_document_attachments")
+}
+
+// ─── Carton ─────────────────────────────────────────────────────────────────
+
+enum CartonStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Carton {
+  id String @id @default(uuid()) @db.Uuid
+
+  code           String  @unique
+  name           String?
+  organisationId String  @db.Uuid
+  categoryId     String? @db.Uuid
+  description    String?
+
+  // Board / construction
+  boxType    String?
+  topLiner   String?
+  fluteType  String?
+  plyCount   Int?
+
+  // Print
+  printFinish String?
+  gsm         Int?
+
+  // Dimensions
+  lengthMm Int?
+  widthMm  Int?
+  heightMm Int?
+
+  // Measure
+  uom String?
+
+  status CartonStatus @default(ACTIVE)
+
+  /// Relations
+  organisation Organisation @relation(fields: [organisationId], references: [id])
+  category     Category?    @relation(fields: [categoryId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organisationId])
+  @@index([categoryId])
+  @@index([status])
+  @@map("cartons")
+}

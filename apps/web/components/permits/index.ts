@@ -1,0 +1,1 @@
+export { PermitsComponent } from './PermitsComponent';

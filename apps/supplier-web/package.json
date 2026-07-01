@@ -1,0 +1,52 @@
+{
+	"name": "supplier-web",
+	"type": "module",
+	"version": "0.1.0",
+	"private": true,
+	"scripts": {
+		"dev": "heizen-secrets run -- next dev --turbopack --port 3002",
+		"build": "heizen-secrets run --  next build",
+		"start": "heizen-secrets run -- next start --port 3002",
+		"lint": "biome check --fix",
+		"typecheck": "tsc --noEmit",
+		"find-deadcode": "ts-prune"
+	},
+	"dependencies": {
+		"@hookform/resolvers": "^5.1.1",
+		"@repo/constants": "workspace:*",
+		"@repo/enums": "workspace:*",
+		"@repo/schemas": "workspace:*",
+		"@repo/types": "workspace:*",
+		"@repo/ui": "workspace:*",
+		"@repo/utils": "workspace:*",
+		"@tanstack/react-table": "^8.21.3",
+		"@types/papaparse": "^5.5.2",
+		"next": "^16.2.7",
+		"papaparse": "^5.5.3",
+		"react": "^19.1.0",
+		"react-dom": "^19.1.0",
+		"react-markdown": "^10.1.0",
+		"react-syntax-highlighter": "^16.1.0",
+		"remark-gfm": "^4.0.1",
+		"xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+	},
+	"devDependencies": {
+		"@repo/typescript-config": "workspace:*",
+		"@tailwindcss/postcss": "^4.0.8",
+		"@testing-library/dom": "^10.4.0",
+		"@testing-library/jest-dom": "^6.6.3",
+		"@testing-library/react": "^16.3.0",
+		"@testing-library/user-event": "^14.6.1",
+		"@types/jest": "^30.0.0",
+		"@types/node": "^22.15.3",
+		"@types/react": "19.1.0",
+		"@types/react-dom": "19.1.1",
+		"@types/react-syntax-highlighter": "^15.5.13",
+		"jest": "^30.0.0",
+		"jest-environment-jsdom": "^30.0.2",
+		"tailwindcss": "^4.0.8",
+		"ts-node": "^10.9.2",
+		"ts-prune": "^0.10.3",
+		"typescript": "^5.8.2"
+	}
+}

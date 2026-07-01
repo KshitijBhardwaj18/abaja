@@ -1,0 +1,97 @@
+import { Module, RequestMethod } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
+import { LoggerModule } from 'nestjs-pino';
+import { AirlinesModule } from './airlines/airlines.module';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { AttachmentsModule } from './attachments/attachments.module';
+import { AuditLogsModule } from './audit-logs/audit-logs.module';
+import { CartonsModule } from './cartons/cartons.module';
+import { CategoriesModule } from './categories/categories.module';
+import { authStaff, authSupplier } from './common/auth';
+import { PortalAuthGuard } from './common/guards/portal-auth.guard';
+import { ContainerTypesModule } from './container-types/container-types.module';
+import { CurrencyModule } from './currency/currency.module';
+import { DesignationModule } from './designation/designation.module';
+import { DocumentTypesModule } from './document-types/document-types.module';
+import { ImportDocumentsModule } from './import-documents/import-documents.module';
+import { ItemsModule } from './items/items.module';
+import { OrganisationsModule } from './organisations/organisations.module';
+import { PayTermsModule } from './pay-terms/pay-terms.module';
+import { PoModule } from './po/po.module';
+import { PortsAndAirportsModule } from './ports-and-airports/ports-and-airports.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { QuoteComparisonModule } from './quote-comparison/quote-comparison.module';
+import { RequisitionModule } from './requisition/requisition.module';
+import { RfqModule } from './rfq/rfq.module';
+import { SuppliersModule } from './suppliers/suppliers.module';
+import { UomModule } from './uom/uom.module';
+import { UsersModule } from './users/users.module';
+
+@Module({
+	imports: [
+		EventEmitterModule.forRoot(),
+		LoggerModule.forRoot({
+			forRoutes: [{ method: RequestMethod.ALL, path: '*splat' }],
+			pinoHttp: {
+				transport: {
+					targets: [
+						{
+							target: 'pino-pretty',
+							options: {
+								colorize: true,
+								singleLine: false,
+								translateTime: 'yyyy-mm-dd HH:MM:ss.l',
+								hideObject: true,
+								ignore: 'pid,hostname',
+								messageFormat:
+									'[{req.id}] {req.method} {req.url} - {msg}  {res.statusCode} {responseTime}',
+							},
+						},
+					],
+				},
+				redact: ['req.headers', 'res.headers'],
+				level: 'debug',
+			},
+		}),
+		PrismaModule,
+		AuthModule.forRoot({
+			auth: authStaff,
+			disableGlobalAuthGuard: true,
+			disableTrustedOriginsCors: true,
+			isGlobal: false,
+		}),
+		AuthModule.forRoot({
+			auth: authSupplier,
+			disableGlobalAuthGuard: true,
+			disableTrustedOriginsCors: true,
+			isGlobal: false,
+		}),
+		AuditLogsModule,
+		UsersModule,
+		CurrencyModule,
+		UomModule,
+		DesignationModule,
+		PortsAndAirportsModule,
+		CategoriesModule,
+		OrganisationsModule,
+		ItemsModule,
+		SuppliersModule,
+		RequisitionModule,
+		RfqModule,
+		QuoteComparisonModule,
+		PoModule,
+		AttachmentsModule,
+		PayTermsModule,
+		ImportDocumentsModule,
+		ContainerTypesModule,
+		DocumentTypesModule,
+		AirlinesModule,
+		CartonsModule,
+	],
+	controllers: [AppController],
+	providers: [AppService, { provide: APP_GUARD, useClass: PortalAuthGuard }],
+})
+export class AppModule {}
