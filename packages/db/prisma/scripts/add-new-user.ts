@@ -21,20 +21,20 @@ const USERS: UserConfig[] = [
 	{
 		name: 'Manasvi',
 		email: 'manasvi@heizen.tech',
-		roleName: 'SystemAdmin',
-		designationName: 'PURCHASE_HEAD',
+		roleName: 'User',
+		designationName: 'REQUESTER',
 	},
 	{
 		name: 'Sourabh',
 		email: 'sourabh@heizen.work',
-		roleName: 'SystemAdmin',
-		designationName: 'PURCHASE_HEAD',
+		roleName: 'User',
+		designationName: 'REQUESTER',
 	},
 	{
 		name: 'Vignesh',
 		email: 'vignesh@heizen.tech',
-		roleName: 'SystemAdmin',
-		designationName: 'PURCHASE_HEAD',
+		roleName: 'User',
+		designationName: 'REQUESTER',
 	},
 	{
 		name: 'Ashutosh Mishra',

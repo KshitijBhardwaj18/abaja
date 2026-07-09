@@ -53,7 +53,6 @@ export function EditExemptionComponent({ id }: EditExemptionComponentProps) {
 							);
 						}
 					}
-					toast.success('Exemption updated successfully');
 					router.push('/master-data/exemptions');
 				},
 			}

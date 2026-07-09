@@ -4,11 +4,10 @@ import type { RowSelectionState } from '@tanstack/react-table';
 import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import { useDeleteSiteMutation, useSitesQuery } from '@/queries';
 import { SitesFilters } from './SitesFilters';
 import { SitesTable } from './sites-table';
-
-const PAGE_SIZE = 10;
 
 interface OrganisationSitesComponentProps {
 	onSelectedIdsChange?: (ids: string[]) => void;
@@ -18,16 +17,18 @@ export function OrganisationSitesComponent({
 	onSelectedIdsChange,
 }: OrganisationSitesComponentProps) {
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+	const selectedIds = Object.keys(rowSelection).filter((k) => rowSelection[k]);
 
 	const [debouncedSearch] = useDebounce(search, 400);
 	const querySearch = debouncedSearch.trim() || undefined;
 
 	const { data, isLoading } = useSitesQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: querySearch,
 	});
 
@@ -56,21 +57,31 @@ export function OrganisationSitesComponent({
 	return (
 		<>
 			<div className='space-y-3'>
-				<SitesFilters
-					search={search}
-					onSearchChange={(v) => {
-						setSearch(v);
-						setPage(1);
-					}}
-				/>
+				<div className='flex items-center'>
+					<SitesFilters
+						search={search}
+						onSearchChange={(v) => {
+							setSearch(v);
+							setPage(1);
+						}}
+					/>
+					<SelectionIndicator
+						count={selectedIds.length}
+						onClear={() => {
+							setRowSelection({});
+							onSelectedIdsChange?.([]);
+						}}
+					/>
+				</div>
 
 				<SitesTable
 					data={items}
 					isLoading={isLoading}
 					page={page}
 					totalCount={totalCount}
-					pageSize={PAGE_SIZE}
+					pageSize={pageSize}
 					onPageChange={setPage}
+					onPageSizeChange={setPageSize}
 					onDelete={(id) => setDeleteId(id)}
 					rowSelection={rowSelection}
 					onRowSelectionChange={handleRowSelectionChange}

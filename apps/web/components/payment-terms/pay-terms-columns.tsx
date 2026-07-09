@@ -1,29 +1,38 @@
 'use client';
 
-import type { PayTermType } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
+import { PERMISSIONS } from '@repo/constants';
+import type { AuthContextType, PayTermType } from '@repo/types';
 import { Checkbox } from '@repo/ui/components/checkbox';
+import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Trash2 } from 'lucide-react';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 import { PayTermStatusCell } from './PayTermStatusCell';
 
 interface PayTermsColumnsOptions {
+	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 }
 
 export function getPayTermsColumns(
+	user: AuthContextType,
 	options?: PayTermsColumnsOptions
 ): ColumnDef<PayTermType>[] {
-	return [
+	const canUpdate = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.PAY_TERMS_UPDATE.value
+	);
+	const canDelete = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.PAY_TERMS_DELETE.value
+	);
+
+	const columns: ColumnDef<PayTermType>[] = [
 		{
 			id: 'select',
-			size: 40,
+			size: 30,
 			header: ({ table }) => (
 				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
+					checked={table.getIsAllPageRowsSelected()}
 					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
 					aria-label='Select all'
 				/>
@@ -51,26 +60,32 @@ export function getPayTermsColumns(
 			header: 'Description',
 			cell: ({ row }) => row.original.description,
 		},
-		{
+	];
+
+	if (canUpdate) {
+		columns.push({
 			id: 'status',
 			header: 'Status',
 			size: 100,
 			cell: ({ row }) => <PayTermStatusCell payTerm={row.original} />,
-		},
-		{
+		});
+	}
+
+	if (canUpdate || canDelete) {
+		columns.push({
 			id: 'actions',
 			header: 'Actions',
-			size: 56,
+			size: 75,
 			cell: ({ row }) => (
-				<Button
-					variant='outline'
-					size='icon'
-					className='shadow-none'
-					onClick={() => options?.onDelete?.(row.original.id)}
-				>
-					<Trash2 className='h-4 w-4 text-destructive' />
-				</Button>
+				<TableActionsMenu
+					onEdit={() => options?.onEdit?.(row.original.id)}
+					canEdit={canUpdate}
+					onDelete={() => options?.onDelete?.(row.original.id)}
+					canDelete={canDelete}
+				/>
 			),
-		},
-	];
+		});
+	}
+
+	return columns;
 }

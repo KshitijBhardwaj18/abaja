@@ -11,8 +11,8 @@ export function usePOPermissions(requisition?: RequisitionType) {
 	const isHandler =
 		designation === DesignationNameEnum.PROCUREMENT_HANDLER &&
 		(requisition
-			? requisition.procurementHandler1Id === user?.id ||
-				requisition.procurementHandler2Id === user?.id
+			? requisition.procurementHandlerId === user?.id ||
+				(requisition.lines ?? []).some((l) => l.handler?.id === user?.id)
 			: true);
 
 	const isPurchaseHead = designation === DesignationNameEnum.PURCHASE_HEAD;

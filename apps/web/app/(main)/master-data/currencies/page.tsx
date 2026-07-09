@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 const CurrenciesPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.CURRENCY_VIEW.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.CURRENCY_VIEW.value]}
+			showUnauthorized
+		>
 			<CurrencyComponent />
 		</RoleWrapper>
 	);

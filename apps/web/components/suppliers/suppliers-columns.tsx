@@ -2,17 +2,28 @@
 
 import {
 	COUNTRIES,
+	PERMISSIONS,
 	SUPPLIER_ONBOARDING_STATUS_META,
 	SUPPLIER_TYPE_OPTIONS,
 } from '@repo/constants';
-import type { OnboardingStatus, SupplierType } from '@repo/types';
+import type {
+	AuthContextType,
+	OnboardingStatus,
+	SupplierType,
+} from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { Checkbox } from '@repo/ui/components/checkbox';
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from '@repo/ui/components/dropdown-menu';
 import { Progress } from '@repo/ui/components/progress';
 import { cn } from '@repo/ui/lib/utils';
-import { formatDate } from '@repo/utils';
+import { formatDate, hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Loader2, Power, PowerOff } from 'lucide-react';
+import { Eye, Loader2, MoreVertical, Power, PowerOff } from 'lucide-react';
 
 const COUNTRY_NAME = new Map<string, string>(
 	COUNTRIES.map((c) => [c.code, c.name])
@@ -22,23 +33,27 @@ const TYPE_LABEL = new Map<string, string>(
 );
 
 interface SuppliersColumnsOptions {
+	onView?: (id: string) => void;
 	onToggleStatus?: (supplier: SupplierType) => void;
 	togglingId?: string | null;
 }
 
 export function getSuppliersColumns(
+	user: AuthContextType,
 	options?: SuppliersColumnsOptions
 ): ColumnDef<SupplierType>[] {
-	return [
+	const canUpdate = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.SUPPLIERS_UPDATE.value
+	);
+
+	const columns: ColumnDef<SupplierType>[] = [
 		{
 			id: 'select',
-			size: 40,
+			size: 30,
 			header: ({ table }) => (
 				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
+					checked={table.getIsAllPageRowsSelected()}
 					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
 					aria-label='Select all'
 				/>
@@ -146,32 +161,62 @@ export function getSuppliersColumns(
 				);
 			},
 		},
-		{
-			id: 'actions',
-			header: 'Actions',
-			size: 56,
-			cell: ({ row }) => {
-				const supplier = row.original;
-				const isActive = supplier.status === 'ACTIVE';
-				const isToggling = options?.togglingId === supplier.id;
-				return (
-					<Button
-						variant='outline'
-						size='icon'
-						className='shadow-none'
-						disabled={isToggling}
-						onClick={() => options?.onToggleStatus?.(supplier)}
-					>
-						{isToggling ? (
-							<Loader2 className='h-4 w-4 animate-spin' />
-						) : isActive ? (
-							<PowerOff className='h-4 w-4 text-destructive' />
-						) : (
-							<Power className='h-4 w-4 text-primary' />
-						)}
-					</Button>
-				);
-			},
-		},
 	];
+
+	columns.push({
+		id: 'actions',
+		header: 'Actions',
+		size: 75,
+		cell: ({ row }) => {
+			const supplier = row.original;
+			const isActive = supplier.status === 'ACTIVE';
+			const isToggling = options?.togglingId === supplier.id;
+			return (
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button
+							variant='ghost'
+							size='icon'
+							className='size-8'
+							disabled={isToggling}
+						>
+							{isToggling ? (
+								<Loader2 className='size-4 animate-spin' />
+							) : (
+								<MoreVertical className='size-4' />
+							)}
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align='end'>
+						<DropdownMenuItem onClick={() => options?.onView?.(supplier.id)}>
+							<Eye className='mr-2 size-4' />
+							View
+						</DropdownMenuItem>
+						{canUpdate && (
+							<DropdownMenuItem
+								onClick={() => options?.onToggleStatus?.(supplier)}
+								className={
+									isActive ? 'text-destructive focus:text-destructive' : ''
+								}
+							>
+								{isActive ? (
+									<>
+										<PowerOff className='mr-2 size-4 text-destructive' />
+										Deactivate
+									</>
+								) : (
+									<>
+										<Power className='mr-2 size-4' />
+										Activate
+									</>
+								)}
+							</DropdownMenuItem>
+						)}
+					</DropdownMenuContent>
+				</DropdownMenu>
+			);
+		},
+	});
+
+	return columns;
 }

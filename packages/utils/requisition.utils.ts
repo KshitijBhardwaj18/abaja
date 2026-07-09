@@ -2,12 +2,10 @@ import { RequisitionStatusEnum } from '@repo/enums';
 
 export const getRequisitionStatusLabel = (status: RequisitionStatusEnum) => {
 	switch (status) {
-		case RequisitionStatusEnum.DRAFT:
-			return 'Draft';
 		case RequisitionStatusEnum.PENDING_FM:
-			return 'Pending approval (FM)';
+			return 'Awaiting Factory Manager';
 		case RequisitionStatusEnum.PENDING_PH:
-			return 'Pending approval (PH)';
+			return 'Awaiting Purchase Head';
 		case RequisitionStatusEnum.SOURCING:
 			return 'In progress';
 		case RequisitionStatusEnum.COMPARISON:

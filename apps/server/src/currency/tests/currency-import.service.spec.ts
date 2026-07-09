@@ -39,7 +39,6 @@ describe('CurrencyImportService', () => {
 		const file = { buffer: Buffer.from('x') } as Express.Multer.File;
 		const currencyRow = {
 			isoCode: 'OMR',
-			numericIsoCode: '512',
 			symbol: 'ر.ع.',
 			currencyName: 'Omani Rial',
 		};
@@ -106,7 +105,6 @@ describe('CurrencyImportService', () => {
 		it('handles mixed creates and updates', async () => {
 			const currencyRow2 = {
 				isoCode: 'USD',
-				numericIsoCode: '840',
 				symbol: '$',
 				currencyName: 'US Dollar',
 			};

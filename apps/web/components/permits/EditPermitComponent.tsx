@@ -45,7 +45,6 @@ export function EditPermitComponent({ id }: EditPermitComponentProps) {
 							);
 						}
 					}
-					toast.success('Permit updated successfully');
 					router.push('/master-data/permits');
 				},
 			}

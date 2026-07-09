@@ -12,7 +12,7 @@ import {
 } from '@repo/ui/components/form';
 import { Input } from '@repo/ui/components/input';
 import { Textarea } from '@repo/ui/components/textarea';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { type UseFormReturn, useWatch } from 'react-hook-form';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAllOrganisationsQuery, useAllUsersQuery } from '@/queries';
@@ -24,20 +24,33 @@ interface DepartmentScopeSectionProps {
 export function DepartmentScopeSection({ form }: DepartmentScopeSectionProps) {
 	const { control, setValue } = form;
 	const { data: organisations = [] } = useAllOrganisationsQuery();
-	const { data: usersData } = useAllUsersQuery({
-		designation: DesignationNameEnum.REQUESTER,
-	});
-	const users = usersData ?? [];
-	const currentUser = useAuth();
 
 	const departmentId = useWatch({ control, name: 'departmentId' });
 	const requesterId = useWatch({ control, name: 'requesterId' });
+
+	const { data: usersData } = useAllUsersQuery({
+		designation: DesignationNameEnum.REQUESTER,
+		organisationId: departmentId || undefined,
+	});
+	const users = usersData ?? [];
+	const currentUser = useAuth();
 
 	useEffect(() => {
 		if (organisations.length > 0 && !departmentId && organisations[0]) {
 			setValue('departmentId', organisations[0].id);
 		}
 	}, [organisations, departmentId, setValue]);
+
+	// Requester options are scoped to the selected organisation — a picked
+	// requester who doesn't belong to the newly selected org is no longer a
+	// valid choice, so clear it and let the user re-pick from the new list.
+	const prevDepartmentId = useRef(departmentId);
+	useEffect(() => {
+		if (prevDepartmentId.current !== departmentId) {
+			prevDepartmentId.current = departmentId;
+			setValue('requesterId', '');
+		}
+	}, [departmentId, setValue]);
 
 	useEffect(() => {
 		if (currentUser?.id && !requesterId) {

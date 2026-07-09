@@ -1,9 +1,10 @@
 'use client';
 
+import { PERMISSIONS } from '@repo/constants';
 import type { SuppliersQueryParams, SupplierType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
@@ -11,24 +12,27 @@ import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useExportSuppliers,
 	useSuppliersQuery,
 	useToggleSupplierStatusMutation,
 } from '@/queries';
+import RoleWrapper from '../RoleWrapper';
 import { SuppliersFilters } from './suppliers-filters';
 import { SuppliersMetrics } from './suppliers-metrics';
 import { SuppliersTable } from './suppliers-table';
-
-const PAGE_SIZE = 10;
+import { UploadSuppliersDialog } from './UploadSuppliersDialog';
 
 export function SuppliersComponent() {
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [statusFilter, setStatusFilter] = useState('ALL');
 	const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
 	const [countryFilter, setCountryFilter] = useState('');
 	const [pendingToggle, setPendingToggle] = useState<SupplierType | null>(null);
+	const [showUpload, setShowUpload] = useState(false);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
 	const [debouncedSearch] = useDebounce(search, 400);
@@ -43,7 +47,7 @@ export function SuppliersComponent() {
 
 	const { data, isLoading } = useSuppliersQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: querySearch,
 		status: queryStatus,
 		country: queryCountry,
@@ -91,23 +95,33 @@ export function SuppliersComponent() {
 					description='Suppliers, onboarding status and performance signals.'
 					actions={
 						<>
-							<LoadingButton
-								variant='outline'
-								isLoading={exportMutation.isPending}
-								disabled={!hasSelection || exportMutation.isPending}
-								onClick={handleExport}
-							>
-								{!exportMutation.isPending && (
-									<Download className='size-4 mr-1.5' />
-								)}
-								{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
-							</LoadingButton>
-							<Button asChild className='text-white'>
-								<Link href='/suppliers/new'>
-									<Plus className='size-4 mr-1.5' />
-									Add Supplier
-								</Link>
-							</Button>
+							<RoleWrapper permissions={[PERMISSIONS.SUPPLIERS_IMPORT.value]}>
+								<Button variant='outline' onClick={() => setShowUpload(true)}>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.SUPPLIERS_EXPORT.value]}>
+								<LoadingButton
+									variant='outline'
+									isLoading={exportMutation.isPending}
+									disabled={!hasSelection || exportMutation.isPending}
+									onClick={handleExport}
+								>
+									{!exportMutation.isPending && (
+										<Download className='size-4 mr-1.5' />
+									)}
+									{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
+								</LoadingButton>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.SUPPLIERS_CREATE.value]}>
+								<Button asChild className='text-white'>
+									<Link href='/suppliers/new'>
+										<Plus className='size-4 mr-1.5' />
+										Add Supplier
+									</Link>
+								</Button>
+							</RoleWrapper>
 						</>
 					}
 				/>
@@ -115,36 +129,43 @@ export function SuppliersComponent() {
 				<SuppliersMetrics />
 
 				<div className='space-y-3'>
-					<SuppliersFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							resetPage();
-						}}
-						statusFilter={statusFilter}
-						onStatusFilterChange={(v) => {
-							setStatusFilter(v);
-							resetPage();
-						}}
-						categoryFilter={categoryFilter}
-						onCategoryFilterChange={(v) => {
-							setCategoryFilter(v);
-							resetPage();
-						}}
-						countryFilter={countryFilter}
-						onCountryFilterChange={(v) => {
-							setCountryFilter(v);
-							resetPage();
-						}}
-					/>
+					<div className='flex items-center'>
+						<SuppliersFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								resetPage();
+							}}
+							statusFilter={statusFilter}
+							onStatusFilterChange={(v) => {
+								setStatusFilter(v);
+								resetPage();
+							}}
+							categoryFilter={categoryFilter}
+							onCategoryFilterChange={(v) => {
+								setCategoryFilter(v);
+								resetPage();
+							}}
+							countryFilter={countryFilter}
+							onCountryFilterChange={(v) => {
+								setCountryFilter(v);
+								resetPage();
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 
 					<SuppliersTable
 						data={items}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onToggleStatus={setPendingToggle}
 						togglingId={toggleStatus.isPending ? toggleStatus.variables : null}
 						rowSelection={rowSelection}
@@ -152,6 +173,11 @@ export function SuppliersComponent() {
 					/>
 				</div>
 			</div>
+
+			<UploadSuppliersDialog
+				open={showUpload}
+				onClose={() => setShowUpload(false)}
+			/>
 
 			<ConfirmDialog
 				open={pendingToggle !== null}

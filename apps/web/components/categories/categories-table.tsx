@@ -5,6 +5,7 @@ import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getCategoriesColumns } from './categories-columns';
 
 interface CategoriesTableProps {
@@ -14,6 +15,7 @@ interface CategoriesTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onDelete?: (id: string) => void;
 	rowSelection?: RowSelectionState;
 	onRowSelectionChange?: OnChangeFn<RowSelectionState>;
@@ -26,11 +28,13 @@ export function CategoriesTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onDelete,
 	rowSelection,
 	onRowSelectionChange,
 }: CategoriesTableProps) {
 	const router = useRouter();
+	const user = useAuth();
 
 	const handleEdit = useCallback(
 		(id: string) => {
@@ -39,7 +43,10 @@ export function CategoriesTable({
 		[router]
 	);
 
-	const columns = useMemo(() => getCategoriesColumns({ onDelete }), [onDelete]);
+	const columns = useMemo(
+		() => getCategoriesColumns(user, { onEdit: handleEdit, onDelete }),
+		[user, handleEdit, onDelete]
+	);
 
 	return (
 		<PaginatedTable
@@ -50,6 +57,7 @@ export function CategoriesTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No categories found.'
 			onRowClick={(row) => handleEdit(row.id)}
 			rowSelection={rowSelection}

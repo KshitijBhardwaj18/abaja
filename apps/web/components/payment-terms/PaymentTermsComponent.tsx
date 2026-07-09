@@ -1,5 +1,6 @@
 'use client';
 
+import { PERMISSIONS } from '@repo/constants';
 import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, Plus, Upload } from 'lucide-react';
@@ -10,21 +11,22 @@ import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useDeletePayTermMutation,
 	useExportPayTerms,
 	usePayTermsQuery,
 } from '@/queries';
+import RoleWrapper from '../RoleWrapper';
 import { PayTermsFilters } from './pay-terms-filters';
 import { PayTermsMetrics } from './pay-terms-metrics';
 import { PayTermsTable } from './pay-terms-table';
 import { UploadPayTermsDialog } from './UploadPayTermsDialog';
 
-const PAGE_SIZE = 10;
-
 export function PaymentTermsComponent() {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -35,7 +37,7 @@ export function PaymentTermsComponent() {
 
 	const { data, isLoading } = usePayTermsQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: querySearch,
 	});
 
@@ -77,28 +79,34 @@ export function PaymentTermsComponent() {
 					description='Payment terms selectable on purchase orders — code and description.'
 					actions={
 						<>
-							<Button variant='outline' onClick={() => setShowUpload(true)}>
-								<Upload className='size-4 mr-1.5' />
-								Import
-							</Button>
-							<LoadingButton
-								variant='outline'
-								isLoading={exportMutation.isPending}
-								disabled={!hasSelection || exportMutation.isPending}
-								onClick={handleExport}
-							>
-								{!exportMutation.isPending && (
-									<Download className='size-4 mr-1.5' />
-								)}
-								{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
-							</LoadingButton>
-							<Button
-								onClick={() => router.push('/master-data/payment-terms/new')}
-								className='text-white'
-							>
-								<Plus className='size-4 mr-1.5' />
-								Add Payment Term
-							</Button>
+							<RoleWrapper permissions={[PERMISSIONS.PAY_TERMS_IMPORT.value]}>
+								<Button variant='outline' onClick={() => setShowUpload(true)}>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.PAY_TERMS_EXPORT.value]}>
+								<LoadingButton
+									variant='outline'
+									isLoading={exportMutation.isPending}
+									disabled={!hasSelection || exportMutation.isPending}
+									onClick={handleExport}
+								>
+									{!exportMutation.isPending && (
+										<Download className='size-4 mr-1.5' />
+									)}
+									{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
+								</LoadingButton>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.PAY_TERMS_CREATE.value]}>
+								<Button
+									onClick={() => router.push('/master-data/payment-terms/new')}
+									className='text-white'
+								>
+									<Plus className='size-4 mr-1.5' />
+									Add Payment Term
+								</Button>
+							</RoleWrapper>
 						</>
 					}
 				/>
@@ -106,21 +114,28 @@ export function PaymentTermsComponent() {
 				<PayTermsMetrics />
 
 				<div className='space-y-3'>
-					<PayTermsFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							setPage(1);
-						}}
-					/>
+					<div className='flex items-center'>
+						<PayTermsFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								setPage(1);
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 
 					<PayTermsTable
 						data={items}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}
 						onRowSelectionChange={handleRowSelectionChange}

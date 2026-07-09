@@ -4,7 +4,7 @@ import { PERMISSIONS } from '@repo/constants/dist';
 import type { RequisitionType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { hasAnyPermission } from '@repo/utils';
-import { Loader2, Pencil, Send, Undo2 } from 'lucide-react';
+import { Download, Loader2, Pencil, Send, Undo2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -12,8 +12,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
 	useCancelRequisitionMutation,
 	useReSubmitRequisitionMutation,
-	useSubmitRequisitionMutation,
 } from '@/queries';
+import { downloadCsvFromRows } from '@/utils/csv-template';
 import RequestAuditTrail from '../audit-trail/RequestAuditTrail';
 
 interface HeaderActionsProps {
@@ -25,7 +25,6 @@ export function HeaderActions({ requisition }: HeaderActionsProps) {
 	const router = useRouter();
 	const [showWithdrawDialog, setShowWithdrawDialog] = useState(false);
 
-	const submitMutation = useSubmitRequisitionMutation();
 	const reSubmitMutation = useReSubmitRequisitionMutation();
 	const withdrawMutation = useCancelRequisitionMutation();
 
@@ -44,17 +43,13 @@ export function HeaderActions({ requisition }: HeaderActionsProps) {
 		PERMISSIONS.REQUESTS_WITHDRAW.value
 	);
 
-	const showSubmit = requisition.status === 'DRAFT' && canCreate;
 	const showReSubmit = requisition.status === 'NEEDS_REVISION' && canCreate;
 	const showWithdraw = requisition.status === 'PENDING_FM' && canWithdraw;
 	const showEdit =
-		(requisition.status === 'DRAFT' ||
+		(requisition.status === 'PENDING_FM' ||
+			requisition.status === 'PENDING_PH' ||
 			requisition.status === 'NEEDS_REVISION') &&
 		canEdit;
-
-	const handleSubmit = () => {
-		submitMutation.mutate(requisition.id);
-	};
 
 	const handleReSubmit = () => {
 		reSubmitMutation.mutate(requisition.id);
@@ -66,18 +61,36 @@ export function HeaderActions({ requisition }: HeaderActionsProps) {
 		});
 	};
 
-	const isBusy =
-		submitMutation.isPending ||
-		reSubmitMutation.isPending ||
-		withdrawMutation.isPending;
+	const isBusy = reSubmitMutation.isPending || withdrawMutation.isPending;
 
 	const handleEdit = () => {
 		router.push(`/requests/edit/${requisition.id}`);
 	};
 
+	const handleExportCsv = () => {
+		const headers = ['Description', 'Type', 'Qty', 'UOM', 'Need by', 'Status'];
+		const rows = requisition.lines.map((line) => [
+			line.itemName,
+			line.purchaseType ?? '',
+			String(line.quantity),
+			line.uom,
+			new Date(line.needByDate).toLocaleDateString('en-GB', {
+				day: '2-digit',
+				month: 'short',
+				year: 'numeric',
+			}),
+			line.status,
+		]);
+		downloadCsvFromRows(headers, rows, `${requisition.requisitionNumber}.csv`);
+	};
+
 	return (
 		<>
 			<div className='flex items-center gap-2'>
+				<Button variant='outline' size='sm' onClick={handleExportCsv}>
+					<Download className='size-4 mr-1.5' />
+					Export CSV
+				</Button>
 				<RequestAuditTrail
 					id={requisition.id}
 					code={requisition.requisitionNumber}
@@ -90,20 +103,6 @@ export function HeaderActions({ requisition }: HeaderActionsProps) {
 					</Button>
 				)}
 
-				{showSubmit && (
-					<Button
-						size='sm'
-						className='text-white'
-						disabled={isBusy}
-						onClick={handleSubmit}
-					>
-						{submitMutation.isPending && (
-							<Loader2 className='size-4 mr-1.5 animate-spin' />
-						)}
-						{!submitMutation.isPending && <Send className='size-4 mr-1.5' />}
-						Submit
-					</Button>
-				)}
 				{showReSubmit && (
 					<Button
 						size='sm'

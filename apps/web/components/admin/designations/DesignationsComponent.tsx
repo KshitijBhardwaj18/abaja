@@ -8,17 +8,16 @@ import CreateUpdateDesignationDialog from './CreateUpdateDesignationDialog';
 import { DesignationsHeader } from './designations-header';
 import { DesignationsTable } from './designations-table';
 
-const PAGE_SIZE = 10;
-
 export function DesignationsComponent() {
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [selectedDesignation, setSelectedDesignation] =
 		useState<DesignationType | null>(null);
 	const [showDialog, setShowDialog] = useState(false);
 
 	const { data, isLoading } = usePaginatedDesignationsQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 	});
 
 	const designations = data?.data ?? [];
@@ -54,8 +53,9 @@ export function DesignationsComponent() {
 					isLoading={isLoading}
 					page={page}
 					totalCount={totalCount}
-					pageSize={PAGE_SIZE}
+					pageSize={pageSize}
 					onPageChange={setPage}
+					onPageSizeChange={setPageSize}
 					onEdit={handleEdit}
 				/>
 			</div>

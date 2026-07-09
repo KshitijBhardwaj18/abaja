@@ -43,7 +43,9 @@ export function DatePicker({
 }: DatePickerProps) {
 	const [open, setOpen] = useState(false);
 	const selectedDate = useMemo(() => parseDatePickerValue(value), [value]);
-	const displayValue = value || placeholder;
+	const displayValue = selectedDate
+		? format(selectedDate, 'dd/MM/yyyy')
+		: placeholder;
 
 	const handleSelect = (date: Date | undefined) => {
 		onChange?.(date ? toYYYYMMDD(date) : undefined);
@@ -68,7 +70,7 @@ export function DatePicker({
 							buttonClassName
 						)}
 					>
-						<span className={cn(!value && 'text-muted-foreground')}>
+						<span className={cn(!selectedDate && 'text-muted-foreground')}>
 							{displayValue}
 						</span>
 						<CalendarIcon className='h-4 w-4' />

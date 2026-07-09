@@ -1,5 +1,4 @@
 export enum RequisitionStatusEnum {
-	DRAFT = 'DRAFT',
 	PENDING_FM = 'PENDING_FM',
 	PENDING_PH = 'PENDING_PH',
 	SOURCING = 'SOURCING',

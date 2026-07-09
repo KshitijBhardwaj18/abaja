@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Delete,
@@ -9,9 +10,18 @@ import {
 	Post,
 	Query,
 	Res,
+	UploadedFile,
 	UseGuards,
+	UseInterceptors,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+	ApiBody,
+	ApiConsumes,
+	ApiCookieAuth,
+	ApiOperation,
+	ApiTags,
+} from '@nestjs/swagger';
 import { PERMISSIONS } from '@repo/constants';
 import { Session, UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
@@ -25,6 +35,7 @@ import {
 import { AllItemsQueryDto, ItemsQueryDto } from './dto/items-query.dto';
 import { ItemsService } from './services/items.service';
 import { ItemsExportService } from './services/items-export.service';
+import { ItemsImportService } from './services/items-import.service';
 
 @ApiTags('Items')
 @UseGuards(PermissionsGuard)
@@ -33,7 +44,8 @@ import { ItemsExportService } from './services/items-export.service';
 export class ItemsController {
 	constructor(
 		private readonly itemsService: ItemsService,
-		private readonly exportService: ItemsExportService
+		private readonly exportService: ItemsExportService,
+		private readonly importService: ItemsImportService
 	) {}
 
 	@Get('stats')
@@ -87,6 +99,38 @@ export class ItemsController {
 		@Session() session: UserSession
 	) {
 		return this.itemsService.createItem(dto, 'ITEM', session.user.id);
+	}
+
+	@Post('items/upload')
+	@ApiOperation({ summary: 'Import items from CSV/Excel' })
+	@UseInterceptors(FileInterceptor('file'))
+	@ApiConsumes('multipart/form-data')
+	@ApiBody({
+		schema: {
+			type: 'object',
+			properties: { file: { type: 'string', format: 'binary' } },
+		},
+	})
+	@RequirePermissions(PERMISSIONS.ITEMS_IMPORT)
+	async uploadItems(@UploadedFile() file: Express.Multer.File) {
+		if (!file) throw new BadRequestException('No file uploaded');
+		return this.importService.uploadItems(file, 'ITEM');
+	}
+
+	@Post('services/upload')
+	@ApiOperation({ summary: 'Import services from CSV/Excel' })
+	@UseInterceptors(FileInterceptor('file'))
+	@ApiConsumes('multipart/form-data')
+	@ApiBody({
+		schema: {
+			type: 'object',
+			properties: { file: { type: 'string', format: 'binary' } },
+		},
+	})
+	@RequirePermissions(PERMISSIONS.ITEMS_IMPORT)
+	async uploadServices(@UploadedFile() file: Express.Multer.File) {
+		if (!file) throw new BadRequestException('No file uploaded');
+		return this.importService.uploadItems(file, 'SERVICE');
 	}
 
 	@Post('services')

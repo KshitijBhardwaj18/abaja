@@ -16,6 +16,7 @@ export const RFQ_SUPPLIER_STATUS_CONFIG: Record<
 > = {
 	DRAFT: { label: 'Draft', color: 'bg-muted-foreground/20' },
 	INVITED: { label: 'Invited', color: 'bg-muted-foreground/40' },
+	QUOTE_DRAFTED: { label: 'Quote drafted', color: 'bg-purple-500' },
 	RESPONDED: { label: 'Quote in', color: 'bg-green-500' },
 	DECLINED: { label: 'Declined', color: 'bg-red-500' },
 	LOCKED: { label: 'Locked', color: 'bg-amber-500' },

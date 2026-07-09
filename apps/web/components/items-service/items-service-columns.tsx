@@ -4,17 +4,16 @@ import { PERMISSIONS } from '@repo/constants/dist';
 import type { ItemStatusEnum } from '@repo/enums';
 import { ItemTypeEnum } from '@repo/enums';
 import type { AuthContextType, ItemType } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
 import { Checkbox } from '@repo/ui/components/checkbox';
 import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Pencil, Trash2 } from 'lucide-react';
-import RoleWrapper from '../RoleWrapper';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 import { ItemActiveStatusCell } from './ItemActiveStatusCell';
 import { ITEM_STATUS_CONFIG } from './item-status-config';
 
 interface ItemsServiceColumnsOptions {
 	variant: ItemTypeEnum;
+	onView?: (id: string) => void;
 	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 }
@@ -29,17 +28,18 @@ export function getItemsServiceColumns(
 		user.permissions,
 		PERMISSIONS.ITEMS_UPDATE.value
 	);
+	const canDelete = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.ITEMS_DELETE.value
+	);
 
 	const columns: ColumnDef<ItemType>[] = [
 		{
 			id: 'select',
-			size: 40,
+			size: 30,
 			header: ({ table }) => (
 				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
+					checked={table.getIsAllPageRowsSelected()}
 					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
 					aria-label='Select all'
 				/>
@@ -55,6 +55,14 @@ export function getItemsServiceColumns(
 			enableHiding: false,
 		},
 		{
+			accessorKey: 'code',
+			header: `${label} Code`,
+			size: 120,
+			cell: ({ row }) => (
+				<span className='uppercase font-mono text-xs'>{row.original.code}</span>
+			),
+		},
+		{
 			accessorKey: 'name',
 			header: label,
 			size: 220,
@@ -62,14 +70,6 @@ export function getItemsServiceColumns(
 				<span className='font-medium block truncate' title={row.original.name}>
 					{row.original.name}
 				</span>
-			),
-		},
-		{
-			accessorKey: 'code',
-			header: `${label} Code`,
-			size: 120,
-			cell: ({ row }) => (
-				<span className='uppercase font-mono text-xs'>{row.original.code}</span>
 			),
 		},
 	];
@@ -131,65 +131,53 @@ export function getItemsServiceColumns(
 
 	if (canUpdate) {
 		columns.push({
-			id: 'active',
-			header: 'Active',
+			id: 'status',
+			header: () => <div className='text-center'>Status</div>,
 			size: 80,
-			cell: ({ row }) => <ItemActiveStatusCell item={row.original} />,
+			cell: ({ row }) => (
+				<div className='flex justify-center'>
+					<ItemActiveStatusCell item={row.original} />
+				</div>
+			),
 		});
 	}
 
-	columns.push(
-		{
-			id: 'status',
-			header: 'Status',
-			size: 100,
-			cell: ({ row }) => {
-				const status = ITEM_STATUS_CONFIG[
-					row.original.status as ItemStatusEnum
-				] ?? {
-					label: row.original.status,
-					color: 'bg-muted-foreground/40',
-				};
-				return (
-					<div className='flex items-center gap-1.5'>
-						<span
-							className={`inline-block size-2 rounded-full ${status.color}`}
-						/>
-						<span>{status.label}</span>
-					</div>
-				);
-			},
-		},
-		{
-			id: 'actions',
-			header: 'Actions',
-			size: 100,
-			cell: ({ row }) => (
-				<div className='flex items-center gap-1'>
-					<RoleWrapper permissions={[PERMISSIONS.ITEMS_UPDATE.value]}>
-						<Button
-							variant='outline'
-							size='icon'
-							className='shadow-none'
-							onClick={() => options.onEdit?.(row.original.id)}
-						>
-							<Pencil className='h-4 w-4 text-primary' />
-						</Button>
-					</RoleWrapper>
-					<RoleWrapper permissions={[PERMISSIONS.ITEMS_DELETE.value]}>
-						<Button
-							variant='outline'
-							size='icon'
-							className='shadow-none'
-							onClick={() => options.onDelete?.(row.original.id)}
-						>
-							<Trash2 className='h-4 w-4 text-destructive' />
-						</Button>
-					</RoleWrapper>
+	columns.push({
+		id: 'approval-status',
+		header: 'Approval Status',
+		size: 100,
+		cell: ({ row }) => {
+			const status = ITEM_STATUS_CONFIG[
+				row.original.status as ItemStatusEnum
+			] ?? {
+				label: row.original.status,
+				color: 'bg-muted-foreground/40',
+			};
+			return (
+				<div className='flex items-center gap-1.5'>
+					<span
+						className={`inline-block size-2 rounded-full ${status.color}`}
+					/>
+					<span>{status.label}</span>
 				</div>
-			),
-		}
-	);
+			);
+		},
+	});
+
+	columns.push({
+		id: 'actions',
+		header: 'Actions',
+		size: 75,
+		cell: ({ row }) => (
+			<TableActionsMenu
+				onView={() => options.onView?.(row.original.id)}
+				onEdit={() => options.onEdit?.(row.original.id)}
+				canEdit={canUpdate}
+				onDelete={() => options.onDelete?.(row.original.id)}
+				canDelete={canDelete}
+			/>
+		),
+	});
 
 	return columns;
 }

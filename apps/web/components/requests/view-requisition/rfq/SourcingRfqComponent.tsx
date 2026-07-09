@@ -41,7 +41,10 @@ export function SourcingRfqComponent({
 }: SourcingRfqComponentProps) {
 	const currentUser = useAuth();
 	const isAssignedHandler =
-		!!currentUser?.id && currentUser.id === requisition.procurementHandler1?.id;
+		!!currentUser?.id &&
+		(currentUser.id === requisition.procurementHandler?.id ||
+			currentUser.id === requisition.purchaseHead?.id ||
+			requisition.lines.some((l) => l.handler?.id === currentUser.id));
 	const isReadOnly = !isAssignedHandler;
 
 	const isUnlocked =

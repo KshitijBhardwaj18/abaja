@@ -5,12 +5,16 @@ import {
 	type ModeOfTransportEnum,
 } from '@repo/enums';
 import type { PurchaseOrderType } from '@repo/types';
+import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
 import { Separator } from '@repo/ui/components/separator';
 import { formatCurrency, formatDate } from '@repo/utils';
+import { Download } from 'lucide-react';
+import Image from 'next/image';
 import { useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
 import { DetailField } from '@/components/shared/detail-field';
+import { generatePoPdf } from './generate-po-pdf';
 import { getPreviewLineItemColumns } from './po-preview-columns';
 
 interface PoPreviewProps {
@@ -19,6 +23,10 @@ interface PoPreviewProps {
 
 export function PoPreview({ po }: PoPreviewProps) {
 	const columns = useMemo(() => getPreviewLineItemColumns(), []);
+	const requisitionOrg = po.requisition?.organisation;
+	const letterhead = po.letterheadOrganisation ?? requisitionOrg;
+	const footer = po.footerOrganisation ?? requisitionOrg;
+	const stamp = po.stampOrganisation ?? requisitionOrg;
 
 	const lineData = po.polines.map((l) => ({
 		productName: l.productName,
@@ -39,6 +47,19 @@ export function PoPreview({ po }: PoPreviewProps) {
 
 	return (
 		<Card className='rounded-2xl p-4 gap-0 shadow-none space-y-4'>
+			{letterhead?.headerUrl && (
+				<div className='rounded-lg border overflow-hidden bg-muted/30'>
+					<Image
+						src={letterhead.headerUrl}
+						alt={letterhead.name}
+						width={800}
+						height={150}
+						className='w-full h-28 object-contain p-2'
+						unoptimized
+					/>
+				</div>
+			)}
+
 			<div className='flex items-start justify-between'>
 				<div>
 					<p className='text-[11px] uppercase tracking-wide text-muted-foreground'>
@@ -156,6 +177,60 @@ export function PoPreview({ po }: PoPreviewProps) {
 						</ul>
 					</div>
 				)}
+			</div>
+
+			{(footer?.footerUrl || stamp?.stampUrl) && (
+				<>
+					<Separator />
+					<div className='grid grid-cols-2 gap-4'>
+						{footer?.footerUrl && (
+							<div>
+								<p className='text-[11px] uppercase tracking-wide text-muted-foreground mb-1'>
+									Footer
+								</p>
+								<div className='rounded-lg border overflow-hidden bg-muted/30'>
+									<Image
+										src={footer.footerUrl}
+										alt={footer.name}
+										width={800}
+										height={150}
+										className='w-full h-24 object-contain p-2'
+										unoptimized
+									/>
+								</div>
+							</div>
+						)}
+						{stamp?.stampUrl && (
+							<div>
+								<p className='text-[11px] uppercase tracking-wide text-muted-foreground mb-1'>
+									Stamp
+								</p>
+								<div className='rounded-lg border overflow-hidden bg-muted/30 size-24'>
+									<Image
+										src={stamp.stampUrl}
+										alt={stamp.name}
+										width={200}
+										height={200}
+										className='w-full h-full object-contain p-2'
+										unoptimized
+									/>
+								</div>
+							</div>
+						)}
+					</div>
+				</>
+			)}
+
+			<div className='flex justify-end'>
+				<Button
+					type='button'
+					variant='outline'
+					size='sm'
+					onClick={() => void generatePoPdf(po)}
+				>
+					<Download className='size-4 mr-1.5' />
+					Download PDF
+				</Button>
 			</div>
 		</Card>
 	);

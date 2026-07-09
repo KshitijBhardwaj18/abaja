@@ -4,7 +4,10 @@ import { NewRequisitionComponent } from '@/components/requests/new-requisition';
 
 const NewRequestPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.REQUESTS_CREATE.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.REQUESTS_CREATE.value]}
+			showUnauthorized
+		>
 			<NewRequisitionComponent />
 		</RoleWrapper>
 	);

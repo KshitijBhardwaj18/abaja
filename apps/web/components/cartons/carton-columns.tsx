@@ -1,31 +1,38 @@
 'use client';
 
-import type { CartonType } from '@repo/types';
-import { Badge } from '@repo/ui/components/badge';
-import { Button } from '@repo/ui/components/button';
+import { PERMISSIONS } from '@repo/constants';
+import type { AuthContextType, CartonType } from '@repo/types';
 import { Checkbox } from '@repo/ui/components/checkbox';
-import { cn } from '@repo/ui/lib/utils';
+import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Trash2 } from 'lucide-react';
-import { CARTON_STATUS_BADGE } from './carton-status-config';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
+import { CartonStatusCell } from './CartonStatusCell';
 
 interface CartonColumnsOptions {
+	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 }
 
 export function getCartonColumns(
+	user: AuthContextType,
 	options?: CartonColumnsOptions
 ): ColumnDef<CartonType>[] {
-	return [
+	const canUpdate = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.CARTONS_UPDATE.value
+	);
+	const canDelete = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.CARTONS_DELETE.value
+	);
+
+	const columns: ColumnDef<CartonType>[] = [
 		{
 			id: 'select',
-			size: 40,
+			size: 30,
 			header: ({ table }) => (
 				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
+					checked={table.getIsAllPageRowsSelected()}
 					onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
 					aria-label='Select all'
 				/>
@@ -94,42 +101,37 @@ export function getCartonColumns(
 			size: 120,
 			cell: ({ row }) => row.original.organisation.code,
 		},
-		{
-			accessorKey: 'status',
+	];
+
+	if (canUpdate) {
+		columns.push({
+			accessorKey: 'isActive',
 			header: 'Status',
 			size: 120,
-			cell: ({ row }) => {
-				const config = CARTON_STATUS_BADGE[row.original.status];
-				if (!config) return null;
-				return (
-					<Badge
-						className={cn(
-							'rounded-md px-3 py-0.5 text-xs font-semibold',
-							config.className
-						)}
-					>
-						{config.label}
-					</Badge>
-				);
-			},
-		},
-		{
+			cell: ({ row }) => (
+				<CartonStatusCell
+					id={row.original.id}
+					isActive={row.original.isActive}
+				/>
+			),
+		});
+	}
+
+	if (canUpdate || canDelete) {
+		columns.push({
 			id: 'actions',
 			header: 'Actions',
-			size: 56,
+			size: 75,
 			cell: ({ row }) => (
-				<Button
-					variant='outline'
-					size='icon'
-					className='shadow-none'
-					onClick={(e) => {
-						e.stopPropagation();
-						options?.onDelete?.(row.original.id);
-					}}
-				>
-					<Trash2 className='h-4 w-4 text-destructive' />
-				</Button>
+				<TableActionsMenu
+					onEdit={() => options?.onEdit?.(row.original.id)}
+					canEdit={canUpdate}
+					onDelete={() => options?.onDelete?.(row.original.id)}
+					canDelete={canDelete}
+				/>
 			),
-		},
-	];
+		});
+	}
+
+	return columns;
 }

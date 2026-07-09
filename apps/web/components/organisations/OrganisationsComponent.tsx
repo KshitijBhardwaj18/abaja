@@ -5,14 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useDeleteOrganisationMutation,
 	useOrganisationsQuery,
 } from '@/queries';
 import { OrganisationsFilters } from './OrganisationsFilters';
 import { OrganisationsTable } from './organisations-table';
-
-const PAGE_SIZE = 10;
 
 interface OrganisationsComponentProps {
 	onSelectedIdsChange?: (ids: string[]) => void;
@@ -23,11 +22,13 @@ export function OrganisationsComponent({
 }: OrganisationsComponentProps) {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [fmFilter, setFmFilter] = useState('ALL');
 	const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+	const selectedIds = Object.keys(rowSelection).filter((k) => rowSelection[k]);
 
 	const [debouncedSearch] = useDebounce(search, 400);
 	const querySearch = debouncedSearch.trim() || undefined;
@@ -38,7 +39,7 @@ export function OrganisationsComponent({
 
 	const { data, isLoading } = useOrganisationsQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: querySearch,
 		categoryId: queryCategoryId,
 		isFMApprovalRequired: queryFM,
@@ -73,30 +74,40 @@ export function OrganisationsComponent({
 	return (
 		<>
 			<div className='space-y-3'>
-				<OrganisationsFilters
-					search={search}
-					onSearchChange={(v) => {
-						setSearch(v);
-						setPage(1);
-					}}
-					fmFilter={fmFilter}
-					onFmFilterChange={(v) => {
-						setFmFilter(v);
-						setPage(1);
-					}}
-					categoryFilter={categoryFilter}
-					onCategoryFilterChange={(v) => {
-						setCategoryFilter(v);
-						setPage(1);
-					}}
-				/>
+				<div className='flex items-center'>
+					<OrganisationsFilters
+						search={search}
+						onSearchChange={(v) => {
+							setSearch(v);
+							setPage(1);
+						}}
+						fmFilter={fmFilter}
+						onFmFilterChange={(v) => {
+							setFmFilter(v);
+							setPage(1);
+						}}
+						categoryFilter={categoryFilter}
+						onCategoryFilterChange={(v) => {
+							setCategoryFilter(v);
+							setPage(1);
+						}}
+					/>
+					<SelectionIndicator
+						count={selectedIds.length}
+						onClear={() => {
+							setRowSelection({});
+							onSelectedIdsChange?.([]);
+						}}
+					/>
+				</div>
 				<OrganisationsTable
 					data={items}
 					isLoading={isLoading}
 					page={page}
 					totalCount={totalCount}
-					pageSize={PAGE_SIZE}
+					pageSize={pageSize}
 					onPageChange={setPage}
+					onPageSizeChange={setPageSize}
 					onEdit={handleEdit}
 					onDelete={(id) => setDeleteId(id)}
 					rowSelection={rowSelection}

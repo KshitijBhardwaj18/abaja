@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ROLES } from '@repo/constants';
+import { DesignationNameEnum } from '@repo/enums';
 import { CreateUserSchema } from '@repo/schemas';
 import type {
 	CreateUserInput,
@@ -28,6 +29,7 @@ import {
 	FormMessage,
 } from '@repo/ui/components/form';
 import { Input } from '@repo/ui/components/input';
+import { MultiSelect } from '@repo/ui/components/multi-select';
 import {
 	Select,
 	SelectContent,
@@ -42,7 +44,7 @@ import {
 	type InheritedPermission,
 	PermissionsSelector,
 } from '@/components/PermissionsSelector';
-import { useDesignationsQuery } from '@/queries';
+import { useAllOrganisationsQuery, useDesignationsQuery } from '@/queries';
 import {
 	useCreateUserMutation,
 	useUpdateUserMutation,
@@ -63,6 +65,7 @@ const CreateUpdateUserDialog = ({
 	const { mutate: createUser, isPending: isCreating } = useCreateUserMutation();
 	const { mutate: updateUser, isPending: isUpdating } = useUpdateUserMutation();
 	const { data: designations = [] } = useDesignationsQuery();
+	const { data: organisations = [] } = useAllOrganisationsQuery();
 
 	const getDefaultValues = useCallback(
 		(u?: UserType | null): CreateUserInput => ({
@@ -71,6 +74,8 @@ const CreateUpdateUserDialog = ({
 			designationId: u?.designationId ?? '',
 			isSystemAdmin: u ? u.userRole?.role?.name === ROLES.SYSTEM_ADMIN : false,
 			permissions: u?.userRole?.permissions ?? [],
+			organisationIds:
+				u?.userOrganisations?.map((uo) => uo.organisationId) ?? [],
 		}),
 		[]
 	);
@@ -85,6 +90,17 @@ const CreateUpdateUserDialog = ({
 
 	const selectedDesignation = designations.find(
 		(d) => d.id === form.watch('designationId')
+	);
+	const isRequester =
+		selectedDesignation?.name === DesignationNameEnum.REQUESTER;
+
+	const orgOptions = useMemo(
+		() =>
+			organisations.map((o) => ({
+				value: o.id,
+				label: `${o.code} - ${o.name}`,
+			})),
+		[organisations]
 	);
 
 	const inheritedPermissionsMap = useMemo(() => {
@@ -106,6 +122,12 @@ const CreateUpdateUserDialog = ({
 			createUser(data, { onSuccess: () => onClose() });
 		}
 	};
+
+	useEffect(() => {
+		if (!isRequester) {
+			form.setValue('organisationIds', []);
+		}
+	}, [isRequester, form]);
 
 	useEffect(() => {
 		const inheritedSet = new Set(Object.keys(inheritedPermissionsMap));
@@ -196,6 +218,30 @@ const CreateUpdateUserDialog = ({
 								</FormItem>
 							)}
 						/>
+						{isRequester && (
+							<FormField
+								control={form.control}
+								name='organisationIds'
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Organisations</FormLabel>
+										<FormDescription>
+											Select the organisations this requester belongs to.
+										</FormDescription>
+										<FormControl>
+											<MultiSelect
+												options={orgOptions}
+												onValueChange={field.onChange}
+												defaultValue={field.value ?? []}
+												placeholder='Select organisations'
+												maxCount={2}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						)}
 						<FormField
 							control={form.control}
 							name='permissions'

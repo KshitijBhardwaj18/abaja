@@ -5,7 +5,6 @@ export * from './ExemptionsSampleFormat';
 export * from './exemption-columns';
 export * from './exemption-filters';
 export * from './exemption-form';
-export * from './exemption-header';
 export * from './exemption-stats';
 export * from './exemption-status-config';
 export * from './exemption-table';

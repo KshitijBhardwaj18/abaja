@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Delete,
@@ -9,9 +10,18 @@ import {
 	Post,
 	Query,
 	Res,
+	UploadedFile,
 	UseGuards,
+	UseInterceptors,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+	ApiBody,
+	ApiConsumes,
+	ApiCookieAuth,
+	ApiOperation,
+	ApiTags,
+} from '@nestjs/swagger';
 import { PERMISSIONS } from '@repo/constants';
 import type { Response } from 'express';
 import { RequirePermissions } from 'src/common/decorators/permissions.decorator';
@@ -23,6 +33,7 @@ import {
 } from './dto/create-category.dto';
 import { CategoriesService } from './services/categories.service';
 import { CategoriesExportService } from './services/categories-export.service';
+import { CategoriesImportService } from './services/categories-import.service';
 
 @ApiTags('Categories')
 @UseGuards(PermissionsGuard)
@@ -31,7 +42,8 @@ import { CategoriesExportService } from './services/categories-export.service';
 export class CategoriesController {
 	constructor(
 		private readonly categoriesService: CategoriesService,
-		private readonly exportService: CategoriesExportService
+		private readonly exportService: CategoriesExportService,
+		private readonly importService: CategoriesImportService
 	) {}
 
 	@Get('stats')
@@ -43,7 +55,6 @@ export class CategoriesController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all categories' })
-	@RequirePermissions(PERMISSIONS.CATEGORIES_VIEW)
 	async getAllCategories() {
 		return this.categoriesService.getAllCategories();
 	}
@@ -79,6 +90,22 @@ export class CategoriesController {
 	@RequirePermissions(PERMISSIONS.CATEGORIES_CREATE)
 	async createCategory(@Body() dto: CreateCategoryDto) {
 		return this.categoriesService.createCategory(dto);
+	}
+
+	@Post('upload')
+	@ApiOperation({ summary: 'Import categories from CSV/Excel' })
+	@UseInterceptors(FileInterceptor('file'))
+	@ApiConsumes('multipart/form-data')
+	@ApiBody({
+		schema: {
+			type: 'object',
+			properties: { file: { type: 'string', format: 'binary' } },
+		},
+	})
+	@RequirePermissions(PERMISSIONS.CATEGORIES_IMPORT)
+	async uploadCategories(@UploadedFile() file: Express.Multer.File) {
+		if (!file) throw new BadRequestException('No file uploaded');
+		return this.importService.uploadCategories(file);
 	}
 
 	@Get(':id')

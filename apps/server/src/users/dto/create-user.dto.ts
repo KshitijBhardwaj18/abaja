@@ -39,6 +39,12 @@ export class CreateUserDto {
 	@IsArray()
 	@IsString({ each: true })
 	permissions?: string[];
+
+	@ApiProperty({ description: 'Organisation IDs to assign to the user' })
+	@IsOptional()
+	@IsArray()
+	@IsString({ each: true })
+	organisationIds?: string[];
 }
 
 export class UpdateUserDto extends PartialType(CreateUserDto) {}

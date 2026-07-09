@@ -4,6 +4,7 @@ interface RequisitionPermissions {
 	isApprover: boolean;
 	isRequester: boolean;
 	hasActions: boolean;
+	canReassignHandlers: boolean;
 }
 
 export function getRequisitionPermissions(
@@ -18,15 +19,24 @@ export function getRequisitionPermissions(
 
 	const isRequester =
 		requisition.requestedById === userId &&
-		['DRAFT', 'PENDING_FM', 'PENDING_PH', 'NEEDS_REVISION'].includes(
-			requisition.status
-		);
+		['PENDING_FM', 'PENDING_PH', 'NEEDS_REVISION'].includes(requisition.status);
 
 	const hasActions = isApprover || isRequester;
+
+	const isOwnHandler = (requisition.lines ?? []).some(
+		(line) => line.handler?.id === userId
+	);
+
+	const canReassignHandlers =
+		(requisition.purchaseHeadId === userId ||
+			requisition.procurementHandlerId === userId ||
+			isOwnHandler) &&
+		['SOURCING', 'COMPARISON', 'ORDERED'].includes(requisition.status);
 
 	return {
 		isApprover,
 		isRequester,
 		hasActions,
+		canReassignHandlers,
 	};
 }

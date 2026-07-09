@@ -4,6 +4,7 @@ import type { PortAndAirportType } from '@repo/types';
 import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
 import { useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getPortsAndAirportsColumns } from './ports-and-airports-columns';
 
 interface PortsAndAirportsTableProps {
@@ -13,6 +14,7 @@ interface PortsAndAirportsTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 	rowSelection?: RowSelectionState;
@@ -26,14 +28,16 @@ export function PortsAndAirportsTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onEdit,
 	onDelete,
 	rowSelection,
 	onRowSelectionChange,
 }: PortsAndAirportsTableProps) {
+	const user = useAuth();
 	const columns = useMemo(
-		() => getPortsAndAirportsColumns({ onEdit, onDelete }),
-		[onEdit, onDelete]
+		() => getPortsAndAirportsColumns(user, { onEdit, onDelete }),
+		[user, onEdit, onDelete]
 	);
 
 	return (
@@ -45,6 +49,7 @@ export function PortsAndAirportsTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No ports or airports found.'
 			onRowClick={(row) => onEdit?.(row.id)}
 			rowSelection={rowSelection}

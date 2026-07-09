@@ -15,7 +15,7 @@ export class CartonsExportService {
 		const where: Prisma.CartonWhereInput = {};
 
 		if (query.ids?.length) where.id = { in: query.ids };
-		if (query.status) where.status = query.status;
+		if (query.isActive !== undefined) where.isActive = query.isActive;
 
 		if (query.search) {
 			const s = query.search;
@@ -52,7 +52,7 @@ export class CartonsExportService {
 			item.widthMm ?? '',
 			item.heightMm ?? '',
 			item.uom ?? '',
-			item.status,
+			item.isActive ? 'ACTIVE' : 'INACTIVE',
 		]);
 
 		const ws = XLSX.utils.aoa_to_sheet([[...CARTONS_EXPORT_HEADERS], ...rows]);

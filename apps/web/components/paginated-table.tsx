@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
 import { Skeleton } from '@repo/ui/components/skeleton';
 import {
@@ -18,19 +17,31 @@ import {
 	type RowSelectionState,
 	useReactTable,
 } from '@tanstack/react-table';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import PaginationControls from './general/PaginationControls';
 
-function stickyHead(idx: number, lastIdx: number, stickyLast: boolean) {
+function stickyHead(
+	idx: number,
+	lastIdx: number,
+	stickyLast: boolean,
+	columnId?: string
+) {
 	if (idx === 0) return 'sticky left-0 z-20 sticky-head';
-	if (stickyLast && idx === lastIdx) return 'sticky right-0 z-20 sticky-head';
+	if (stickyLast && idx === lastIdx && columnId === 'actions')
+		return 'sticky right-0 z-20 sticky-head';
 	return '';
 }
 
-function stickyBody(idx: number, lastIdx: number, stickyLast: boolean) {
+function stickyBody(
+	idx: number,
+	lastIdx: number,
+	stickyLast: boolean,
+	columnId?: string
+) {
 	if (idx === 0) return 'sticky left-0 z-10 sticky-cell';
-	if (stickyLast && idx === lastIdx) return 'sticky right-0 z-10 sticky-cell';
+	if (stickyLast && idx === lastIdx && columnId === 'actions')
+		return 'sticky right-0 z-10 sticky-cell';
 	return '';
 }
 
@@ -43,6 +54,7 @@ interface PaginatedTableProps<T> {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	emptyMessage: string;
 	toolbar?: ReactNode;
 	onRowClick?: (row: T) => void;
@@ -62,6 +74,7 @@ export function PaginatedTable<T>({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	emptyMessage,
 	toolbar,
 	onRowClick,
@@ -85,8 +98,6 @@ export function PaginatedTable<T>({
 	});
 
 	const totalPages = Math.ceil(totalCount / pageSize);
-	const from = totalCount > 0 ? (page - 1) * pageSize + 1 : 0;
-	const to = Math.min(page * pageSize, totalCount);
 	const lastColIdx = columns.length - 1;
 
 	const tableMinWidth = useMemo(
@@ -98,143 +109,152 @@ export function PaginatedTable<T>({
 		[columns]
 	);
 
-	return (
-		<Card className='flex flex-col min-w-0 overflow-hidden rounded-2xl py-0 gap-0 shadow-none'>
-			{toolbar}
+	const handlePageSizeChange = useCallback(
+		(newSize: number) => {
+			onPageSizeChange?.(newSize);
+			onPageChange(1);
+		},
+		[onPageSizeChange, onPageChange]
+	);
 
-			<div className='overflow-auto min-w-0'>
-				<table
-					className='w-full caption-bottom text-[13px]'
-					style={{ minWidth: tableMinWidth }}
-				>
-					<TableHeader className='bg-muted'>
-						{table.getHeaderGroups().map((headerGroup) => (
-							<TableRow
-								key={headerGroup.id}
-								className='border-b bg-muted hover:bg-muted'
-							>
-								{headerGroup.headers.map((header, idx) => (
-									<TableHead
-										key={header.id}
-										className={`h-12 px-3 text-[13px] font-medium tracking-wide ${stickyLastColumn && idx === lastColIdx ? 'text-right' : ''} ${stickyHead(idx, lastColIdx, stickyLastColumn)}`}
-										style={{ minWidth: header.getSize() }}
-									>
-										{header.isPlaceholder
-											? null
-											: flexRender(
-													header.column.columnDef.header,
-													header.getContext()
-												)}
-									</TableHead>
-								))}
-							</TableRow>
-						))}
-					</TableHeader>
-					<TableBody>
-						{isLoading ? (
-							Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
+	return (
+		<div>
+			<Card className='flex flex-col min-w-0 overflow-hidden rounded-2xl py-0 gap-0 shadow-none'>
+				{toolbar}
+
+				<div className='overflow-auto min-w-0'>
+					<table
+						className='w-full caption-bottom text-[13px]'
+						style={{ minWidth: tableMinWidth }}
+					>
+						<TableHeader className='bg-muted'>
+							{table.getHeaderGroups().map((headerGroup) => (
 								<TableRow
-									key={`skeleton-${i}`}
-									className='border-b border-border/60 hover:bg-transparent'
-									style={{ height: 48 }}
+									key={headerGroup.id}
+									className='border-b bg-muted hover:bg-muted'
 								>
-									{columns.map((_, j) => (
-										<TableCell
-											key={`skeleton-cell-${j}`}
-											className={`px-3 ${stickyLastColumn && j === lastColIdx ? 'text-right' : ''} ${stickyBody(j, lastColIdx, stickyLastColumn)}`}
+									{headerGroup.headers.map((header, idx) => (
+										<TableHead
+											key={header.id}
+											className={`h-12 px-3 text-[13px] font-medium tracking-wide ${header.column.id === 'actions' ? 'text-right' : ''} ${stickyHead(idx, lastColIdx, stickyLastColumn, header.column.id)}`}
+											style={
+												header.column.id === 'select' ||
+												header.column.id === 'actions'
+													? {
+															width: header.getSize(),
+															minWidth: header.getSize(),
+															maxWidth: header.getSize(),
+														}
+													: { minWidth: header.getSize() }
+											}
 										>
-											<Skeleton
-												className={
-													j === lastColIdx ? 'ml-auto h-4 w-8' : 'h-4 w-3/4'
-												}
-											/>
-										</TableCell>
+											{header.isPlaceholder
+												? null
+												: flexRender(
+														header.column.columnDef.header,
+														header.getContext()
+													)}
+										</TableHead>
 									))}
 								</TableRow>
-							))
-						) : data.length === 0 ? (
-							<TableRow className='hover:bg-transparent'>
-								<TableCell
-									colSpan={columns.length}
-									className='h-[100px] px-3 text-center'
-								>
-									<span className='text-sm text-muted-foreground'>
-										{emptyMessage}
-									</span>
-								</TableCell>
-							</TableRow>
-						) : (
-							table.getRowModel().rows.map((row, i, arr) => {
-								const cells = row.getVisibleCells();
-								return (
+							))}
+						</TableHeader>
+						<TableBody>
+							{isLoading ? (
+								Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
 									<TableRow
-										key={row.id}
-										className={`${i < arr.length - 1 ? 'border-b border-border/60' : 'border-0'} hover:bg-secondary/30 ${onRowClick ? 'cursor-pointer' : ''}`}
+										key={`skeleton-${i}`}
+										className='border-b border-border/60 hover:bg-transparent'
 										style={{ height: 48 }}
-										onClick={
-											onRowClick ? () => onRowClick(row.original) : undefined
-										}
 									>
-										{cells.map((cell, idx) => (
+										{columns.map((col, j) => (
 											<TableCell
-												key={cell.id}
-												onClick={
-													onRowClick &&
-													(cell.column.id === 'select' ||
-														cell.column.id === 'actions')
-														? (e) => e.stopPropagation()
-														: undefined
-												}
-												className={`overflow-hidden text-ellipsis px-3 ${cellClassName} ${stickyLastColumn && idx === lastColIdx ? 'text-right' : ''} ${stickyBody(idx, lastColIdx, stickyLastColumn)}`}
+												key={`skeleton-cell-${j}`}
+												className={`pl-3 ${'id' in col && col.id === 'actions' ? 'text-right' : ''} ${stickyBody(j, lastColIdx, stickyLastColumn, 'id' in col ? (col.id as string) : undefined)}`}
 											>
-												{flexRender(
-													cell.column.columnDef.cell,
-													cell.getContext()
-												)}
+												<Skeleton
+													className={
+														'id' in col && col.id === 'actions'
+															? 'ml-auto h-4 w-8'
+															: 'id' in col && col.id === 'select'
+																? 'h-4 w-full'
+																: 'h-4 w-3/4'
+													}
+												/>
 											</TableCell>
 										))}
 									</TableRow>
-								);
-							})
-						)}
-					</TableBody>
-				</table>
-			</div>
-
-			{!hidePagination && (
-				<div className='flex shrink-0 items-center justify-between border-t border-border/60 px-4 py-2'>
-					<span className='text-[12px] text-muted-foreground tabular-nums'>
-						{totalCount > 0
-							? totalPages > 1
-								? `${from}\u2013${to} of ${totalCount}`
-								: `${totalCount} of ${totalCount}`
-							: '0 of 0'}
-					</span>
-					<div className='flex items-center gap-1'>
-						<Button
-							variant='ghost'
-							size='sm'
-							className='h-7 w-7 p-0'
-							disabled={page <= 1}
-							onClick={() => onPageChange(Math.max(1, page - 1))}
-						>
-							<ChevronLeft className='h-4 w-4' />
-						</Button>
-						<span className='px-1 text-[12px] text-muted-foreground tabular-nums'>
-							Page {page} of {Math.max(1, totalPages)}
-						</span>
-						<Button
-							variant='ghost'
-							size='sm'
-							className='h-7 w-7 p-0'
-							disabled={page >= totalPages}
-							onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-						>
-							<ChevronRight className='h-4 w-4' />
-						</Button>
-					</div>
+								))
+							) : data.length === 0 ? (
+								<TableRow className='hover:bg-transparent'>
+									<TableCell
+										colSpan={columns.length}
+										className='h-[100px] px-3 text-center'
+									>
+										<span className='text-sm text-muted-foreground'>
+											{emptyMessage}
+										</span>
+									</TableCell>
+								</TableRow>
+							) : (
+								table.getRowModel().rows.map((row, i, arr) => {
+									const cells = row.getVisibleCells();
+									return (
+										<TableRow
+											key={row.id}
+											className={`${i < arr.length - 1 ? 'border-b border-border/60' : 'border-0'} hover:bg-secondary/30 ${onRowClick ? 'cursor-pointer' : ''}`}
+											style={{ height: 48 }}
+											onClick={
+												onRowClick ? () => onRowClick(row.original) : undefined
+											}
+										>
+											{cells.map((cell, idx) => (
+												<TableCell
+													key={cell.id}
+													onClick={
+														onRowClick &&
+														(cell.column.id === 'select' ||
+															cell.column.id === 'actions')
+															? (e) => e.stopPropagation()
+															: undefined
+													}
+													className={`overflow-hidden text-ellipsis px-3 ${cellClassName} ${cell.column.id === 'actions' ? 'text-right' : ''} ${stickyBody(idx, lastColIdx, stickyLastColumn, cell.column.id)}`}
+													style={
+														cell.column.id === 'select' ||
+														cell.column.id === 'actions'
+															? {
+																	width: cell.column.getSize(),
+																	minWidth: cell.column.getSize(),
+																	maxWidth: cell.column.getSize(),
+																}
+															: { minWidth: cell.column.getSize() }
+													}
+												>
+													{flexRender(
+														cell.column.columnDef.cell,
+														cell.getContext()
+													)}
+												</TableCell>
+											))}
+										</TableRow>
+									);
+								})
+							)}
+						</TableBody>
+					</table>
 				</div>
+			</Card>
+
+			{!hidePagination && totalPages > 1 && (
+				<PaginationControls
+					currentPage={page}
+					pageCount={totalPages}
+					goToPage={onPageChange}
+					limit={pageSize}
+					setLimit={handlePageSizeChange}
+					totalCount={totalCount}
+				/>
 			)}
-		</Card>
+		</div>
 	);
 }

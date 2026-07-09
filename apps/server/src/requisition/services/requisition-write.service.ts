@@ -22,7 +22,9 @@ import { getRequisitionStatusLabel } from '@repo/utils';
 import { AuditEvents } from 'src/audit-logs/audit-logs.events';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ApproveRequisitionDto } from '../dto/approve-requisition.dto';
+import { ReassignHandlersDto } from '../dto/reassign-handlers.dto';
 import { UpdateEtaDateDto } from '../dto/update-eta-date.dto';
+import { syncRequisitionAccess } from '../utils/sync-requisition-access';
 
 @Injectable()
 export class RequisitionWriteService {
@@ -32,47 +34,6 @@ export class RequisitionWriteService {
 	) {}
 
 	// ── Status transitions ───────────────────────────────────────────
-
-	async submitRequisition(id: string) {
-		const requisition = await this.findRequisitionOrThrow(id);
-
-		if (requisition.status !== RequisitionStatus.DRAFT) {
-			throw new BadRequestException('Only draft requisitions can be submitted');
-		}
-
-		const organisation = requisition.organisationId
-			? await this.prisma.organisation.findUnique({
-					where: { id: requisition.organisationId },
-					select: { isFMApprovalRequired: true },
-				})
-			: null;
-
-		const status = organisation?.isFMApprovalRequired
-			? RequisitionStatus.PENDING_FM
-			: RequisitionStatus.PENDING_PH;
-
-		await this.prisma.requisition.update({
-			where: { id },
-			data: { status },
-		});
-
-		this.emitAudit({
-			requestId: id,
-			actorId: requisition.requestedById,
-			activity: RequisitionAuditActivity.SUBMITTED,
-			changes: [
-				{
-					field: 'status',
-					from: getRequisitionStatusLabel(
-						requisition.status as RequisitionStatusEnum
-					),
-					to: getRequisitionStatusLabel(status as RequisitionStatusEnum),
-				},
-			],
-		});
-
-		return { message: 'Requisition submitted successfully' };
-	}
 
 	async reSubmitRequisition(id: string, userId: string) {
 		const requisition = await this.findRequisitionOrThrow(id);
@@ -213,8 +174,25 @@ export class RequisitionWriteService {
 				throw new BadRequestException('Procurement handler is required');
 			}
 
-			if (!dto.purchaseType) {
-				throw new BadRequestException('Purchase type is required');
+			const activeLines = await this.prisma.requisitionLineItem.findMany({
+				where: {
+					requisitionId: id,
+					status: { not: RequisitionLineItemStatus.CANCELLED },
+				},
+				select: { id: true },
+			});
+
+			const assignmentsByLine = new Map(
+				(dto.lineAssignments ?? []).map((a) => [a.lineId, a])
+			);
+
+			const missing = activeLines.filter(
+				(line) => !assignmentsByLine.get(line.id)?.purchaseType
+			);
+			if (missing.length > 0) {
+				throw new BadRequestException(
+					'Every line item must have a purchase type (Local or Import) selected'
+				);
 			}
 
 			await this.prisma.$transaction(async (tx) => {
@@ -225,30 +203,23 @@ export class RequisitionWriteService {
 						purchaseHeadDecision: 'APPROVED',
 						purchaseHeadActionAt: new Date(),
 						purchaseHeadComments: dto?.notes || null,
-						purchaseType: dto.purchaseType,
-						procurementHandler1Id: dto.handlerId,
+						procurementHandlerId: dto.handlerId,
 					},
 				});
 
-				await tx.requisitionLineItem.updateMany({
-					where: {
-						requisitionId: id,
-						status: { not: RequisitionLineItemStatus.CANCELLED },
-					},
-					data: {
-						status: RequisitionLineItemStatus.APPROVED,
-						handlerId: dto.handlerId,
-					},
-				});
-
-				if (dto.lineHandlers?.length) {
-					for (const lh of dto.lineHandlers) {
-						await tx.requisitionLineItem.update({
-							where: { id: lh.lineId },
-							data: { handlerId: lh.handlerId },
-						});
-					}
+				for (const line of activeLines) {
+					const assignment = assignmentsByLine.get(line.id);
+					await tx.requisitionLineItem.update({
+						where: { id: line.id },
+						data: {
+							status: RequisitionLineItemStatus.APPROVED,
+							handlerId: assignment?.handlerId ?? dto.handlerId,
+							purchaseType: assignment?.purchaseType,
+						},
+					});
 				}
+
+				await syncRequisitionAccess(tx, id);
 			});
 
 			const changes: AuditFieldChange[] = [
@@ -258,7 +229,6 @@ export class RequisitionWriteService {
 					to: getRequisitionStatusLabel(RequisitionStatusEnum.SOURCING),
 				},
 				{ field: 'purchaseHeadDecision', from: null, to: 'APPROVED' },
-				{ field: 'purchaseType', from: null, to: dto.purchaseType },
 				{ field: 'procurementHandler', from: null, to: dto.handlerId },
 			];
 			if (dto.notes) {
@@ -286,6 +256,151 @@ export class RequisitionWriteService {
 		);
 	}
 
+	// ── Post-approval reassignment ────────────────────────────────────
+
+	async reassignHandlers(id: string, userId: string, dto: ReassignHandlersDto) {
+		const requisition = await this.findRequisitionOrThrow(id);
+
+		const isAssigned =
+			userId === requisition.purchaseHeadId ||
+			userId === requisition.procurementHandlerId ||
+			(await this.prisma.requisitionLineItem.findFirst({
+				where: { requisitionId: id, handlerId: userId },
+				select: { id: true },
+			})) !== null;
+
+		if (!isAssigned) {
+			throw new ForbiddenException(
+				'Only the Purchase Head or an assigned Procurement Handler can reassign handlers'
+			);
+		}
+
+		const reassignableStatuses: RequisitionStatus[] = [
+			RequisitionStatus.SOURCING,
+			RequisitionStatus.COMPARISON,
+			RequisitionStatus.ORDERED,
+		];
+		if (!reassignableStatuses.includes(requisition.status)) {
+			throw new BadRequestException(
+				'Handlers can only be reassigned once sourcing has started'
+			);
+		}
+
+		const newHandlerIds = [
+			...new Set(
+				dto.lineAssignments
+					.map((a) => a.handlerId)
+					.filter((handlerId): handlerId is string => !!handlerId)
+			),
+		];
+		if (newHandlerIds.length > 0) {
+			const handlers = await this.prisma.user.findMany({
+				where: { id: { in: newHandlerIds } },
+				select: { id: true, designation: true },
+			});
+			const handlersById = new Map(handlers.map((h) => [h.id, h]));
+
+			for (const handlerId of newHandlerIds) {
+				const handler = handlersById.get(handlerId);
+				if (!handler) {
+					throw new BadRequestException(
+						`Procurement handler "${handlerId}" not found`
+					);
+				}
+				if (
+					handler.designation?.name !== DesignationNameEnum.PROCUREMENT_HANDLER
+				) {
+					throw new BadRequestException(
+						`"${handler.id}" is not a Procurement Handler`
+					);
+				}
+			}
+		}
+
+		const lineIds = dto.lineAssignments.map((a) => a.lineId);
+		const lines = await this.prisma.requisitionLineItem.findMany({
+			where: { id: { in: lineIds }, requisitionId: id },
+			select: {
+				id: true,
+				itemName: true,
+				purchaseType: true,
+				poline: { select: { id: true } },
+				rfqLineItem: {
+					select: { id: true, _count: { select: { rfqSupplierItems: true } } },
+				},
+			},
+		});
+		const linesById = new Map(lines.map((l) => [l.id, l]));
+
+		await this.prisma.$transaction(async (tx) => {
+			for (const assignment of dto.lineAssignments) {
+				const line = linesById.get(assignment.lineId);
+				if (!line) continue;
+
+				const data: Prisma.RequisitionLineItemUpdateInput = {};
+
+				if (assignment.handlerId !== undefined) {
+					data.handler = assignment.handlerId
+						? { connect: { id: assignment.handlerId } }
+						: { disconnect: true };
+				}
+
+				if (
+					assignment.purchaseType &&
+					assignment.purchaseType !== line.purchaseType
+				) {
+					const isLocked =
+						line.purchaseType === 'IMPORT'
+							? (line.rfqLineItem?._count.rfqSupplierItems ?? 0) > 0
+							: line.purchaseType === 'LOCAL'
+								? !!line.poline
+								: false;
+
+					if (isLocked) {
+						throw new BadRequestException(
+							`"${line.itemName}" can no longer be reassigned — sourcing or a PO already exists for it`
+						);
+					}
+
+					data.purchaseType = assignment.purchaseType;
+
+					// Import → Local: drop the now-unused RFQ line (safe — no
+					// supplier quotes exist on it, checked above).
+					if (assignment.purchaseType === 'LOCAL' && line.rfqLineItem) {
+						await tx.rfqLineItem.delete({
+							where: { id: line.rfqLineItem.id },
+						});
+					}
+
+					// Local → Import: attach this line to the existing RFQ, if
+					// one has already been created for this requisition.
+					if (assignment.purchaseType === 'IMPORT') {
+						const rfq = await tx.rfq.findUnique({
+							where: { requisitionId: id },
+							select: { id: true },
+						});
+						if (rfq) {
+							await tx.rfqLineItem.create({
+								data: { rfqId: rfq.id, itemId: line.id },
+							});
+						}
+					}
+				}
+
+				if (Object.keys(data).length > 0) {
+					await tx.requisitionLineItem.update({
+						where: { id: line.id },
+						data,
+					});
+				}
+			}
+
+			await syncRequisitionAccess(tx, id);
+		});
+
+		return { message: 'Handlers reassigned successfully' };
+	}
+
 	async reject(id: string, userId: string, reason: string) {
 		const requisition = await this.findRequisitionOrThrow(id);
 		const designationName = await this.getUserDesignationName(userId);
@@ -309,14 +424,17 @@ export class RequisitionWriteService {
 				);
 			}
 
-			await this.prisma.requisition.update({
-				where: { id },
-				data: {
-					status: RequisitionStatus.REJECTED,
-					purchaseHeadDecision: 'REJECTED',
-					purchaseHeadComments: reason,
-					purchaseHeadActionAt: new Date(),
-				},
+			await this.prisma.$transaction(async (tx) => {
+				await tx.requisition.update({
+					where: { id },
+					data: {
+						status: RequisitionStatus.REJECTED,
+						purchaseHeadDecision: 'REJECTED',
+						purchaseHeadComments: reason,
+						purchaseHeadActionAt: new Date(),
+					},
+				});
+				await syncRequisitionAccess(tx, id);
 			});
 
 			this.emitAudit({
@@ -351,24 +469,25 @@ export class RequisitionWriteService {
 			designationName
 		);
 
-		await this.prisma.$transaction([
-			this.prisma.requisition.update({
+		await this.prisma.$transaction(async (tx) => {
+			await tx.requisition.update({
 				where: { id },
 				data: {
 					status: RequisitionStatus.NEEDS_REVISION,
 					returnFrom: revisionConfig.designation,
 					...revisionConfig.updateData(reason),
 				},
-			}),
-			this.prisma.requisitionRevisionThread.create({
+			});
+			await tx.requisitionRevisionThread.create({
 				data: {
 					requisitionId: id,
 					userId,
 					comments: reason,
 					type: RequisitionStatus.NEEDS_REVISION,
 				},
-			}),
-		]);
+			});
+			await syncRequisitionAccess(tx, id);
+		});
 
 		this.emitAudit({
 			requestId: id,
@@ -488,9 +607,12 @@ export class RequisitionWriteService {
 
 		this.assertLineItemActionAllowed(requisition);
 
-		await this.prisma.requisitionLineItem.update({
-			where: { id: lineId },
-			data: { status: RequisitionLineItemStatus.CANCELLED },
+		await this.prisma.$transaction(async (tx) => {
+			await tx.requisitionLineItem.update({
+				where: { id: lineId },
+				data: { status: RequisitionLineItemStatus.CANCELLED },
+			});
+			await syncRequisitionAccess(tx, requisitionId);
 		});
 
 		await this.autoWithdrawIfAllTerminal(requisitionId, designationName);
@@ -623,7 +745,6 @@ export class RequisitionWriteService {
 
 	private assertLineItemActionAllowed(requisition: Requisition) {
 		const allowed: RequisitionStatus[] = [
-			RequisitionStatus.DRAFT,
 			RequisitionStatus.PENDING_FM,
 			RequisitionStatus.PENDING_PH,
 			RequisitionStatus.NEEDS_REVISION,

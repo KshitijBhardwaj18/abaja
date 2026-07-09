@@ -51,7 +51,6 @@ export class CurrencyParseService {
 			rowIndex++;
 
 			const isoCodeRaw = row['ISO Currency Code'];
-			const numericIsoCodeRaw = row['Numeric ISO Currency Code'];
 			const symbolRaw = row['Currency Symbol'];
 			const currencyNameRaw = row['Currency Name'] ?? row['Currency Desc.'];
 
@@ -84,10 +83,6 @@ export class CurrencyParseService {
 
 			parsedCurrencies.push({
 				isoCode: isoCode,
-				numericIsoCode:
-					numericIsoCodeRaw && typeof numericIsoCodeRaw === 'string'
-						? numericIsoCodeRaw.trim()
-						: null,
 				currencyName: currencyNameRaw.trim(),
 				countryOrRegion: null,
 				symbol:

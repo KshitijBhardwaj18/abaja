@@ -9,3 +9,12 @@ export const CONTRACT_DURATIONS = [
 ] as const;
 
 export const LINE_TYPES = [ItemTypeEnum.ITEM, ItemTypeEnum.SERVICE] as const;
+
+export const REQUISITIONS_EXPORT_HEADERS = [
+	'Number',
+	'Org',
+	'Category',
+	'Requester',
+	'Requested',
+	'Status',
+] as const;

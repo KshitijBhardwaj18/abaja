@@ -17,6 +17,7 @@ interface ItemsServiceTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 	rowSelection?: RowSelectionState;
@@ -31,6 +32,7 @@ export function ItemsServiceTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onEdit,
 	onDelete,
 	rowSelection,
@@ -51,8 +53,14 @@ export function ItemsServiceTable({
 	);
 
 	const columns = useMemo(
-		() => getItemsServiceColumns(user, { variant, onEdit, onDelete }),
-		[user, variant, onEdit, onDelete]
+		() =>
+			getItemsServiceColumns(user, {
+				variant,
+				onView: handleRowClick,
+				onEdit,
+				onDelete,
+			}),
+		[user, variant, handleRowClick, onEdit, onDelete]
 	);
 
 	return (
@@ -64,6 +72,7 @@ export function ItemsServiceTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage={`No ${isItem ? 'items' : 'services'} found.`}
 			onRowClick={(row) => handleRowClick(row.id)}
 			rowSelection={rowSelection}

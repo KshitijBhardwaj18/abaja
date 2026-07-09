@@ -5,6 +5,7 @@ import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getSitesColumns } from './sites-columns';
 
 interface SitesTableProps {
@@ -14,6 +15,7 @@ interface SitesTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onDelete?: (id: string) => void;
 	rowSelection?: RowSelectionState;
 	onRowSelectionChange?: OnChangeFn<RowSelectionState>;
@@ -26,11 +28,13 @@ export function SitesTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onDelete,
 	rowSelection,
 	onRowSelectionChange,
 }: SitesTableProps) {
 	const router = useRouter();
+	const user = useAuth();
 
 	const handleEdit = useCallback(
 		(id: string) => {
@@ -39,7 +43,10 @@ export function SitesTable({
 		[router]
 	);
 
-	const columns = useMemo(() => getSitesColumns({ onDelete }), [onDelete]);
+	const columns = useMemo(
+		() => getSitesColumns(user, { onEdit: handleEdit, onDelete }),
+		[user, handleEdit, onDelete]
+	);
 
 	return (
 		<PaginatedTable
@@ -50,6 +57,7 @@ export function SitesTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No sites found.'
 			rowSelection={rowSelection}
 			onRowClick={(row) => handleEdit(row.id)}

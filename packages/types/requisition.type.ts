@@ -4,20 +4,24 @@ import type {
 	RequisitionLineItem,
 	RequisitionRevisionThread,
 } from '@repo/db';
-import { CreateRequisitionSchema, LineItemSchema } from '@repo/schemas';
+import {
+	BoxSpecSchema,
+	CartonSpecSchema,
+	CreateRequisitionSchema,
+	LineItemSchema,
+} from '@repo/schemas';
 import { z } from 'zod';
 
 export type LineItemInput = z.infer<typeof LineItemSchema>;
 export type CreateRequisitionInput = z.infer<typeof CreateRequisitionSchema>;
+export type CartonSpec = z.infer<typeof CartonSpecSchema>;
+export type BoxSpec = z.infer<typeof BoxSpecSchema>;
 
-export type CreateRequisitionPayload = CreateRequisitionInput & {
-	isDraft?: boolean;
-};
+export type CreateRequisitionPayload = CreateRequisitionInput;
 
 export type UpdateRequisitionPayload = Partial<
 	Omit<CreateRequisitionInput, 'lines' | 'lineType'>
 > & {
-	isDraft?: boolean;
 	deletedLineIds?: string[];
 	lines?: (Partial<LineItemInput> & { id?: string })[];
 };
@@ -33,6 +37,16 @@ export type RequisitionLineType = RequisitionLineItem & {
 	item?: { id: string; name: string; type?: string } | null;
 	handler?: { id: string; name: string } | null;
 	attachments?: AttachmentType[];
+	cartonSpec?: CartonSpec | null;
+	boxSpec?: BoxSpec | null;
+	poline?: {
+		id: string;
+		purchaseOrder: { status: string };
+	} | null;
+	rfqLineItem?: {
+		id: string;
+		_count: { rfqSupplierItems: number };
+	} | null;
 };
 
 export type RevisionThreadEntryType = RequisitionRevisionThread & {
@@ -44,16 +58,32 @@ export type RequisitionType = Requisition & {
 	organisation?: { id: string; name: string; code: string } | null;
 	factoryManager?: { id: string; name: string } | null;
 	purchaseHead?: { id: string; name: string } | null;
-	procurementHandler1?: { id: string; name: string } | null;
+	procurementHandler?: { id: string; name: string } | null;
 	lines: RequisitionLineType[];
 	attachments?: AttachmentType[];
 };
 
+export interface LineAssignmentInput {
+	lineId: string;
+	handlerId?: string;
+	purchaseType: string;
+}
+
 export interface ApproveRequisitionInput {
 	handlerId?: string;
-	purchaseType?: string;
 	notes?: string;
-	lineHandlers?: { lineId: string; handlerId: string }[];
+	lineAssignments?: LineAssignmentInput[];
+}
+
+export interface ReassignLineInput {
+	lineId: string;
+	// undefined = leave unchanged; null = explicitly clear back to default handler
+	handlerId?: string | null;
+	purchaseType?: string;
+}
+
+export interface ReassignHandlersInput {
+	lineAssignments: ReassignLineInput[];
 }
 
 export interface RequisitionsQueryParams {
@@ -61,4 +91,5 @@ export interface RequisitionsQueryParams {
 	limit?: number;
 	status?: string;
 	search?: string;
+	ids?: string[];
 }

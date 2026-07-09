@@ -21,6 +21,14 @@ export class CreateCategoryDto {
 	@IsBoolean()
 	@IsOptional()
 	isActive?: boolean;
+
+	@IsBoolean()
+	@IsOptional()
+	showCartonSpec?: boolean;
+
+	@IsBoolean()
+	@IsOptional()
+	showBoxSpec?: boolean;
 }
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {}

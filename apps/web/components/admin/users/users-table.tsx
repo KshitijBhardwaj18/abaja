@@ -12,9 +12,8 @@ interface UsersTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
-	onToggleStatus?: (userId: string, currentStatus: string) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onEdit?: (userId: string) => void;
-	togglingUserId?: string | null;
 }
 
 export function UsersTable({
@@ -24,14 +23,10 @@ export function UsersTable({
 	totalCount,
 	pageSize,
 	onPageChange,
-	onToggleStatus,
+	onPageSizeChange,
 	onEdit,
-	togglingUserId,
 }: UsersTableProps) {
-	const columns = useMemo(
-		() => getUsersColumns({ onToggleStatus, onEdit, togglingUserId }),
-		[onToggleStatus, onEdit, togglingUserId]
-	);
+	const columns = useMemo(() => getUsersColumns({ onEdit }), [onEdit]);
 
 	return (
 		<PaginatedTable
@@ -42,6 +37,7 @@ export function UsersTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No users found.'
 		/>
 	);

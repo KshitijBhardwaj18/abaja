@@ -62,4 +62,12 @@ export class OrganisationsService {
 			responseType: 'blob',
 		});
 	}
+
+	static async uploadOrganisations(formData: FormData) {
+		return ApiClient.post<{
+			created: number;
+			updated: number;
+			message: string;
+		}>('/api/organisations/upload', formData);
+	}
 }

@@ -6,4 +6,5 @@ export const CreateUserSchema = z.object({
 	designationId: z.string().trim().min(1, 'Designation is required'),
 	permissions: z.array(z.string()).optional(),
 	isSystemAdmin: z.boolean().optional(),
+	organisationIds: z.array(z.string()).optional(),
 });

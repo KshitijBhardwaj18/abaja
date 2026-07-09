@@ -100,6 +100,17 @@ export function CartonForm({
 		onDirtyChange?.(form.formState.isDirty);
 	}, [form.formState.isDirty, onDirtyChange]);
 
+	// Default new cartons to the first category with Carton Master enabled —
+	// the user can still change it, this just saves the extra click most of
+	// the time.
+	useEffect(() => {
+		if (defaultValues?.categoryId || form.getValues('categoryId')) return;
+		const cartonCategory = categories.find((c) => c.showCartonSpec);
+		if (cartonCategory) {
+			form.setValue('categoryId', cartonCategory.id);
+		}
+	}, [categories, defaultValues?.categoryId, form]);
+
 	return (
 		<Form {...form}>
 			<form

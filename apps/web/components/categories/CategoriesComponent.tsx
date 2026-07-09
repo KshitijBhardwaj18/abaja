@@ -1,8 +1,9 @@
 'use client';
 
+import { PERMISSIONS } from '@repo/constants';
 import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
@@ -10,22 +11,25 @@ import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useCategoriesQuery,
 	useDeleteCategoryMutation,
 	useExportCategories,
 } from '@/queries';
+import RoleWrapper from '../RoleWrapper';
 import { CategoriesFilters } from './categories-filters';
 import { CategoriesMetrics } from './categories-metrics';
 import { CategoriesTable } from './categories-table';
-
-const PAGE_SIZE = 10;
+import { UploadCategoriesDialog } from './UploadCategoriesDialog';
 
 export function CategoriesComponent() {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
+	const [showUpload, setShowUpload] = useState(false);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
 	const [debouncedSearch] = useDebounce(search, 400);
@@ -33,7 +37,7 @@ export function CategoriesComponent() {
 
 	const { data, isLoading } = useCategoriesQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: querySearch,
 	});
 
@@ -75,24 +79,34 @@ export function CategoriesComponent() {
 					description='The category master — code and name. Referenced by organisations, items, services and suppliers.'
 					actions={
 						<>
-							<LoadingButton
-								variant='outline'
-								isLoading={exportMutation.isPending}
-								disabled={!hasSelection || exportMutation.isPending}
-								onClick={handleExport}
-							>
-								{!exportMutation.isPending && (
-									<Download className='size-4 mr-1.5' />
-								)}
-								{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
-							</LoadingButton>
-							<Button
-								onClick={() => router.push('/master-data/categories/new')}
-								className='text-white'
-							>
-								<Plus className='size-4 mr-1.5' />
-								Add Category
-							</Button>
+							<RoleWrapper permissions={[PERMISSIONS.CATEGORIES_IMPORT.value]}>
+								<Button variant='outline' onClick={() => setShowUpload(true)}>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.CATEGORIES_EXPORT.value]}>
+								<LoadingButton
+									variant='outline'
+									isLoading={exportMutation.isPending}
+									disabled={!hasSelection || exportMutation.isPending}
+									onClick={handleExport}
+								>
+									{!exportMutation.isPending && (
+										<Download className='size-4 mr-1.5' />
+									)}
+									{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
+								</LoadingButton>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.CATEGORIES_CREATE.value]}>
+								<Button
+									onClick={() => router.push('/master-data/categories/new')}
+									className='text-white'
+								>
+									<Plus className='size-4 mr-1.5' />
+									Add Category
+								</Button>
+							</RoleWrapper>
 						</>
 					}
 				/>
@@ -100,27 +114,39 @@ export function CategoriesComponent() {
 				<CategoriesMetrics />
 
 				<div className='space-y-3'>
-					<CategoriesFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							setPage(1);
-						}}
-					/>
+					<div className='flex items-center'>
+						<CategoriesFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								setPage(1);
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 
 					<CategoriesTable
 						data={items}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}
 						onRowSelectionChange={handleRowSelectionChange}
 					/>
 				</div>
 			</div>
+
+			<UploadCategoriesDialog
+				open={showUpload}
+				onClose={() => setShowUpload(false)}
+			/>
 
 			<ConfirmDialog
 				open={!!deleteId}

@@ -23,7 +23,8 @@
 		"format:check": "biome format",
 		"format:fix": "biome format --write",
 		"typecheck": "turbo run typecheck",
-		"find-deadcode": "turbo run find-deadcode"
+		"find-deadcode": "turbo run find-deadcode",
+		"start:worker": "turbo run start:worker"
 	},
 	"dependencies": {
 		"@aws-sdk/client-s3": "^3.1000.0",

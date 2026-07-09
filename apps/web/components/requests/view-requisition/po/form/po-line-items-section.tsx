@@ -26,7 +26,7 @@ export function PoLineItemsSection({ form, po }: PoLineItemsSectionProps) {
 	const itemOptions = useMemo(
 		() =>
 			items.map((item) => ({
-				label: `${item.name} \u2013 ${item.code}`,
+				label: `${item.name} - ${item.code}`,
 				value: item.id,
 			})),
 		[items]

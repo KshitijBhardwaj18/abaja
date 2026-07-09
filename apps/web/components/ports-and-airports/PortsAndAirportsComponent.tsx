@@ -1,5 +1,6 @@
 'use client';
 
+import { PERMISSIONS } from '@repo/constants';
 import { PortAndAirportTypeEnum } from '@repo/enums';
 import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
@@ -11,21 +12,22 @@ import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useDeletePortAndAirportMutation,
 	useExportPortsAndAirports,
 	usePortsAndAirportsQuery,
 } from '@/queries';
+import RoleWrapper from '../RoleWrapper';
 import { PortsAndAirportsFilters } from './PortsAndAirportsFilters';
 import { PortsAndAirportsMetrics } from './ports-and-airports-metrics';
 import { PortsAndAirportsTable } from './ports-and-airports-table';
 import UploadPortsAndAirportsDialog from './UploadPortsAndAirportsDialog';
 
-const PAGE_SIZE = 10;
-
 export function PortsAndAirportsComponent() {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [typeFilter, setTypeFilter] = useState('ALL');
 	const [countryFilter, setCountryFilter] = useState<string[]>([]);
@@ -43,7 +45,7 @@ export function PortsAndAirportsComponent() {
 
 	const { data, isLoading } = usePortsAndAirportsQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		type: queryType,
 		search: querySearch,
 		country: queryCountry,
@@ -95,28 +97,40 @@ export function PortsAndAirportsComponent() {
 					description='Freight location master — sea ports (UN/LOCODE) and airports (IATA) used as POL and POD on import shipments.'
 					actions={
 						<>
-							<Button
-								variant='outline'
-								onClick={() => setShowImportDialog(true)}
+							<RoleWrapper
+								permissions={[PERMISSIONS.PORTS_AND_AIRPORTS_IMPORT.value]}
 							>
-								<Upload className='size-4 mr-1.5' />
-								Import
-							</Button>
-							<LoadingButton
-								variant='outline'
-								isLoading={exportMutation.isPending}
-								disabled={!hasSelection || exportMutation.isPending}
-								onClick={handleExport}
+								<Button
+									variant='outline'
+									onClick={() => setShowImportDialog(true)}
+								>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
+							<RoleWrapper
+								permissions={[PERMISSIONS.PORTS_AND_AIRPORTS_EXPORT.value]}
 							>
-								{!exportMutation.isPending && (
-									<Download className='size-4 mr-1.5' />
-								)}
-								{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
-							</LoadingButton>
-							<Button onClick={handleAdd} className='text-white'>
-								<Plus className='size-4 mr-1.5' />
-								Add location
-							</Button>
+								<LoadingButton
+									variant='outline'
+									isLoading={exportMutation.isPending}
+									disabled={!hasSelection || exportMutation.isPending}
+									onClick={handleExport}
+								>
+									{!exportMutation.isPending && (
+										<Download className='size-4 mr-1.5' />
+									)}
+									{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
+								</LoadingButton>
+							</RoleWrapper>
+							<RoleWrapper
+								permissions={[PERMISSIONS.PORTS_AND_AIRPORTS_CREATE.value]}
+							>
+								<Button onClick={handleAdd} className='text-white'>
+									<Plus className='size-4 mr-1.5' />
+									Add port
+								</Button>
+							</RoleWrapper>
 						</>
 					}
 				/>
@@ -124,31 +138,38 @@ export function PortsAndAirportsComponent() {
 				<PortsAndAirportsMetrics />
 
 				<div className='space-y-3'>
-					<PortsAndAirportsFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							setPage(1);
-						}}
-						typeFilter={typeFilter}
-						onTypeFilterChange={(v) => {
-							setTypeFilter(v);
-							setPage(1);
-						}}
-						countryFilter={countryFilter}
-						onCountryFilterChange={(v) => {
-							setCountryFilter(v);
-							setPage(1);
-						}}
-					/>
+					<div className='flex items-center'>
+						<PortsAndAirportsFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								setPage(1);
+							}}
+							typeFilter={typeFilter}
+							onTypeFilterChange={(v) => {
+								setTypeFilter(v);
+								setPage(1);
+							}}
+							countryFilter={countryFilter}
+							onCountryFilterChange={(v) => {
+								setCountryFilter(v);
+								setPage(1);
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 
 					<PortsAndAirportsTable
 						data={items}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onEdit={handleEdit}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}

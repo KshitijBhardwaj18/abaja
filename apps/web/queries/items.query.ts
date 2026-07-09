@@ -172,3 +172,20 @@ export const useExportItems = () => {
 		},
 	});
 };
+
+export const useImportItems = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ data, type }: { data: FormData; type: string }) =>
+			ItemsService.uploadItems(data, type),
+		onSuccess: (data) => {
+			queryClient.invalidateQueries({ queryKey: ITEMS_QUERY_KEY.all });
+			toast.success(
+				`Import complete: ${data.created} created, ${data.updated} updated`
+			);
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};

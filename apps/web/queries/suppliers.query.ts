@@ -19,6 +19,13 @@ export const useSupplierStatsQuery = () => {
 	});
 };
 
+export const useAllSuppliersQuery = () => {
+	return useQuery({
+		queryKey: SUPPLIERS_QUERY_KEY.all,
+		queryFn: () => SuppliersService.getAllSuppliers(),
+	});
+};
+
 export const useSuppliersQuery = (
 	params?: Partial<SuppliersQueryParams>,
 	enabled = true
@@ -70,6 +77,20 @@ export const useInviteSupplierMutation = () => {
 		onSuccess: (data) => {
 			toast.success(data.message);
 			queryClient.invalidateQueries({ queryKey: SUPPLIERS_QUERY_KEY.all });
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
+export const useImportSuppliers = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (data: FormData) => SuppliersService.uploadSuppliers(data),
+		onSuccess: (data) => {
+			queryClient.invalidateQueries({ queryKey: SUPPLIERS_QUERY_KEY.all });
+			toast.success(data.message);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);

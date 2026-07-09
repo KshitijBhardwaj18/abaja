@@ -3,13 +3,10 @@ export const CURRENCY_EXPORT_HEADERS = [
 	'Name',
 	'Country',
 	'Symbol',
-	'Numeric Code',
-	'Rate → OMR',
 ] as const;
 
 export const CURRENCY_IMPORT_HEADERS = [
 	'ISO Currency Code',
-	'Numeric ISO Currency Code',
 	'Currency Name',
 	'Country / Region',
 	'Currency Symbol',

@@ -1,7 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { RequisitionStatus } from '@repo/db';
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+	IsArray,
+	IsEnum,
+	IsInt,
+	IsOptional,
+	IsString,
+	IsUUID,
+	Max,
+	Min,
+} from 'class-validator';
 import { Trim } from 'src/common/decorators/trim.decorator';
 
 export class RequisitionsQueryDto {
@@ -10,6 +19,15 @@ export class RequisitionsQueryDto {
 	@IsOptional()
 	@Trim()
 	search?: string;
+
+	@ApiProperty({ required: false, type: [String] })
+	@IsArray()
+	@IsUUID('4', { each: true })
+	@IsOptional()
+	@Transform(({ value }) =>
+		typeof value === 'string' ? value.split(',') : value
+	)
+	ids?: string[];
 
 	@ApiProperty({ enum: RequisitionStatus, required: false })
 	@IsEnum(RequisitionStatus)

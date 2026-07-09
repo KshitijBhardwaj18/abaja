@@ -4,7 +4,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CurrencyExportService } from '../services/currency-export.service';
 
 const mockHeaders = {
-	value: ['Code', 'Name', 'Country', 'Symbol', 'Numeric Code', 'Rate → OMR'],
+	value: ['Code', 'Name', 'Country', 'Symbol'],
 };
 
 jest.mock('@repo/constants', () => ({
@@ -30,14 +30,7 @@ describe('CurrencyExportService', () => {
 		}).compile();
 
 		service = module.get<CurrencyExportService>(CurrencyExportService);
-		mockHeaders.value = [
-			'Code',
-			'Name',
-			'Country',
-			'Symbol',
-			'Numeric Code',
-			'Rate → OMR',
-		];
+		mockHeaders.value = ['Code', 'Name', 'Country', 'Symbol'];
 		jest.clearAllMocks();
 	});
 
@@ -48,8 +41,6 @@ describe('CurrencyExportService', () => {
 				currencyName: 'Omani Rial',
 				countryOrRegion: 'Oman',
 				symbol: 'ر.ع.',
-				numericIsoCode: '512',
-				rateToOmanRial: 1,
 			},
 		]);
 
@@ -66,8 +57,6 @@ describe('CurrencyExportService', () => {
 				currencyName: 'Omani Rial',
 				countryOrRegion: null,
 				symbol: null,
-				numericIsoCode: null,
-				rateToOmanRial: null,
 			},
 		]);
 
@@ -75,7 +64,7 @@ describe('CurrencyExportService', () => {
 
 		await expect(
 			service.exportCurrencies({ page: 1, limit: 20 })
-		).rejects.toThrow('Row data length (6) does not match header count (2)');
+		).rejects.toThrow('Row data length (4) does not match header count (2)');
 	});
 
 	it('applies ids filter', async () => {

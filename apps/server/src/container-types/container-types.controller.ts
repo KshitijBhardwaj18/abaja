@@ -55,7 +55,6 @@ export class ContainerTypesController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all container types' })
-	@RequirePermissions(PERMISSIONS.CONTAINER_TYPES_VIEW)
 	async getAllContainerTypes() {
 		return this.containerTypesService.getAllContainerTypes();
 	}

@@ -1,5 +1,6 @@
 import {
 	BadRequestException,
+	ConflictException,
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
@@ -29,6 +30,18 @@ export class ItemsService {
 			? Number.parseInt(lastItem.code.replace(prefix, ''), 10) || 0
 			: 0;
 		return `${prefix}${String(lastNum + 1).padStart(4, '0')}`;
+	}
+
+	private async assertCodeAvailable(code: string, excludeId?: string) {
+		const existing = await this.prisma.item.findUnique({
+			where: { code },
+			select: { id: true },
+		});
+		if (existing && existing.id !== excludeId) {
+			throw new ConflictException(
+				`An item / service with code '${code}' already exists`
+			);
+		}
 	}
 
 	async getStats(type?: ItemType): Promise<ItemStats> {
@@ -148,6 +161,10 @@ export class ItemsService {
 			);
 		}
 
+		if (type === ItemTypeEnum.ITEM && !dto.uom) {
+			throw new BadRequestException('UOM is required for items');
+		}
+
 		const currentUser = await this.prisma.user.findUnique({
 			where: { id: requestedById },
 			include: {
@@ -164,7 +181,13 @@ export class ItemsService {
 		const isApproved =
 			currentUser.designation?.name === DesignationNameEnum.PURCHASE_HEAD;
 
-		const code = await this.generateCode(type);
+		let code: string;
+		if (dto.code) {
+			await this.assertCodeAvailable(dto.code);
+			code = dto.code;
+		} else {
+			code = await this.generateCode(type);
+		}
 
 		await this.prisma.item.create({
 			data: {
@@ -172,7 +195,7 @@ export class ItemsService {
 				name: dto.name,
 				code: code,
 				description: dto.description,
-				uom: dto.uom,
+				uom: type === ItemTypeEnum.ITEM ? dto.uom : null,
 				categoryId: dto.categoryId,
 				hsCode: dto.hsCode,
 				requestedById,
@@ -209,6 +232,14 @@ export class ItemsService {
 			}
 		}
 
+		if (dto.code === '' || dto.code === null || dto.code === undefined) {
+			// User cleared the field — regenerate a fresh code instead of leaving
+			// the item without one.
+			dto.code = await this.generateCode(existing.type);
+		} else if (dto.code !== existing.code) {
+			await this.assertCodeAvailable(dto.code, id);
+		}
+
 		await this.prisma.$transaction(async (tx) => {
 			if (dto.deletedSiteIds?.length) {
 				await tx.itemSite.deleteMany({
@@ -241,11 +272,13 @@ export class ItemsService {
 					...(dto.description !== undefined && {
 						description: dto.description,
 					}),
-					...(dto.uom !== undefined && { uom: dto.uom }),
+					...(dto.uom !== undefined &&
+						existing.type === ItemTypeEnum.ITEM && { uom: dto.uom }),
 					...(dto.categoryId !== undefined && {
 						categoryId: dto.categoryId,
 					}),
 					...(dto.hsCode !== undefined && { hsCode: dto.hsCode }),
+					...(dto.code && { code: dto.code }),
 				},
 			});
 		});

@@ -36,4 +36,41 @@ export const config = {
 			fromName: process.env.SMTP_FROM_NAME || 'Albahja',
 		},
 	},
+	outlook: {
+		mailbox: process.env.OUTLOOK_MAILBOX?.toLowerCase().trim() || '',
+		refreshToken: process.env.OUTLOOK_REFRESH_TOKEN || '',
+		clientId: process.env.AZURE_CLIENT_ID || '',
+		clientSecret: process.env.AZURE_CLIENT_SECRET || '',
+		tenantId: process.env.AZURE_TENANT_ID?.trim() || 'common',
+	},
+	sqs: {
+		region: process.env.AWS_REGION || process.env.S3_REGION || 'ap-south-1',
+		inboundQueueUrl: process.env.SQS_INBOUND_QUEUE_URL || '',
+		accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+		secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+	},
+	llm: {
+		provider: (process.env.LLM_PROVIDER || 'anthropic') as
+			| 'anthropic'
+			| 'google'
+			| 'openai',
+		modelId: process.env.LLM_MODEL_ID || 'claude-haiku-4-5',
+		anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
+		googleApiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY || '',
+		openaiApiKey: process.env.OPENAI_API_KEY || '',
+	},
+	emailAgent: {
+		enabled: process.env.EMAIL_AGENT_ENABLED?.trim().toLowerCase() === 'true',
+		pollCron: process.env.EMAIL_POLL_CRON?.trim() || '*/1 * * * *',
+		lookbackMinutes: Number.parseInt(
+			process.env.EMAIL_POLL_LOOKBACK_MIN ?? '10',
+			10
+		),
+		concurrency: Math.max(
+			1,
+			Number.parseInt(process.env.EMAIL_AGENT_CONCURRENCY ?? '5', 10)
+		),
+		draftEnabled:
+			process.env.EMAIL_AGENT_DRAFT_ENABLED?.trim().toLowerCase() !== 'false',
+	},
 };

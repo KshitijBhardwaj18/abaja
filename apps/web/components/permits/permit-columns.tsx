@@ -1,32 +1,37 @@
 'use client';
 
-import type { PermitType } from '@repo/types';
+import { PERMISSIONS } from '@repo/constants';
+import type { AuthContextType, PermitType } from '@repo/types';
 import { Badge } from '@repo/ui/components/badge';
-import { Button } from '@repo/ui/components/button';
 import { Checkbox } from '@repo/ui/components/checkbox';
 import { cn } from '@repo/ui/lib/utils';
+import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
-import { Trash2 } from 'lucide-react';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 import { PERMIT_STATUS_BADGE } from './permit-status-config';
 
 interface PermitColumnsOptions {
+	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 }
 
 export function getPermitColumns(
+	user: AuthContextType,
 	options?: PermitColumnsOptions
 ): ColumnDef<PermitType>[] {
-	return [
+	const canDelete = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.PERMITS_DELETE.value
+	);
+
+	const columns: ColumnDef<PermitType>[] = [
 		{
 			id: 'select',
-			size: 40,
+			size: 30,
 			header: ({ table }) => (
 				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
+					checked={table.getIsAllPageRowsSelected()}
 					onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
 					aria-label='Select all'
 				/>
@@ -132,23 +137,20 @@ export function getPermitColumns(
 				);
 			},
 		},
-		{
-			id: 'actions',
-			header: 'Actions',
-			size: 56,
-			cell: ({ row }) => (
-				<Button
-					variant='outline'
-					size='icon'
-					className='shadow-none'
-					onClick={(e) => {
-						e.stopPropagation();
-						options?.onDelete?.(row.original.id);
-					}}
-				>
-					<Trash2 className='h-4 w-4 text-destructive' />
-				</Button>
-			),
-		},
 	];
+
+	columns.push({
+		id: 'actions',
+		header: 'Actions',
+		size: 75,
+		cell: ({ row }) => (
+			<TableActionsMenu
+				onEdit={() => options?.onEdit?.(row.original.id)}
+				onDelete={() => options?.onDelete?.(row.original.id)}
+				canDelete={canDelete}
+			/>
+		),
+	});
+
+	return columns;
 }

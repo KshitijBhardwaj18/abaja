@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { CartonStatus } from '@repo/db';
 import type { ParsedCartonRow } from '@repo/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CartonsParseService } from './cartons-parse.service';
@@ -71,8 +70,6 @@ export class CartonsImportService {
 	): Promise<'created' | 'updated'> {
 		const existing = await tx.carton.findUnique({ where: { code: row.code } });
 
-		const status: CartonStatus = row.status;
-
 		const data = {
 			code: row.code,
 			name: row.name,
@@ -89,7 +86,7 @@ export class CartonsImportService {
 			widthMm: row.widthMm,
 			heightMm: row.heightMm,
 			uom: row.uom,
-			status,
+			isActive: row.isActive,
 		};
 
 		if (existing) {

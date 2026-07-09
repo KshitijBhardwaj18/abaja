@@ -18,7 +18,10 @@ export class QuoteComparisonWriteService {
 	private async getLineItemOrThrow(rfqId: string, lineItemId: string) {
 		const lineItem = await this.prisma.rfqLineItem.findFirst({
 			where: { id: lineItemId, rfqId },
-			include: { rfq: { select: { requisitionId: true } } },
+			include: {
+				rfq: { select: { requisitionId: true } },
+				item: { select: { handlerId: true } },
+			},
 		});
 		if (!lineItem) {
 			throw new NotFoundException('Line item not found on this RFQ');
@@ -26,43 +29,66 @@ export class QuoteComparisonWriteService {
 		return lineItem;
 	}
 
-	private async verifyHandler(requisitionId: string, userId: string) {
+	/**
+	 * A line item is accessible to: the Purchase Head, the requisition's
+	 * default procurement handler, or the handler assigned to this specific
+	 * item (per-item assignment takes priority over the default handler).
+	 */
+	private async verifyHandler(
+		requisitionId: string,
+		lineHandlerId: string | null,
+		userId: string
+	) {
 		const requisition = await this.prisma.requisition.findUnique({
 			where: { id: requisitionId },
-			select: { procurementHandler1Id: true, procurementHandler2Id: true },
+			select: { procurementHandlerId: true, purchaseHeadId: true },
 		});
 		if (!requisition) {
 			throw new NotFoundException('Requisition not found');
 		}
-		const h1 = requisition.procurementHandler1Id;
-		const h2 = requisition.procurementHandler2Id;
-		if (!h1 && !h2) return;
-		if (h1 !== userId && h2 !== userId) {
+		const defaultHandler = requisition.procurementHandlerId;
+		const ph = requisition.purchaseHeadId;
+		if (!lineHandlerId && !defaultHandler && !ph) return;
+		const allowed =
+			userId === ph ||
+			userId === defaultHandler ||
+			(!!lineHandlerId && userId === lineHandlerId);
+		if (!allowed) {
 			this.logger.warn(
 				`Unauthorized award action attempt: userId=${userId} on requisitionId=${requisitionId}`
 			);
 			throw new ForbiddenException(
-				'Only the assigned procurement handler can modify awards'
+				'Only the assigned procurement handler or Purchase Head can modify awards'
 			);
 		}
 	}
 
-	private async verifyPurchaseHead(requisitionId: string, userId: string) {
+	private async verifyPurchaseHead(
+		requisitionId: string,
+		lineHandlerId: string | null,
+		userId: string
+	) {
 		const requisition = await this.prisma.requisition.findUnique({
 			where: { id: requisitionId },
-			select: { purchaseHeadId: true },
+			select: { purchaseHeadId: true, procurementHandlerId: true },
 		});
 		if (!requisition) {
 			throw new NotFoundException('Requisition not found');
 		}
-		// If no PH assigned yet, fall back to permission guard
-		if (!requisition.purchaseHeadId) return;
-		if (requisition.purchaseHeadId !== userId) {
+		const ph = requisition.purchaseHeadId;
+		const defaultHandler = requisition.procurementHandlerId;
+		// If no PH or handler assigned yet, fall back to permission guard
+		if (!ph && !defaultHandler && !lineHandlerId) return;
+		const allowed =
+			userId === ph ||
+			userId === defaultHandler ||
+			(!!lineHandlerId && userId === lineHandlerId);
+		if (!allowed) {
 			this.logger.warn(
 				`Unauthorized PH action attempt: userId=${userId} on requisitionId=${requisitionId}`
 			);
 			throw new ForbiddenException(
-				'Only the assigned Purchase Head can approve or reject awards'
+				'Only the assigned Purchase Head or procurement handler can approve or reject awards'
 			);
 		}
 	}
@@ -75,7 +101,11 @@ export class QuoteComparisonWriteService {
 	) {
 		// Pre-verify handler before entering the transaction (avoids holding the lock during auth DB call).
 		const lineItem = await this.getLineItemOrThrow(rfqId, lineItemId);
-		await this.verifyHandler(lineItem.rfq.requisitionId, userId);
+		await this.verifyHandler(
+			lineItem.rfq.requisitionId,
+			lineItem.item.handlerId,
+			userId
+		);
 
 		if (dto.rfqSupplierId !== null) {
 			const supplier = await this.prisma.rfqSupplier.findFirst({
@@ -124,7 +154,11 @@ export class QuoteComparisonWriteService {
 
 	async approveAward(rfqId: string, lineItemId: string, userId: string) {
 		const lineItem = await this.getLineItemOrThrow(rfqId, lineItemId);
-		await this.verifyPurchaseHead(lineItem.rfq.requisitionId, userId);
+		await this.verifyPurchaseHead(
+			lineItem.rfq.requisitionId,
+			lineItem.item.handlerId,
+			userId
+		);
 
 		return this.prisma.$transaction(async (tx) => {
 			const fresh = await tx.rfqLineItem.findFirst({
@@ -149,7 +183,11 @@ export class QuoteComparisonWriteService {
 		userId: string
 	) {
 		const lineItem = await this.getLineItemOrThrow(rfqId, lineItemId);
-		await this.verifyPurchaseHead(lineItem.rfq.requisitionId, userId);
+		await this.verifyPurchaseHead(
+			lineItem.rfq.requisitionId,
+			lineItem.item.handlerId,
+			userId
+		);
 
 		return this.prisma.$transaction(async (tx) => {
 			const fresh = await tx.rfqLineItem.findFirst({

@@ -5,6 +5,7 @@ import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getUomColumns } from './uom-columns';
 
 interface UomTableProps {
@@ -14,6 +15,7 @@ interface UomTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onDelete?: (id: string) => void;
 	rowSelection?: RowSelectionState;
 	onRowSelectionChange?: OnChangeFn<RowSelectionState>;
@@ -26,11 +28,13 @@ export function UomTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onDelete,
 	rowSelection,
 	onRowSelectionChange,
 }: UomTableProps) {
 	const router = useRouter();
+	const user = useAuth();
 
 	const handleEdit = useCallback(
 		(id: string) => {
@@ -39,7 +43,10 @@ export function UomTable({
 		[router]
 	);
 
-	const columns = useMemo(() => getUomColumns({ onDelete }), [onDelete]);
+	const columns = useMemo(
+		() => getUomColumns(user, { onEdit: handleEdit, onDelete }),
+		[user, handleEdit, onDelete]
+	);
 
 	return (
 		<PaginatedTable
@@ -50,6 +57,7 @@ export function UomTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No units of measure found.'
 			onRowClick={(row) => handleEdit(row.id)}
 			rowSelection={rowSelection}

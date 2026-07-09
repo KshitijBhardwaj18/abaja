@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const EditUomPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.UOM_UPDATE.value]}>
+		<RoleWrapper permissions={[PERMISSIONS.UOM_UPDATE.value]} showUnauthorized>
 			<EditUomComponent />
 		</RoleWrapper>
 	);

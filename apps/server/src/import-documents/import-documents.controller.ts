@@ -64,7 +64,7 @@ export class ImportDocumentsController {
 
 	@Get('permits/export')
 	@ApiOperation({ summary: 'Export permits as Excel' })
-	@RequirePermissions(PERMISSIONS.PERMITS_VIEW)
+	@RequirePermissions(PERMISSIONS.PERMITS_EXPORT)
 	async exportPermits(
 		@Query() query: ImportDocumentsQueryDto,
 		@Res() res: Response
@@ -106,7 +106,7 @@ export class ImportDocumentsController {
 			properties: { file: { type: 'string', format: 'binary' } },
 		},
 	})
-	@RequirePermissions(PERMISSIONS.PERMITS_CREATE)
+	@RequirePermissions(PERMISSIONS.PERMITS_IMPORT)
 	async uploadPermits(@UploadedFile() file: Express.Multer.File) {
 		if (!file) throw new BadRequestException('No file uploaded');
 		return this.importService.uploadPermits(file);
@@ -147,7 +147,7 @@ export class ImportDocumentsController {
 
 	@Get('exemptions/export')
 	@ApiOperation({ summary: 'Export exemptions as Excel' })
-	@RequirePermissions(PERMISSIONS.EXEMPTIONS_VIEW)
+	@RequirePermissions(PERMISSIONS.EXEMPTIONS_EXPORT)
 	async exportExemptions(
 		@Query() query: ImportDocumentsQueryDto,
 		@Res() res: Response
@@ -189,7 +189,7 @@ export class ImportDocumentsController {
 			properties: { file: { type: 'string', format: 'binary' } },
 		},
 	})
-	@RequirePermissions(PERMISSIONS.EXEMPTIONS_CREATE)
+	@RequirePermissions(PERMISSIONS.EXEMPTIONS_IMPORT)
 	async uploadExemptions(@UploadedFile() file: Express.Multer.File) {
 		if (!file) throw new BadRequestException('No file uploaded');
 		return this.importService.uploadExemptions(file);

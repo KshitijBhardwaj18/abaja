@@ -1,3 +1,12 @@
+export enum AuditLogActivity {
+	REQUEST = 'REQUEST',
+	SHIPMENT = 'SHIPMENT',
+	BILLING = 'BILLING',
+	CASH_PURCHASE = 'CASH_PURCHASE',
+	SUPPLIER = 'SUPPLIER',
+	ADMIN = 'ADMIN',
+}
+
 export enum RequisitionAuditActivity {
 	CREATED = 'CREATED',
 	UPDATED = 'UPDATED',

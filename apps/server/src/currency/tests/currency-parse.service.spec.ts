@@ -46,7 +46,6 @@ describe('CurrencyParseService', () => {
 			expect(result.currencies).toHaveLength(1);
 			expect(result.currencies[0]).toEqual({
 				isoCode: 'OMR',
-				numericIsoCode: '512',
 				currencyName: 'Omani Rial',
 				countryOrRegion: null,
 				symbol: 'ر.ع.',
@@ -77,7 +76,6 @@ describe('CurrencyParseService', () => {
 				},
 			]);
 			const result = service.parseCurrenciesFile(buffer);
-			expect(result.currencies[0].numericIsoCode).toBeNull();
 			expect(result.currencies[0].symbol).toBeNull();
 		});
 

@@ -49,7 +49,7 @@ export function EtaDateCell({
 	};
 
 	if (!canUpdateEtaDate) {
-		return <span>{value ? formatDateForDisplay(value) : '\u2013'}</span>;
+		return <span>{value ? formatDateForDisplay(value) : '-'}</span>;
 	}
 
 	return (

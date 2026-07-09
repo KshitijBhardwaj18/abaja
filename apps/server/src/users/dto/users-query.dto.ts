@@ -27,4 +27,8 @@ export class AllUsersQueryDto {
 	@IsString()
 	@IsOptional()
 	designation?: string;
+
+	@IsString()
+	@IsOptional()
+	organisationId?: string;
 }

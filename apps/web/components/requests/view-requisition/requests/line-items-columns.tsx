@@ -6,12 +6,14 @@ import type {
 	RequisitionLineType,
 	RequisitionType,
 } from '@repo/types';
+import { Badge } from '@repo/ui/components/badge';
 import { Button } from '@repo/ui/components/button';
 import { formatDateForDisplay, hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, PackageSearch, Trash2, X } from 'lucide-react';
 import { LINE_ITEM_STATUS_CONFIG } from '../../requisition-status-config';
 import { EtaDateCell } from './EtaDateCell';
+import { formatPackagingSpecSummary } from './packaging-spec-utils';
 import { getRequisitionPermissions } from './requisition-permissions';
 
 interface LineItemsColumnsOptions {
@@ -42,8 +44,7 @@ export function getLineItemsColumns({
 
 	const isPHOrHandler =
 		user.id === requisition.purchaseHeadId ||
-		user.id === requisition.procurementHandler1Id ||
-		user.id === requisition.procurementHandler2Id;
+		user.id === requisition.procurementHandlerId;
 
 	const canUpdateEtaDate = (handlerId: string) => {
 		return canHasUpdateAccess && (isPHOrHandler || handlerId === user.id);
@@ -53,21 +54,48 @@ export function getLineItemsColumns({
 		{
 			accessorKey: 'itemName',
 			header: 'Description',
-			cell: ({ row }) => (
-				<div>
-					<span className='font-medium'>
-						{row.original.itemName ?? '\u2013'}
-					</span>
-					{row.original.status !== 'APPROVED' &&
-						row.original.rejectionReason && (
-							<p className='text-xs text-destructive mt-0.5'>
-								Returned: {row.original.rejectionReason}
+			cell: ({ row }) => {
+				const specSummary = formatPackagingSpecSummary(
+					row.original.cartonSpec,
+					row.original.boxSpec
+				);
+				return (
+					<div>
+						<span className='font-medium'>
+							{row.original.itemName ?? '\u2013'}
+						</span>
+						{specSummary && (
+							<p className='flex items-center gap-1 text-xs text-muted-foreground mt-0.5'>
+								<PackageSearch className='size-3 shrink-0' />
+								{specSummary}
 							</p>
 						)}
-				</div>
-			),
+						{row.original.status !== 'APPROVED' &&
+							row.original.rejectionReason && (
+								<p className='text-xs text-destructive mt-0.5'>
+									Returned: {row.original.rejectionReason}
+								</p>
+							)}
+					</div>
+				);
+			},
 		},
-
+		{
+			id: 'purchaseType',
+			header: 'Type',
+			size: 80,
+			cell: ({ row }) =>
+				row.original.purchaseType ? (
+					<Badge
+						variant='outline'
+						className='font-normal text-muted-foreground'
+					>
+						{row.original.purchaseType}
+					</Badge>
+				) : (
+					'–'
+				),
+		},
 		{
 			accessorKey: 'quantity',
 			header: 'Qty',
@@ -82,13 +110,26 @@ export function getLineItemsColumns({
 			accessorKey: 'uom',
 			header: 'UOM',
 			size: 70,
-			cell: ({ row }) => row.original.uom ?? '\u2013',
+			cell: ({ row }) => row.original.uom ?? '-',
+		},
+		{
+			id: 'availableStock',
+			header: 'In stock',
+			size: 90,
+			cell: ({ row }) =>
+				row.original.availableStock != null ? (
+					<span className='tabular-nums'>
+						{String(row.original.availableStock)} {row.original.uom}
+					</span>
+				) : (
+					'\u2013'
+				),
 		},
 		{
 			id: 'usedFor',
 			header: 'Used for',
 			size: 120,
-			cell: ({ row }) => row.original.site?.name ?? '\u2013',
+			cell: ({ row }) => row.original.site?.name ?? '-',
 		},
 		{
 			id: 'needByDate',
@@ -97,7 +138,7 @@ export function getLineItemsColumns({
 			cell: ({ row }) =>
 				row.original.needByDate
 					? formatDateForDisplay(row.original.needByDate)
-					: '\u2013',
+					: '-',
 		},
 		{
 			id: 'etaDate',
@@ -113,12 +154,31 @@ export function getLineItemsColumns({
 			),
 		},
 		{
+			id: 'poStatus',
+			header: 'PO',
+			size: 100,
+			cell: ({ row }) => {
+				const poStatus = row.original.poline?.purchaseOrder?.status;
+				const isSent = poStatus === 'SENT' || poStatus === 'ACKNOWLEDGED';
+				return (
+					<div className='flex items-center gap-1.5'>
+						<span
+							className={`inline-block size-2 rounded-full ${
+								isSent ? 'bg-green-500' : 'bg-muted-foreground/40'
+							}`}
+						/>
+						<span>{isSent ? 'Sent' : 'Not sent'}</span>
+					</div>
+				);
+			},
+		},
+		{
 			id: 'lineStatus',
 			header: 'Line status',
 			size: 130,
 			cell: ({ row }) => {
 				const status = LINE_ITEM_STATUS_CONFIG[row.original.status] ?? {
-					label: row.original.status ?? '\u2013',
+					label: row.original.status ?? '-',
 					color: 'bg-muted-foreground/40',
 				};
 				return (

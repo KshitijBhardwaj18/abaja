@@ -8,9 +8,35 @@ import {
 	CreateSiteSchema,
 	OrganisationSchema,
 	UpdateSiteSchema,
+	UploadOrganisationsSchema,
 } from '@repo/schemas';
 import { z } from 'zod';
 import { PaginatedRequestType } from './pagination.type';
+
+export type UploadOrganisationsInput = z.infer<
+	typeof UploadOrganisationsSchema
+>;
+
+export interface RawOrganisationRow {
+	Organisation?: string;
+	Code?: string;
+	'ISO Form'?: string;
+	Address?: string;
+	Status?: string;
+	[key: string]: string | number | null | undefined;
+}
+
+export interface ParsedOrganisationRow {
+	code: string;
+	name: string;
+	isoFormNumber?: string;
+	address?: string;
+	isActive: boolean;
+}
+
+export interface ParsedOrganisationsOutput {
+	organisations: ParsedOrganisationRow[];
+}
 
 export type OrganisationStats = {
 	totalOrganisations: number;

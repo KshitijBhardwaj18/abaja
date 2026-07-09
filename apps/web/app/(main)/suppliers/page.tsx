@@ -4,7 +4,10 @@ import { SuppliersComponent } from '@/components/suppliers';
 
 const SuppliersPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.SUPPLIERS_VIEW.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.SUPPLIERS_VIEW.value]}
+			showUnauthorized
+		>
 			<SuppliersComponent />
 		</RoleWrapper>
 	);

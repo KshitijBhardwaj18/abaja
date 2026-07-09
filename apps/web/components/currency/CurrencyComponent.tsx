@@ -1,5 +1,6 @@
 'use client';
 
+import { PERMISSIONS } from '@repo/constants';
 import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, Plus, Upload } from 'lucide-react';
@@ -10,21 +11,22 @@ import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useDeleteCurrencyMutation,
 	useExportCurrencies,
 	usePaginatedCurrenciesQuery,
 } from '@/queries';
+import RoleWrapper from '../RoleWrapper';
 import { CurrencyFilters } from './currency-filters';
 import { CurrencyMetrics } from './currency-metrics';
 import { CurrencyTable } from './currency-table';
 import UploadCurrenciesDialog from './UploadCurrenciesDialog';
 
-const PAGE_SIZE = 10;
-
 export function CurrencyComponent() {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -35,7 +37,7 @@ export function CurrencyComponent() {
 
 	const { data, isLoading } = usePaginatedCurrenciesQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: querySearch,
 	});
 
@@ -77,31 +79,37 @@ export function CurrencyComponent() {
 					description='ISO 4217 currency catalogue with conversion rates to Omani Rial.'
 					actions={
 						<>
-							<Button
-								variant='outline'
-								onClick={() => setShowImportDialog(true)}
-							>
-								<Upload className='size-4 mr-1.5' />
-								Import
-							</Button>
-							<LoadingButton
-								variant='outline'
-								isLoading={exportMutation.isPending}
-								disabled={!hasSelection || exportMutation.isPending}
-								onClick={handleExport}
-							>
-								{!exportMutation.isPending && (
-									<Download className='size-4 mr-1.5' />
-								)}
-								{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
-							</LoadingButton>
-							<Button
-								onClick={() => router.push('/master-data/currencies/new')}
-								className='text-white'
-							>
-								<Plus className='size-4 mr-1.5' />
-								Add Currency
-							</Button>
+							<RoleWrapper permissions={[PERMISSIONS.CURRENCY_IMPORT.value]}>
+								<Button
+									variant='outline'
+									onClick={() => setShowImportDialog(true)}
+								>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.CURRENCY_EXPORT.value]}>
+								<LoadingButton
+									variant='outline'
+									isLoading={exportMutation.isPending}
+									disabled={!hasSelection || exportMutation.isPending}
+									onClick={handleExport}
+								>
+									{!exportMutation.isPending && (
+										<Download className='size-4 mr-1.5' />
+									)}
+									{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
+								</LoadingButton>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.CURRENCY_CREATE.value]}>
+								<Button
+									onClick={() => router.push('/master-data/currencies/new')}
+									className='text-white'
+								>
+									<Plus className='size-4 mr-1.5' />
+									Add Currency
+								</Button>
+							</RoleWrapper>
 						</>
 					}
 				/>
@@ -109,21 +117,28 @@ export function CurrencyComponent() {
 				<CurrencyMetrics />
 
 				<div className='space-y-3'>
-					<CurrencyFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							setPage(1);
-						}}
-					/>
+					<div className='flex items-center'>
+						<CurrencyFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								setPage(1);
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 
 					<CurrencyTable
 						data={items}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}
 						onRowSelectionChange={handleRowSelectionChange}

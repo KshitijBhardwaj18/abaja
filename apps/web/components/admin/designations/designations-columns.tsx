@@ -2,9 +2,8 @@
 
 import type { DesignationType } from '@repo/types';
 import { Badge } from '@repo/ui/components/badge';
-import { Button } from '@repo/ui/components/button';
 import type { ColumnDef } from '@tanstack/react-table';
-import { SquarePen } from 'lucide-react';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 
 interface DesignationsColumnsOptions {
 	onEdit?: (designationId: string) => void;
@@ -62,16 +61,13 @@ export function getDesignationsColumns(
 		{
 			id: 'actions',
 			header: 'Actions',
-			size: 56,
+			size: 75,
 			cell: ({ row }) => (
-				<Button
-					variant='outline'
-					size='icon'
-					className='shadow-none'
-					onClick={() => options?.onEdit?.(row.original.id)}
-				>
-					<SquarePen className='h-4 w-4 text-primary' />
-				</Button>
+				<TableActionsMenu
+					onEdit={() => options?.onEdit?.(row.original.id)}
+					canEdit
+					canDelete={false}
+				/>
 			),
 		},
 	];

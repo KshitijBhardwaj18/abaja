@@ -19,6 +19,10 @@ export class SuppliersService {
 		);
 	}
 
+	static async getAllSuppliers() {
+		return await ApiClient.get<SupplierType[]>('/api/suppliers/all');
+	}
+
 	static async createSupplier(data: SupplierInput) {
 		return await ApiClient.post<SupplierType>('/api/suppliers', data);
 	}
@@ -44,5 +48,13 @@ export class SuppliersService {
 			params,
 			responseType: 'blob',
 		});
+	}
+
+	static async uploadSuppliers(formData: FormData) {
+		return ApiClient.post<{
+			created: number;
+			updated: number;
+			message: string;
+		}>('/api/suppliers/upload', formData);
 	}
 }

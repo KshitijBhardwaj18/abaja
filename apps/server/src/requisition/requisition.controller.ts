@@ -8,16 +8,19 @@ import {
 	Patch,
 	Post,
 	Query,
+	Res,
 	UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from '@repo/constants';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
+import type { Response } from 'express';
 import { RequirePermissions } from 'src/common/decorators/permissions.decorator';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { AddRevisionCommentDto } from './dto/add-revision-comment.dto';
 import { ApproveRequisitionDto } from './dto/approve-requisition.dto';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
+import { ReassignHandlersDto } from './dto/reassign-handlers.dto';
 import { RejectRequisitionDto } from './dto/reject-requisition.dto';
 import { RequisitionsQueryDto } from './dto/requisitions-query.dto';
 import { UpdateEtaDateDto } from './dto/update-eta-date.dto';
@@ -25,6 +28,7 @@ import { UpdateRequisitionDto } from './dto/update-requisition.dto';
 import { MainRequisitionReadService } from './services/main-requisition-read.service';
 import { MainRequisitionWriteService } from './services/main-requisition-write.service';
 import { RequisitionWriteService } from './services/requisition-write.service';
+import { RequisitionsExportService } from './services/requisitions-export.service';
 
 @ApiTags('Requisitions')
 @UseGuards(PermissionsGuard)
@@ -34,14 +38,40 @@ export class RequisitionController {
 	constructor(
 		private readonly mainReadService: MainRequisitionReadService,
 		private readonly mainWriteService: MainRequisitionWriteService,
-		private readonly writeService: RequisitionWriteService
+		private readonly writeService: RequisitionWriteService,
+		private readonly exportService: RequisitionsExportService
 	) {}
 
 	@Get()
 	@ApiOperation({ summary: 'Get my requisitions' })
 	@RequirePermissions(PERMISSIONS.REQUESTS_VIEW)
-	async getRequisitions(@Query() query: RequisitionsQueryDto) {
-		return this.mainReadService.getRequisitions(query);
+	async getRequisitions(
+		@Query() query: RequisitionsQueryDto,
+		@Session() session: UserSession
+	) {
+		return this.mainReadService.getRequisitions(query, session.user.id);
+	}
+
+	@Get('export')
+	@ApiOperation({ summary: 'Export my requisitions as Excel' })
+	@RequirePermissions(PERMISSIONS.REQUESTS_VIEW)
+	async exportRequisitions(
+		@Query() query: RequisitionsQueryDto,
+		@Session() session: UserSession,
+		@Res() res: Response
+	) {
+		const { buffer, filename } = await this.exportService.exportRequisitions(
+			query,
+			session.user.id
+		);
+
+		res.set({
+			'Content-Type':
+				'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			'Content-Disposition': `attachment; filename="${filename}"`,
+			'Content-Length': buffer.length,
+		});
+		res.end(buffer);
 	}
 
 	@Get(':id/revision-threads')
@@ -75,8 +105,11 @@ export class RequisitionController {
 	@Get(':id')
 	@ApiOperation({ summary: 'Get a requisition by ID' })
 	@RequirePermissions(PERMISSIONS.REQUESTS_VIEW)
-	async getRequisitionById(@Param('id', ParseUUIDPipe) id: string) {
-		return this.mainReadService.getRequisitionById(id);
+	async getRequisitionById(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Session() session: UserSession
+	) {
+		return this.mainReadService.getRequisitionById(id, session.user.id);
 	}
 
 	@Post()
@@ -120,13 +153,6 @@ export class RequisitionController {
 		return this.mainWriteService.cancelRequisition(id, session.user.id);
 	}
 
-	@Patch(':id/submit')
-	@ApiOperation({ summary: 'Submit a draft requisition for approval' })
-	@RequirePermissions(PERMISSIONS.REQUESTS_CREATE)
-	async submitRequisition(@Param('id', ParseUUIDPipe) id: string) {
-		return this.writeService.submitRequisition(id);
-	}
-
 	@Patch(':id/resubmit')
 	@ApiOperation({ summary: 'Resubmit a returned requisition' })
 	@RequirePermissions(PERMISSIONS.REQUESTS_CREATE)
@@ -146,6 +172,19 @@ export class RequisitionController {
 		@Session() session: UserSession
 	) {
 		return this.writeService.approve(id, session.user.id, dto);
+	}
+
+	@Patch(':id/reassign-handlers')
+	@ApiOperation({
+		summary: 'Reassign handlers/purchase type after sourcing has started',
+	})
+	@RequirePermissions(PERMISSIONS.REQUESTS_APPROVE)
+	async reassignHandlers(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body() dto: ReassignHandlersDto,
+		@Session() session: UserSession
+	) {
+		return this.writeService.reassignHandlers(id, session.user.id, dto);
 	}
 
 	@Patch(':id/reject')

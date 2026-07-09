@@ -4,7 +4,10 @@ import { RequestsComponent } from '@/components/requests';
 
 const RequestsPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.REQUESTS_VIEW.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.REQUESTS_VIEW.value]}
+			showUnauthorized
+		>
 			<RequestsComponent />
 		</RoleWrapper>
 	);

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { RequisitionAttachment } from '@repo/db';
 import { S3Service } from 'src/aws/services/s3.service';
+import { decodeOriginalFilename } from 'src/common/utils/decode-filename.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { v4 as uuid } from 'uuid';
 
@@ -71,7 +72,7 @@ export class AttachmentsService {
 					type: file.mimetype,
 					url,
 					key,
-					name: file.originalname,
+					name: decodeOriginalFilename(file.originalname),
 				},
 			});
 
@@ -245,7 +246,7 @@ export class AttachmentsService {
 							type: file.mimetype,
 							url,
 							key,
-							name: file.originalname,
+							name: decodeOriginalFilename(file.originalname),
 						},
 					})
 				)
@@ -257,6 +258,28 @@ export class AttachmentsService {
 			);
 			throw new InternalServerErrorException('Failed to upload attachment(s)');
 		}
+	}
+
+	async uploadFilesToS3(
+		folder: string,
+		files: Express.Multer.File[]
+	): Promise<{ key: string; url: string; name: string; type: string }[]> {
+		const results: { key: string; url: string; name: string; type: string }[] =
+			[];
+
+		for (const file of files) {
+			const ext = file.originalname.split('.').pop() ?? '';
+			const fileName = `${uuid()}.${ext}`;
+			const { key, url } = await this.s3.uploadFile(file, folder, fileName);
+			results.push({
+				key,
+				url,
+				name: decodeOriginalFilename(file.originalname),
+				type: file.mimetype,
+			});
+		}
+
+		return results;
 	}
 
 	async deleteImportDocumentAttachments(params: {

@@ -38,6 +38,8 @@ export const defaultLine = (): CreateRequisitionInput['lines'][number] => ({
 	contractDuration: '',
 	contractRenewalDate: undefined,
 	supportingFiles: [],
+	cartonSpec: undefined,
+	boxSpec: undefined,
 	tempId: uuid(),
 });
 
@@ -71,6 +73,8 @@ function mapRequisitionToFormValues(
 			contractDuration: '',
 			contractRenewalDate: undefined,
 			supportingFiles: [],
+			cartonSpec: line.cartonSpec ?? undefined,
+			boxSpec: line.boxSpec ?? undefined,
 			tempId: undefined,
 		})),
 		attachments: [],
@@ -179,9 +183,8 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 	const isEditMode = !!requisition;
 
 	const router = useRouter();
-	const [pendingAction, setPendingAction] = useState<'submit' | 'draft' | null>(
-		null
-	);
+	const [pendingAction, setPendingAction] = useState<'submit' | null>(null);
+	const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
 	const originalLineIdsRef = useRef<(string | undefined)[]>(
 		requisition?.lines.map((l) => l.id) ?? []
@@ -264,9 +267,8 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 		});
 	};
 
-	const mutate = async (isDraft: boolean, data: CreateRequisitionInput) => {
-		const action = isDraft ? 'draft' : 'submit';
-		setPendingAction(action);
+	const mutate = async (data: CreateRequisitionInput) => {
+		setPendingAction('submit');
 
 		try {
 			if (isEditMode) {
@@ -296,7 +298,6 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 						id: requisition.id,
 						data: {
 							...dirtyPayload,
-							isDraft,
 							deletedLineIds: deletedLineIdsRef.current.length
 								? deletedLineIdsRef.current
 								: undefined,
@@ -320,13 +321,10 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 					await uploadFiles(requisition.id, files, itemIds);
 				}
 
-				toast.success(isDraft ? 'Draft saved' : 'Requisition updated');
+				toast.success('Requisition updated');
 				router.back();
 			} else {
-				const result = await createMutation.mutateAsync({
-					...data,
-					isDraft,
-				});
+				const result = await createMutation.mutateAsync(data);
 
 				if (hasNewFiles(data)) {
 					const { files, itemIds } = collectFilesForUpload(
@@ -337,7 +335,7 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 					await uploadFiles(result.id, files, itemIds);
 				}
 
-				toast.success(isDraft ? 'Draft saved' : 'Requisition submitted');
+				toast.success('Requisition submitted');
 				router.push('/requests');
 			}
 		} catch (error) {
@@ -349,16 +347,23 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 		}
 	};
 
-	const submit = (isDraft: boolean) => {
-		if (isDraft) {
-			mutate(true, form.getValues());
+	const handleSubmit = () => form.handleSubmit(mutate)();
+
+	const hasChanges =
+		form.formState.isDirty || deletedCount > 0 || removedAttachmentCount > 0;
+
+	const handleCancel = () => {
+		if (hasChanges) {
+			setShowLeaveConfirm(true);
 		} else {
-			form.handleSubmit((data) => mutate(false, data))();
+			router.push('/requests');
 		}
 	};
 
-	const handleSubmit = () => submit(false);
-	const handleSaveDraft = () => submit(true);
+	const confirmLeave = () => {
+		setShowLeaveConfirm(false);
+		router.push('/requests');
+	};
 
 	const addLine = useCallback(() => {
 		const currentLines = form.getValues('lines');
@@ -401,20 +406,19 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 		[form]
 	);
 
-	const hasChanges =
-		form.formState.isDirty || deletedCount > 0 || removedAttachmentCount > 0;
-
 	return {
 		form,
 		handleSubmit,
-		handleSaveDraft,
+		handleCancel,
+		confirmLeave,
+		showLeaveConfirm,
+		setShowLeaveConfirm,
 		addLine,
 		removeLine,
 		isEditMode,
 		hasChanges,
 		lineAttachments: lineAttachmentsState,
 		removeExistingAttachment,
-		isPendingDraft: pendingAction === 'draft',
 		isPendingSubmit: pendingAction === 'submit',
 		isAnyPending: pendingAction !== null,
 	};

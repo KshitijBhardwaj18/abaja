@@ -4,21 +4,35 @@ import type { PermitFormValues } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { Loader2, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
-import { useCreatePermitMutation } from '@/queries';
+import {
+	useCreatePermitMutation,
+	useUploadPermitAttachmentMutation,
+} from '@/queries';
 import { PermitForm } from './permit-form';
 
 export function AddPermitComponent() {
 	const router = useRouter();
 	const { mutate: createPermit, isPending } = useCreatePermitMutation();
+	const { mutateAsync: uploadAttachment } = useUploadPermitAttachmentMutation();
 
 	const handleSubmit = (data: PermitFormValues) => {
-		const { attachment: _attachment, ...permitData } = data;
+		const { attachment, ...permitData } = data;
 		createPermit(
 			{ ...permitData, isActive: permitData.isActive ?? true },
 			{
-				onSuccess: () => {
+				onSuccess: async (res) => {
+					if (attachment) {
+						try {
+							await uploadAttachment({ permitId: res.id, file: attachment });
+						} catch {
+							toast.error(
+								'Permit saved but attachment upload failed. Please try uploading again.'
+							);
+						}
+					}
 					router.push('/master-data/permits');
 				},
 			}

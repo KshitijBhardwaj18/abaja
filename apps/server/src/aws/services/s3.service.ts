@@ -1,5 +1,6 @@
 import {
 	DeleteObjectCommand,
+	GetObjectCommand,
 	PutObjectCommand,
 	S3Client,
 } from '@aws-sdk/client-s3';
@@ -40,6 +41,33 @@ export class S3Service {
 			key,
 			url: `https://${config.s3.bucketName}.s3.${config.s3.region}.amazonaws.com/${key}`,
 		};
+	}
+
+	async uploadBuffer(
+		key: string,
+		body: Buffer,
+		contentType: string
+	): Promise<{ key: string }> {
+		await this.s3Client.send(
+			new PutObjectCommand({
+				Bucket: config.s3.bucketName,
+				Key: key,
+				Body: body,
+				ContentType: contentType,
+			})
+		);
+		return { key };
+	}
+
+	async getBuffer(key: string): Promise<Buffer> {
+		const response = await this.s3Client.send(
+			new GetObjectCommand({ Bucket: config.s3.bucketName, Key: key })
+		);
+		const bytes = await response.Body?.transformToByteArray();
+		if (!bytes) {
+			throw new Error(`S3 object ${key} returned no body`);
+		}
+		return Buffer.from(bytes);
 	}
 
 	async deleteFile(key: string) {

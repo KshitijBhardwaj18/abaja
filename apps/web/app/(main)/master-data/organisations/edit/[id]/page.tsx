@@ -4,7 +4,10 @@ import RoleWrapper from '@/components/RoleWrapper';
 
 const OrganisationsEditPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.ORGANISATIONS_UPDATE.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.ORGANISATIONS_UPDATE.value]}
+			showUnauthorized
+		>
 			<UpdateOrganisationComponent />
 		</RoleWrapper>
 	);

@@ -4,7 +4,10 @@ import RoleWrapper from '@/components/RoleWrapper';
 
 const SitesNewPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.ORGANISATIONS_CREATE.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.ORGANISATIONS_CREATE.value]}
+			showUnauthorized
+		>
 			<CreateSiteComponent />
 		</RoleWrapper>
 	);

@@ -1,6 +1,6 @@
 'use client';
 
-import { DesignationNameEnum } from '@repo/enums';
+import { DesignationNameEnum, RequisitionStatusEnum } from '@repo/enums';
 import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
 import {
@@ -11,7 +11,9 @@ import {
 } from '@repo/ui/components/tabs';
 import { formatDate } from '@repo/utils';
 import { ArrowLeft, ClipboardList } from 'lucide-react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
+import { toast } from 'sonner';
 import GlobalLoading from '@/app/loading';
 import { PageHeader } from '@/components/page-header';
 import { DetailField } from '@/components/shared/detail-field';
@@ -27,13 +29,32 @@ import { SourcingRfqComponent } from './rfq/SourcingRfqComponent';
 const ViewRequestComponent = () => {
 	const { id } = useParams<{ id: string }>();
 	const router = useRouter();
-	const { data: requisition, isLoading } = useRequisitionByIdQuery(id);
+	const searchParams = useSearchParams();
+	const { data: requisition, isLoading, error } = useRequisitionByIdQuery(id);
 	const user = useAuth();
 	const designation = user?.designation?.name;
 	const isRequester = designation === DesignationNameEnum.REQUESTER;
 
+	const VALID_TABS = ['request', 'sourcing', 'quotes', 'po'];
+	const tabFromUrl = searchParams.get('tab');
+	const activeTab =
+		tabFromUrl && VALID_TABS.includes(tabFromUrl) ? tabFromUrl : 'request';
+
+	const handleTabChange = (value: string) => {
+		const params = new URLSearchParams(searchParams.toString());
+		params.set('tab', value);
+		router.replace(`?${params.toString()}`, { scroll: false });
+	};
+
+	useEffect(() => {
+		if (error?.message === 'You no longer have access to this requisition') {
+			toast.error(error.message);
+			router.replace('/requests');
+		}
+	}, [error, router]);
+
 	const status = requisition
-		? REQUISITION_STATUS_CONFIG[requisition.status]
+		? REQUISITION_STATUS_CONFIG[requisition.status as RequisitionStatusEnum]
 		: null;
 
 	return (
@@ -107,12 +128,7 @@ const ViewRequestComponent = () => {
 								<DetailField
 									uppercase
 									label='Handler'
-									value={requisition.procurementHandler1?.name}
-								/>
-								<DetailField
-									uppercase
-									label='Need by'
-									value={formatDate(requisition.lines?.[0]?.needByDate)}
+									value={requisition.procurementHandler?.name}
 								/>
 								<DetailField
 									uppercase
@@ -125,7 +141,7 @@ const ViewRequestComponent = () => {
 						</Card>
 
 						{!isRequester ? (
-							<Tabs defaultValue='request'>
+							<Tabs value={activeTab} onValueChange={handleTabChange}>
 								<div className='sticky top-0 z-50 bg-background border-b border-border/60  px-6 py-2'>
 									<TabsList>
 										<TabsTrigger value='request'>

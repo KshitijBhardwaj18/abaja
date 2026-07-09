@@ -15,6 +15,7 @@ import type { UseFormReturn } from 'react-hook-form';
 import { DatePicker } from '@/components/general/DatePicker';
 import SearchableSelect from '@/components/general/SearchableSelect';
 import { useCurrenciesQuery } from '@/queries';
+import { LetterheadPicker } from './letterhead-picker';
 
 interface PoHeaderSectionProps {
 	form: UseFormReturn<CreatePurchaseOrderInput>;
@@ -35,6 +36,19 @@ export function PoHeaderSection({ form }: PoHeaderSectionProps) {
 
 	return (
 		<div className='space-y-5'>
+			<FormField
+				control={form.control}
+				name='letterheadOrganisationId'
+				render={({ field }) => (
+					<FormItem>
+						<FormControl>
+							<LetterheadPicker value={field.value} onChange={field.onChange} />
+						</FormControl>
+						<FormMessage />
+					</FormItem>
+				)}
+			/>
+
 			<div className='grid grid-cols-2 gap-4 items-start'>
 				<FormField
 					control={form.control}

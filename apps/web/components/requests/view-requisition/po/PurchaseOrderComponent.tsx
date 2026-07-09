@@ -5,6 +5,7 @@ import { Button } from '@repo/ui/components/button';
 import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import GlobalLoading from '@/app/loading';
+import { LockedPlaceholder } from '@/components/shared/locked-placeholder';
 import { usePOPermissions } from '@/hooks/usePOPermissions';
 import { usePosByRequisitionQuery } from '@/queries';
 import { CreatePoModal } from './CreatePoModal';
@@ -15,12 +16,24 @@ interface PurchaseOrderComponentProps {
 	requisition: RequisitionType;
 }
 
+// PO creation only makes sense once Purchase Head has approved and sourcing
+// has started — same gate as Quote Comparison. CLOSED stays included since a
+// closed requisition can still have leftover line items with no PO raised
+// against them yet.
+const UNLOCKED_STATUSES = new Set([
+	'SOURCING',
+	'COMPARISON',
+	'ORDERED',
+	'CLOSED',
+]);
+
 export function PurchaseOrderComponent({
 	requisition,
 }: PurchaseOrderComponentProps) {
 	const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
 	const [createPoOpen, setCreatePoOpen] = useState(false);
 	const { canManagePO } = usePOPermissions(requisition);
+	const isUnlocked = UNLOCKED_STATUSES.has(requisition.status);
 
 	const { data: allPurchaseOrders = [], isPending: isPosPending } =
 		usePosByRequisitionQuery(requisition.id);
@@ -34,6 +47,15 @@ export function PurchaseOrderComponent({
 
 	if (isPosPending) return <GlobalLoading />;
 
+	if (!isUnlocked) {
+		return (
+			<LockedPlaceholder
+				title='Purchase Order is locked'
+				description='Waiting for Purchase Head approval before a PO can be created.'
+			/>
+		);
+	}
+
 	return (
 		<div className='space-y-4 mt-2'>
 			{/* Header with top-right Create PO — only when POs already exist */}
@@ -45,7 +67,7 @@ export function PurchaseOrderComponent({
 							Select a PO to view or manage it.
 						</p>
 					</div>
-					{canManagePO && (
+					{canManagePO && isUnlocked && (
 						<Button
 							size='sm'
 							className='text-white'
@@ -83,7 +105,7 @@ export function PurchaseOrderComponent({
 					<div className='text-center'>
 						<p className='text-sm font-semibold'>No purchase orders yet</p>
 						<p className='text-xs text-muted-foreground mt-1'>
-							Create a PO for an awarded supplier.
+							Create a PO for local items or for an awarded supplier.
 						</p>
 					</div>
 					{canManagePO && (
@@ -107,14 +129,25 @@ export function PurchaseOrderComponent({
 				/>
 			)}
 
-			{/* Create PO Modal */}
-			<CreatePoModal
-				open={createPoOpen}
-				onClose={() => setCreatePoOpen(false)}
-				requestId={requisition.id}
-				existingSupplierIds={new Set(purchaseOrders.map((po) => po.supplierId))}
-				onSuccess={(poId) => setSelectedPoId(poId)}
-			/>
+			{/* Create PO Modal — remounted fresh each time it opens so internal
+				selection state (e.g. the local items multi-select) never carries
+				over from a previous open */}
+			{createPoOpen && (
+				<CreatePoModal
+					open={createPoOpen}
+					onClose={() => setCreatePoOpen(false)}
+					requestId={requisition.id}
+					existingSupplierIds={
+						new Set(
+							purchaseOrders
+								.map((po) => po.supplierId)
+								.filter((id): id is string => id !== null)
+						)
+					}
+					localLines={requisition.lines}
+					onSuccess={(poId) => setSelectedPoId(poId)}
+				/>
+			)}
 		</div>
 	);
 }

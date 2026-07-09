@@ -1,0 +1,49 @@
+.email-compose-content {
+	outline: none;
+}
+.email-compose-content p {
+	margin: 0.25rem 0;
+}
+.email-compose-content ul,
+.email-compose-content ol {
+	margin: 0.25rem 0;
+	padding-left: 1.5rem;
+}
+.email-compose-content ul {
+	list-style: disc;
+}
+.email-compose-content ol {
+	list-style: decimal;
+}
+.email-compose-content li {
+	margin: 0.125rem 0;
+}
+.email-compose-content li > p {
+	margin: 0;
+}
+.email-compose-content a {
+	color: var(--primary);
+	text-decoration: underline;
+}
+.email-compose-content p.is-editor-empty:first-child::before {
+	content: attr(data-placeholder);
+	color: var(--muted-foreground);
+	float: left;
+	height: 0;
+	pointer-events: none;
+}
+.email-compose-content h1 {
+	font-size: 1.5rem;
+	font-weight: 600;
+	margin: 0.5rem 0 0.25rem;
+}
+.email-compose-content h2 {
+	font-size: 1.25rem;
+	font-weight: 600;
+	margin: 0.5rem 0 0.25rem;
+}
+.email-compose-content h3 {
+	font-size: 1.125rem;
+	font-weight: 600;
+	margin: 0.5rem 0 0.25rem;
+}

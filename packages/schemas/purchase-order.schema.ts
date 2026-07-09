@@ -3,7 +3,7 @@ import { DateSchema, RequiredDateSchema, StringSchema } from './common.schema';
 
 export const POLineItemSchema = z.object({
 	id: StringSchema.optional(),
-	rfqLineId: StringSchema,
+	rfqLineId: StringSchema.nullable().optional(),
 	requisitionLineId: StringSchema,
 	srNo: z.number().int().positive(),
 	productName: StringSchema.min(1, 'Product name is required'),
@@ -23,6 +23,9 @@ export const PurchaseOrderSchema = z.object({
 	poDate: RequiredDateSchema,
 	requisitionNumber: StringSchema,
 	isoDocumentRef: StringSchema.optional(),
+	// Footer and stamp always mirror this same organisation — no separate
+	// field, the backend derives both from letterheadOrganisationId.
+	letterheadOrganisationId: z.string().uuid().nullable().optional(),
 	deliveryRequiredBy: RequiredDateSchema,
 	currency: StringSchema.min(1, 'Currency is required'),
 	rateToOmanRial: z.number().min(0).optional(),

@@ -46,6 +46,8 @@ const getDefaults = (c?: CategoryType | null): CreateCategoryInput => ({
 	name: c?.name ?? '',
 	description: c?.description ?? undefined,
 	isActive: c?.isActive ?? true,
+	showCartonSpec: c?.showCartonSpec ?? false,
+	showBoxSpec: c?.showBoxSpec ?? false,
 });
 
 export function CategoryFormPage({
@@ -206,6 +208,42 @@ export function CategoryFormPage({
 														<FormDescription>
 															Inactive categories won't appear in selections.
 														</FormDescription>
+													</div>
+													<FormControl>
+														<Switch
+															checked={field.value}
+															onCheckedChange={field.onChange}
+														/>
+													</FormControl>
+												</FormItem>
+											)}
+										/>
+
+										<FormField
+											control={form.control}
+											name='showCartonSpec'
+											render={({ field }) => (
+												<FormItem className='col-span-1 flex items-center justify-between mt-1'>
+													<div>
+														<FormLabel>Enable Carton Master</FormLabel>
+													</div>
+													<FormControl>
+														<Switch
+															checked={field.value}
+															onCheckedChange={field.onChange}
+														/>
+													</FormControl>
+												</FormItem>
+											)}
+										/>
+
+										<FormField
+											control={form.control}
+											name='showBoxSpec'
+											render={({ field }) => (
+												<FormItem className='col-span-1 flex items-center justify-between mt-1'>
+													<div>
+														<FormLabel>Enable Box Master</FormLabel>
 													</div>
 													<FormControl>
 														<Switch

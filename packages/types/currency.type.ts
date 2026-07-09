@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { PaginatedRequestType } from './pagination.type';
 export interface RawCurrencyRow {
 	'ISO Currency Code'?: string;
-	'Numeric ISO Currency Code'?: string;
 	'Currency Symbol'?: string;
 	'Currency Name'?: string;
 	[key: string]: string | number | null | undefined;
@@ -12,7 +11,6 @@ export interface RawCurrencyRow {
 
 export interface ParsedCurrencyRow {
 	isoCode: string;
-	numericIsoCode: string | null;
 	currencyName: string;
 	countryOrRegion: string | null;
 	symbol: string | null;

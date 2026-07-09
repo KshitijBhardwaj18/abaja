@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 const PortsAndAirportsPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.PORTS_AND_AIRPORTS_VIEW.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.PORTS_AND_AIRPORTS_VIEW.value]}
+			showUnauthorized
+		>
 			<PortsAndAirportsComponent />
 		</RoleWrapper>
 	);

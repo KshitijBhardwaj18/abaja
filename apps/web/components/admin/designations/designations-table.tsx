@@ -12,6 +12,7 @@ interface DesignationsTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onEdit?: (designationId: string) => void;
 }
 
@@ -22,6 +23,7 @@ export function DesignationsTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onEdit,
 }: DesignationsTableProps) {
 	const columns = useMemo(() => getDesignationsColumns({ onEdit }), [onEdit]);
@@ -35,6 +37,7 @@ export function DesignationsTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No designations found.'
 		/>
 	);

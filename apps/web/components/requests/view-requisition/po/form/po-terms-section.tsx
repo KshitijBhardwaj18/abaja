@@ -6,7 +6,10 @@ import { Card } from '@repo/ui/components/card';
 import { Input } from '@repo/ui/components/input';
 import { Textarea } from '@repo/ui/components/textarea';
 import { Plus, Trash2 } from 'lucide-react';
+import Image from 'next/image';
+import { useMemo } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
+import { useAllOrganisationsQuery } from '@/queries';
 
 interface PoTermsSectionProps {
 	form: UseFormReturn<CreatePurchaseOrderInput>;
@@ -15,6 +18,16 @@ interface PoTermsSectionProps {
 export function PoTermsSection({ form }: PoTermsSectionProps) {
 	const terms = form.watch('termsAndConditions') ?? [];
 	const documents = form.watch('documentsRequired') ?? [];
+	const letterheadOrganisationId = form.watch('letterheadOrganisationId');
+
+	// Footer and stamp always come from the same organisation as the
+	// letterhead — no separate selection, just a preview of what will be
+	// used on the PDF.
+	const { data: organisations = [] } = useAllOrganisationsQuery();
+	const letterheadOrg = useMemo(
+		() => organisations.find((o) => o.id === letterheadOrganisationId),
+		[organisations, letterheadOrganisationId]
+	);
 
 	const addTerm = () => {
 		form.setValue('termsAndConditions', [...terms, ''], {
@@ -160,6 +173,57 @@ export function PoTermsSection({ form }: PoTermsSectionProps) {
 						Add document
 					</Button>
 				</Card>
+			</div>
+
+			{/* Footer & Stamp */}
+			<div className='space-y-3'>
+				<p className='text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
+					Footer & Stamp
+				</p>
+				<p className='text-xs text-muted-foreground'>
+					Uses the same organisation as the letterhead.
+				</p>
+
+				<div className='grid grid-cols-2 gap-4 items-start'>
+					<div className='space-y-2'>
+						<p className='text-sm font-medium'>Footer</p>
+						{letterheadOrg?.footerUrl ? (
+							<div className='rounded-lg border overflow-hidden bg-muted/30'>
+								<Image
+									src={letterheadOrg.footerUrl}
+									alt={letterheadOrg.name}
+									width={800}
+									height={150}
+									className='w-full h-28 object-contain p-2'
+									unoptimized
+								/>
+							</div>
+						) : (
+							<p className='text-xs text-muted-foreground'>
+								No footer set for this organisation.
+							</p>
+						)}
+					</div>
+					<div className='space-y-2'>
+						<p className='text-sm font-medium'>Stamp</p>
+						{letterheadOrg?.stampUrl ? (
+							<div className='rounded-lg border overflow-hidden bg-muted/30 size-28'>
+								<Image
+									src={letterheadOrg.stampUrl}
+									alt={letterheadOrg.name}
+									width={800}
+									height={150}
+									className='w-full h-full object-contain p-2'
+									unoptimized
+								/>
+							</div>
+						) : (
+							<p className='text-xs text-muted-foreground'>
+								No stamp set for this organisation.
+							</p>
+						)}
+					</div>
+				</div>
 			</div>
 		</div>
 	);

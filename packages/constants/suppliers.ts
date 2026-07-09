@@ -8,12 +8,24 @@ export const SUPPLIERS_EXPORT_HEADERS = [
 	'Onboarding Status',
 ] as const;
 
+export const SUPPLIERS_IMPORT_HEADERS = [
+	'Supplier',
+	'Email',
+	'Types',
+	'Country',
+] as const;
+
 export const SUPPLIER_TYPE_OPTIONS = [
 	{ value: 'MANUFACTURER', label: 'Manufacturer' },
 	{ value: 'DISTRIBUTOR', label: 'Distributor' },
 	{ value: 'TRADER', label: 'Trader' },
 	{ value: 'SERVICE_PROVIDER', label: 'Service Provider' },
 	{ value: 'CONTRACTOR', label: 'Contractor' },
+	{ value: 'AGENT', label: 'Agent' },
+	{
+		value: 'CLEARING_AND_FREIGHT_FORWARDING',
+		label: 'Clearing & Freight Forwarding',
+	},
 ] as const;
 
 export const SUPPLIER_ONBOARDING_STATUS_META = {

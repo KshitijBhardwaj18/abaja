@@ -6,6 +6,9 @@
 		"start": {
 			"dependsOn": ["^start"]
 		},
+		"start:worker": {
+			"dependsOn": ["^build"]
+		},
 		"build": {
 			"dependsOn": ["^build", "db:generate"],
 			"inputs": ["$TURBO_DEFAULT$", ".env*"],

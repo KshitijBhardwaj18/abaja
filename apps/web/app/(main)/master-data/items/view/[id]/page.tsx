@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const ViewItemPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.ITEMS_VIEW.value]}>
+		<RoleWrapper permissions={[PERMISSIONS.ITEMS_VIEW.value]} showUnauthorized>
 			<ViewItemComponent />
 		</RoleWrapper>
 	);

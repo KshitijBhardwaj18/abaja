@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Providers from '@/app/providers';
-import { poppins } from '@/lib/fonts';
+import { dmSans } from '@/lib/fonts';
 import GlobalLoading from './loading';
 import '@repo/ui/globals.css';
 import { ReactQueryClientProvider } from '@/lib/tanstack-query';
@@ -18,7 +18,7 @@ export default function RootLayout({
 }>) {
 	return (
 		<html lang='en' suppressHydrationWarning>
-			<body className={`${poppins.className} antialiased overflow-hidden`}>
+			<body className={`${dmSans.className} antialiased overflow-hidden`}>
 				<ReactQueryClientProvider>
 					<Suspense fallback={<GlobalLoading />}>
 						<Providers>{children}</Providers>

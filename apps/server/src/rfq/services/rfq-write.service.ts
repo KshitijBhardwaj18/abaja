@@ -1,19 +1,34 @@
 import {
 	BadRequestException,
 	Injectable,
+	Logger,
 	NotFoundException,
 } from '@nestjs/common';
 import { type Prisma, RfqSupplierStatus, SupplierStatus } from '@repo/db';
 import { RequisitionStatusEnum } from '@repo/enums';
+import { rfqInvitationSubject, rfqInvitationTemplate } from '@repo/mail';
+import { formatDate } from '@repo/utils';
+import { OutlookService } from 'src/outlook/outlook.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { CreateRfqDto } from '../dto/create-rfq.dto';
 import type { LogQuoteDto } from '../dto/log-quote.dto';
 import type { SendRfqDto } from '../dto/send-rfq.dto';
 import type { UpdateRfqDueDateDto } from '../dto/update-rfq-due-date.dto';
 
+type SupplierToEmail = {
+	rfqSupplierId: string;
+	supplierId: string;
+	lineItemIds: string[];
+};
+
 @Injectable()
 export class RfqWriteService {
-	constructor(private readonly prisma: PrismaService) {}
+	private readonly logger = new Logger(RfqWriteService.name);
+
+	constructor(
+		private readonly prisma: PrismaService,
+		private readonly outlook: OutlookService
+	) {}
 
 	private async generateRfqNumber(
 		tx: Prisma.TransactionClient,
@@ -43,6 +58,7 @@ export class RfqWriteService {
 			include: {
 				organisation: { select: { id: true, code: true } },
 				lines: {
+					where: { status: { not: 'CANCELLED' }, poline: null },
 					select: { id: true, categoryId: true },
 					orderBy: { createdAt: 'asc' },
 				},
@@ -56,6 +72,12 @@ export class RfqWriteService {
 		if (requisition.status !== RequisitionStatusEnum.SOURCING) {
 			throw new BadRequestException(
 				'RFQ can only be created for requisitions in SOURCING status'
+			);
+		}
+
+		if (requisition.lines.length === 0) {
+			throw new BadRequestException(
+				'No line items on this requisition require sourcing'
 			);
 		}
 
@@ -197,7 +219,9 @@ export class RfqWriteService {
 			assignmentsBySupplier.get(supplierId)!.push(lineItemId);
 		}
 
-		return this.prisma.$transaction(async (tx) => {
+		const suppliersToEmail = await this.prisma.$transaction(async (tx) => {
+			const toEmail: SupplierToEmail[] = [];
+
 			for (const [supplierId, lineItemIds] of assignmentsBySupplier) {
 				const existing = await tx.rfqSupplier.findFirst({
 					where: { rfqId: id, supplierId },
@@ -212,6 +236,11 @@ export class RfqWriteService {
 								selectionStatus: RfqSupplierStatus.INVITED,
 								sendAt: new Date(),
 							},
+						});
+						toEmail.push({
+							rfqSupplierId: existing.id,
+							supplierId,
+							lineItemIds,
 						});
 					}
 					for (const lineItemId of lineItemIds) {
@@ -232,7 +261,7 @@ export class RfqWriteService {
 					}
 				} else {
 					// Supplier not in DRAFT — create as INVITED directly (fallback)
-					await tx.rfqSupplier.create({
+					const created = await tx.rfqSupplier.create({
 						data: {
 							rfqId: id,
 							supplierId,
@@ -246,9 +275,95 @@ export class RfqWriteService {
 							},
 						},
 					});
+					toEmail.push({
+						rfqSupplierId: created.id,
+						supplierId,
+						lineItemIds,
+					});
 				}
 			}
+
+			return toEmail;
 		});
+
+		await this.sendRfqInvitations(rfq, suppliersToEmail);
+	}
+
+	private async sendRfqInvitations(
+		rfq: { rfqNumber: string; rfqDueDate: Date | null },
+		suppliersToEmail: SupplierToEmail[]
+	): Promise<void> {
+		if (suppliersToEmail.length === 0) {
+			return;
+		}
+
+		const suppliers = await this.prisma.supplier.findMany({
+			where: { id: { in: suppliersToEmail.map((s) => s.supplierId) } },
+			select: { id: true, name: true, email: true },
+		});
+		const supplierById = new Map(suppliers.map((s) => [s.id, s]));
+
+		const allLineIds = [
+			...new Set(suppliersToEmail.flatMap((s) => s.lineItemIds)),
+		];
+		const lines = await this.prisma.rfqLineItem.findMany({
+			where: { id: { in: allLineIds } },
+			select: {
+				id: true,
+				item: { select: { itemName: true, quantity: true, uom: true } },
+			},
+		});
+		const lineById = new Map(lines.map((l) => [l.id, l]));
+
+		for (const entry of suppliersToEmail) {
+			const supplier = supplierById.get(entry.supplierId);
+			if (!supplier?.email) {
+				this.logger.warn(
+					`Skipping RFQ ${rfq.rfqNumber} email — supplier ${entry.supplierId} has no email`
+				);
+				continue;
+			}
+
+			const entryLines = entry.lineItemIds
+				.map((lineId) => lineById.get(lineId))
+				.filter((line): line is NonNullable<typeof line> => Boolean(line));
+
+			const subject = rfqInvitationSubject(rfq.rfqNumber);
+			const html = rfqInvitationTemplate({
+				supplierName: supplier.name,
+				rfqNumber: rfq.rfqNumber,
+				dueDate: formatDate(rfq.rfqDueDate),
+				lines: entryLines.map((line) => ({
+					itemName: line.item.itemName,
+					quantity: line.item.quantity.toString(),
+					uom: line.item.uom,
+				})),
+			});
+
+			try {
+				const { outlookMessageId, outlookConversationId } =
+					await this.outlook.sendEmailAndCaptureIds({
+						to: supplier.email,
+						subject,
+						body: html,
+						bodyType: 'html',
+					});
+
+				await this.prisma.rfqSupplier.update({
+					where: { id: entry.rfqSupplierId },
+					data: {
+						emailMessageId: outlookMessageId,
+						emailConversationId: outlookConversationId,
+						emailSentAt: new Date(),
+					},
+				});
+			} catch (error: unknown) {
+				const message = error instanceof Error ? error.message : String(error);
+				this.logger.error(
+					`Failed to email RFQ ${rfq.rfqNumber} to ${supplier.email}: ${message}`
+				);
+			}
+		}
 	}
 
 	/**

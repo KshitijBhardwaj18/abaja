@@ -2,8 +2,10 @@
 
 import type { PermitType } from '@repo/types';
 import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
-import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getPermitColumns } from './permit-columns';
 
 interface PermitTableProps {
@@ -13,7 +15,7 @@ interface PermitTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
-	onRowClick: (permit: PermitType) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onDelete: (id: string) => void;
 	rowSelection?: RowSelectionState;
 	onRowSelectionChange?: OnChangeFn<RowSelectionState>;
@@ -26,12 +28,22 @@ export function PermitTable({
 	totalCount,
 	pageSize,
 	onPageChange,
-	onRowClick,
+	onPageSizeChange,
 	onDelete,
 	rowSelection,
 	onRowSelectionChange,
 }: PermitTableProps) {
-	const columns = useMemo(() => getPermitColumns({ onDelete }), [onDelete]);
+	const user = useAuth();
+	const router = useRouter();
+	const handleEdit = useCallback(
+		(id: string) => router.push(`/master-data/permits/edit/${id}`),
+		[router]
+	);
+
+	const columns = useMemo(
+		() => getPermitColumns(user, { onEdit: handleEdit, onDelete }),
+		[user, handleEdit, onDelete]
+	);
 
 	return (
 		<PaginatedTable
@@ -42,9 +54,9 @@ export function PermitTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
-			onRowClick={onRowClick}
+			onPageSizeChange={onPageSizeChange}
+			onRowClick={(row) => handleEdit(row.id)}
 			emptyMessage='No permits found.'
-			stickyLastColumn={false}
 			rowSelection={rowSelection}
 			onRowSelectionChange={onRowSelectionChange}
 			getRowId={(row) => row.id}

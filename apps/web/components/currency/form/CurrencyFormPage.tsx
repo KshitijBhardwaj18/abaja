@@ -44,7 +44,6 @@ const getDefaults = (c?: CurrencyType | null): CreateCurrencyInput => ({
 	countryOrRegion: c?.countryOrRegion ?? undefined,
 	symbol: c?.symbol ?? undefined,
 	numericIsoCode: c?.numericIsoCode ?? undefined,
-	rateToOmanRial: c?.rateToOmanRial ? Number(c.rateToOmanRial) : undefined,
 });
 
 export function CurrencyFormPage({
@@ -223,33 +222,6 @@ export function CurrencyFormPage({
 															{...field}
 															value={field.value ?? ''}
 															placeholder='e.g. 840'
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name='rateToOmanRial'
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Rate → OMR</FormLabel>
-													<FormControl>
-														<Input
-															{...field}
-															type='number'
-															step='any'
-															value={field.value ?? ''}
-															onChange={(e) =>
-																field.onChange(
-																	e.target.value
-																		? Number(e.target.value)
-																		: undefined
-																)
-															}
-															placeholder='e.g. 0.3845'
 														/>
 													</FormControl>
 													<FormMessage />

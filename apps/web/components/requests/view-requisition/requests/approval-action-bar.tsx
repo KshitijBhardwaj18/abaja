@@ -1,6 +1,6 @@
 'use client';
 
-import type { RequisitionType } from '@repo/types';
+import type { LineAssignmentInput, RequisitionType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { Check, Loader2, Undo2, X } from 'lucide-react';
 import { useState } from 'react';
@@ -47,9 +47,8 @@ export function ApprovalActionBar({ requisition }: ApprovalActionBarProps) {
 
 	const handlePHApprove = (data: {
 		handlerId: string;
-		purchaseType: string;
 		notes: string;
-		lineHandlers: { lineId: string; handlerId: string }[];
+		lineAssignments: LineAssignmentInput[];
 	}) => {
 		approveMutation.mutate(
 			{ id: requisition.id, ...data },

@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 const EditRequestPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.REQUESTS_EDIT.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.REQUESTS_EDIT.value]}
+			showUnauthorized
+		>
 			<EditRequestComponent />
 		</RoleWrapper>
 	);

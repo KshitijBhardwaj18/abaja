@@ -4,6 +4,7 @@ import type { OrganisationType } from '@repo/types';
 import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
 import { useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getOrganisationsColumns } from './organisations-columns';
 
 interface OrganisationsTableProps {
@@ -13,6 +14,7 @@ interface OrganisationsTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 	rowSelection?: RowSelectionState;
@@ -26,14 +28,16 @@ export function OrganisationsTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onEdit,
 	onDelete,
 	rowSelection,
 	onRowSelectionChange,
 }: OrganisationsTableProps) {
+	const user = useAuth();
 	const columns = useMemo(
-		() => getOrganisationsColumns({ onDelete }),
-		[onDelete]
+		() => getOrganisationsColumns(user, { onEdit, onDelete }),
+		[user, onEdit, onDelete]
 	);
 
 	return (
@@ -45,6 +49,7 @@ export function OrganisationsTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No organisations found.'
 			onRowClick={(row) => onEdit?.(row.id)}
 			rowSelection={rowSelection}

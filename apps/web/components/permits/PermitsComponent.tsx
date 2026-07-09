@@ -1,28 +1,33 @@
 'use client';
 
+import { PERMISSIONS } from '@repo/constants';
 import type { PermitType } from '@repo/types';
+import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
+import { Download, Plus, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
+import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
+import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useDeletePermitMutation,
 	useExportPermits,
 	usePermitsQuery,
 } from '@/queries';
+import RoleWrapper from '../RoleWrapper';
 import { PermitFilters } from './permit-filters';
-import { PermitHeader } from './permit-header';
 import { PermitsMetricCards } from './permit-stats';
 import { PermitTable } from './permit-table';
 import { UploadPermitsDialog } from './UploadPermitsDialog';
 
-const PAGE_SIZE = 10;
-
 export function PermitsComponent() {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [statusFilter, setStatusFilter] = useState('ALL');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -36,7 +41,7 @@ export function PermitsComponent() {
 
 	const { data, isLoading } = usePermitsQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: debouncedSearch || undefined,
 		status: statusFilter === 'ALL' ? undefined : statusFilter,
 	});
@@ -45,6 +50,7 @@ export function PermitsComponent() {
 	const totalCount = data?.totalCount ?? 0;
 
 	const selectedIds = Object.keys(rowSelection).filter((k) => rowSelection[k]);
+	const hasSelection = selectedIds.length > 0;
 
 	const handleRowSelectionChange = (
 		updater: RowSelectionState | ((old: RowSelectionState) => RowSelectionState)
@@ -60,37 +66,70 @@ export function PermitsComponent() {
 		<>
 			<PageHeader breadcrumbs={['Master Data', 'Permits']} />
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
-				<PermitHeader
-					onImport={() => setShowUpload(true)}
-					onExport={() => exportMutation.mutate({ ids: selectedIds })}
-					onAdd={() => router.push('/master-data/permits/new')}
-					isExporting={exportMutation.isPending}
-					selectedCount={selectedIds.length}
+				<SectionHeader
+					title='Permits'
+					description='Import permits per importer and HS code — the available quantity deducts as POs draw on the HS code.'
+					actions={
+						<>
+							<RoleWrapper permissions={[PERMISSIONS.PERMITS_IMPORT.value]}>
+								<Button variant='outline' onClick={() => setShowUpload(true)}>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.PERMITS_EXPORT.value]}>
+								<LoadingButton
+									variant='outline'
+									isLoading={exportMutation.isPending}
+									disabled={!hasSelection || exportMutation.isPending}
+									onClick={() => exportMutation.mutate({ ids: selectedIds })}
+								>
+									{!exportMutation.isPending && (
+										<Download className='size-4 mr-1.5' />
+									)}
+									{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
+								</LoadingButton>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.PERMITS_CREATE.value]}>
+								<Button
+									onClick={() => router.push('/master-data/permits/new')}
+									className='text-white'
+								>
+									<Plus className='size-4 mr-1.5' />
+									Add Permit
+								</Button>
+							</RoleWrapper>
+						</>
+					}
 				/>
 				<PermitsMetricCards />
 				<div className='space-y-3'>
-					<PermitFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							resetPage();
-						}}
-						statusFilter={statusFilter}
-						onStatusFilterChange={(v) => {
-							setStatusFilter(v);
-							resetPage();
-						}}
-					/>
+					<div className='flex items-center'>
+						<PermitFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								resetPage();
+							}}
+							statusFilter={statusFilter}
+							onStatusFilterChange={(v) => {
+								setStatusFilter(v);
+								resetPage();
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 					<PermitTable
 						data={permits}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
-						onRowClick={(permit) =>
-							router.push(`/master-data/permits/${permit.id}`)
-						}
+						onPageSizeChange={setPageSize}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}
 						onRowSelectionChange={handleRowSelectionChange}

@@ -2,15 +2,16 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
 	IsArray,
-	IsBoolean,
 	IsISO8601,
 	IsNumber,
+	IsObject,
 	IsOptional,
 	IsString,
 	IsUUID,
 	Min,
 	ValidateNested,
 } from 'class-validator';
+import { BoxSpecDto, CartonSpecDto } from './create-requisition.dto';
 
 export class UpdateLineItemDto {
 	@ApiProperty({
@@ -89,6 +90,20 @@ export class UpdateLineItemDto {
 	@IsString()
 	@IsOptional()
 	contractDuration?: string;
+
+	@ApiProperty({ required: false, type: CartonSpecDto })
+	@IsObject()
+	@IsOptional()
+	@ValidateNested()
+	@Type(() => CartonSpecDto)
+	cartonSpec?: CartonSpecDto;
+
+	@ApiProperty({ required: false, type: BoxSpecDto })
+	@IsObject()
+	@IsOptional()
+	@ValidateNested()
+	@Type(() => BoxSpecDto)
+	boxSpec?: BoxSpecDto;
 }
 
 export class UpdateRequisitionDto {
@@ -106,11 +121,6 @@ export class UpdateRequisitionDto {
 	@IsString()
 	@IsOptional()
 	remarks?: string;
-
-	@ApiProperty({ required: false })
-	@IsBoolean()
-	@IsOptional()
-	isDraft?: boolean;
 
 	@ApiProperty({ type: [UpdateLineItemDto], required: false })
 	@IsArray()

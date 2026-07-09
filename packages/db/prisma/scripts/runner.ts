@@ -1,12 +1,19 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../generated/prisma';
 import { seedUsers } from './add-new-user';
+import { seedAirlines } from './all-airlines';
 import { seedAirports } from './all-airports';
+import { seedBoxLabels } from './all-box-labels';
+import { seedCartons } from './all-cartons';
+import { seedCategories } from './all-categories';
+import { seedContainerTypes } from './all-container-types';
 import { seedCurrencies } from './all-currencies';
 import { seedDesignations } from './all-designations';
+import { seedDocumentTypes } from './all-document-types';
 import { seedOrganisations } from './all-organisations';
 import { seedPayTerms } from './all-pay-terms';
 import { seedRoles } from './all-roles';
+import { seedSeaports } from './all-seaports';
 import { seedUoms } from './all-uoms';
 import { resetAndSeed } from './reset-and-seed';
 
@@ -39,12 +46,19 @@ const scriptName = process.argv[2];
 
 const scripts: Record<string, (prisma: PrismaClient) => Promise<void>> = {
 	'add-new-user': seedUsers,
+	'all-airlines': seedAirlines,
 	'all-airports': seedAirports,
+	'all-box-labels': seedBoxLabels,
+	'all-cartons': seedCartons,
+	'all-categories': seedCategories,
+	'all-container-types': seedContainerTypes,
 	'all-currencies': seedCurrencies,
 	'all-designations': seedDesignations,
+	'all-document-types': seedDocumentTypes,
 	'all-organisations': seedOrganisations,
 	'all-pay-terms': seedPayTerms,
 	'all-roles': seedRoles,
+	'all-seaports': seedSeaports,
 	'all-uoms': seedUoms,
 	'reset-and-seed': resetAndSeed,
 };

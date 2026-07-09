@@ -161,23 +161,12 @@ export function ItemServiceViewPage({
 									}
 								>
 									<DetailField label='Category' value={item.category?.name} />
-									<DetailField label='UoM' value={item.uom} />
-									{isItem && (
-										<DetailField
-											label='Requested by'
-											value={item.requestedBy?.name}
-										/>
-									)}
+									{isItem && <DetailField label='UoM' value={item.uom} />}
+									<DetailField
+										label='Requested by'
+										value={item.requestedBy?.name}
+									/>
 								</div>
-
-								{!isItem && (
-									<div className='grid grid-cols-2 gap-6'>
-										<DetailField
-											label='Requested by'
-											value={item.requestedBy?.name}
-										/>
-									</div>
-								)}
 
 								{item.actionedBy && (
 									<div

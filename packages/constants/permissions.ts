@@ -217,6 +217,33 @@ export const PERMISSIONS = {
 		isAdminOnly: false,
 	},
 
+	// box-label permissions
+	BOX_LABELS_VIEW: {
+		value: 'box-labels.view',
+		description: 'View box / labels',
+		isAdminOnly: false,
+	},
+	BOX_LABELS_CREATE: {
+		value: 'box-labels.create',
+		description: 'Create a new box / label',
+		isAdminOnly: false,
+	},
+	BOX_LABELS_UPDATE: {
+		value: 'box-labels.update',
+		description: 'Update a box / label',
+		isAdminOnly: false,
+	},
+	BOX_LABELS_DELETE: {
+		value: 'box-labels.delete',
+		description: 'Delete a box / label',
+		isAdminOnly: false,
+	},
+	BOX_LABELS_IMPORT: {
+		value: 'box-labels.import',
+		description: 'Import box / labels from file',
+		isAdminOnly: false,
+	},
+
 	// carton permissions
 	CARTONS_VIEW: {
 		value: 'cartons.view',
@@ -265,6 +292,16 @@ export const PERMISSIONS = {
 		description: 'Delete a permit',
 		isAdminOnly: false,
 	},
+	PERMITS_IMPORT: {
+		value: 'permits.import',
+		description: 'Import permits',
+		isAdminOnly: false,
+	},
+	PERMITS_EXPORT: {
+		value: 'permits.export',
+		description: 'Export permits',
+		isAdminOnly: false,
+	},
 
 	// exemptions permissions
 	EXEMPTIONS_VIEW: {
@@ -285,6 +322,16 @@ export const PERMISSIONS = {
 	EXEMPTIONS_DELETE: {
 		value: 'exemptions.delete',
 		description: 'Delete an exemption',
+		isAdminOnly: false,
+	},
+	EXEMPTIONS_IMPORT: {
+		value: 'exemptions.import',
+		description: 'Import exemptions',
+		isAdminOnly: false,
+	},
+	EXEMPTIONS_EXPORT: {
+		value: 'exemptions.export',
+		description: 'Export exemptions',
 		isAdminOnly: false,
 	},
 
@@ -363,6 +410,11 @@ export const PERMISSIONS = {
 		description: 'Delete a category',
 		isAdminOnly: false,
 	},
+	CATEGORIES_IMPORT: {
+		value: 'categories.import',
+		description: 'Import categories from file',
+		isAdminOnly: false,
+	},
 
 	// organisations permissions
 	ORGANISATIONS_VIEW: {
@@ -390,41 +442,51 @@ export const PERMISSIONS = {
 		description: 'Delete an organisation',
 		isAdminOnly: false,
 	},
+	ORGANISATIONS_IMPORT: {
+		value: 'organisations.import',
+		description: 'Import organisations from file',
+		isAdminOnly: false,
+	},
 
 	// items permissions
 	ITEMS_VIEW: {
-		value: 'items.view',
-		description: 'View items',
+		value: 'items-services.view',
+		description: 'View items or services',
 		isAdminOnly: false,
 	},
 	ITEMS_CREATE: {
-		value: 'items.create',
-		description: 'Create a new item',
+		value: 'items-services.create',
+		description: 'Create a new item or service',
 		isAdminOnly: false,
 	},
 	ITEMS_UPDATE: {
-		value: 'items.update',
-		description: 'Update an item',
+		value: 'items-services.update',
+		description: 'Update an item or service',
 		isAdminOnly: false,
 	},
 	ITEMS_APPROVE: {
-		value: 'items.approve',
-		description: 'Approve an item',
+		value: 'items-services.approve',
+		description: 'Approve an item or service',
 		isAdminOnly: false,
 	},
 	ITEMS_REJECT: {
-		value: 'items.reject',
-		description: 'Reject an item',
+		value: 'items-services.reject',
+		description: 'Reject an item or service',
 		isAdminOnly: false,
 	},
 	ITEMS_DELETE: {
-		value: 'items.delete',
-		description: 'Delete an item',
+		value: 'items-services.delete',
+		description: 'Delete an item or service',
 		isAdminOnly: false,
 	},
 	ITEMS_EXPORT: {
-		value: 'items.export',
-		description: 'Export items',
+		value: 'items-services.export',
+		description: 'Export items or services',
+		isAdminOnly: false,
+	},
+	ITEMS_IMPORT: {
+		value: 'items-services.import',
+		description: 'Import items or services',
 		isAdminOnly: false,
 	},
 
@@ -449,11 +511,16 @@ export const PERMISSIONS = {
 		description: 'Update a supplier',
 		isAdminOnly: false,
 	},
+	SUPPLIERS_IMPORT: {
+		value: 'suppliers.import',
+		description: 'Import suppliers from file',
+		isAdminOnly: false,
+	},
 
 	// requisition permissions
 	REQUESTS_VIEW: {
 		value: 'requests.view',
-		description: 'View and submit requisitions',
+		description: 'View requisitions',
 		isAdminOnly: false,
 	},
 	REQUESTS_EDIT: {
@@ -499,6 +566,18 @@ export const PERMISSIONS = {
 		isAdminOnly: false,
 	},
 
+	// inbox permissions
+	INBOX_VIEW: {
+		value: 'inbox.view',
+		description: 'View the supplier email inbox',
+		isAdminOnly: false,
+	},
+	INBOX_MANAGE: {
+		value: 'inbox.manage',
+		description: 'Re-tag, review, and reply to supplier emails',
+		isAdminOnly: false,
+	},
+
 	// po permissions
 	PO_VIEW: {
 		value: 'po.view',
@@ -533,6 +612,33 @@ export const PERMISSIONS = {
 	GRN_CREATE: {
 		value: 'grn.create',
 		description: 'Record a GRN for a PO',
+		isAdminOnly: false,
+	},
+
+	// shipments permissions
+	SHIPMENTS_VIEW: {
+		value: 'shipments.view',
+		description: 'View shipments',
+		isAdminOnly: false,
+	},
+	SHIPMENTS_CREATE: {
+		value: 'shipments.create',
+		description: 'Create a new shipment',
+		isAdminOnly: false,
+	},
+	SHIPMENTS_UPDATE: {
+		value: 'shipments.update',
+		description: 'Update a shipment',
+		isAdminOnly: false,
+	},
+	SHIPMENTS_DELETE: {
+		value: 'shipments.delete',
+		description: 'Delete a shipment',
+		isAdminOnly: false,
+	},
+	SHIPMENTS_EXPORT: {
+		value: 'shipments.export',
+		description: 'Export shipments',
 		isAdminOnly: false,
 	},
 };

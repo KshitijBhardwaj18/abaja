@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
 	IsArray,
 	IsBoolean,
@@ -26,15 +26,25 @@ export class CreateItemDto {
 	@Trim()
 	name: string;
 
+	// Optional — if left blank, the backend auto-generates it (ITM0001/SVC0001).
+	// If provided, it's used as-is (after trim/uppercase) instead.
+	@IsString()
+	@IsOptional()
+	@Trim()
+	@Transform(({ value }) =>
+		typeof value === 'string' ? value.toUpperCase() : value
+	)
+	code?: string;
+
 	@IsString()
 	@IsOptional()
 	@Trim()
 	description?: string;
 
 	@IsString()
-	@IsNotEmpty()
+	@IsOptional()
 	@Trim()
-	uom: string;
+	uom?: string;
 
 	@IsString()
 	@IsNotEmpty()

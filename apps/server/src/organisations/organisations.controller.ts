@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Delete,
@@ -8,9 +9,18 @@ import {
 	Post,
 	Query,
 	Res,
+	UploadedFile,
 	UseGuards,
+	UseInterceptors,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+	ApiBody,
+	ApiConsumes,
+	ApiCookieAuth,
+	ApiOperation,
+	ApiTags,
+} from '@nestjs/swagger';
 import { PERMISSIONS } from '@repo/constants';
 import type { Response } from 'express';
 import { RequirePermissions } from 'src/common/decorators/permissions.decorator';
@@ -28,6 +38,7 @@ import { OrganisationsQueryDto } from './dto/organisations-query.dto';
 import { OrganisationSitesService } from './services/organisation-sites.service';
 import { OrganisationsService } from './services/organisations.service';
 import { OrganisationsExportService } from './services/organisations-export.service';
+import { OrganisationsImportService } from './services/organisations-import.service';
 import { SitesExportService } from './services/sites-export.service';
 
 @ApiTags('Organisations')
@@ -38,6 +49,7 @@ export class OrganisationsController {
 	constructor(
 		private readonly organisationsService: OrganisationsService,
 		private readonly exportService: OrganisationsExportService,
+		private readonly importService: OrganisationsImportService,
 		private readonly sitesExportService: SitesExportService,
 		private readonly sitesService: OrganisationSitesService
 	) {}
@@ -51,7 +63,6 @@ export class OrganisationsController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all organisations' })
-	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
 	async getAllOrganisations() {
 		return this.organisationsService.getAllOrganisations();
 	}
@@ -165,6 +176,22 @@ export class OrganisationsController {
 	@RequirePermissions(PERMISSIONS.ORGANISATIONS_CREATE)
 	async createOrganisation(@Body() dto: CreateOrganisationDto) {
 		return this.organisationsService.createOrganisation(dto);
+	}
+
+	@Post('upload')
+	@ApiOperation({ summary: 'Import organisations from CSV/Excel' })
+	@UseInterceptors(FileInterceptor('file'))
+	@ApiConsumes('multipart/form-data')
+	@ApiBody({
+		schema: {
+			type: 'object',
+			properties: { file: { type: 'string', format: 'binary' } },
+		},
+	})
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_IMPORT)
+	async uploadOrganisations(@UploadedFile() file: Express.Multer.File) {
+		if (!file) throw new BadRequestException('No file uploaded');
+		return this.importService.uploadOrganisations(file);
 	}
 
 	@Patch(':id')

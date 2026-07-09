@@ -4,7 +4,6 @@ import type { CartonFormValues } from '@repo/types';
 import { Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { toast } from 'sonner';
 import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
@@ -28,7 +27,6 @@ export function EditCartonComponent({ id }: EditCartonComponentProps) {
 			{ id, data: { ...data, isActive: data.isActive ?? true } },
 			{
 				onSuccess: () => {
-					toast.success('Carton updated successfully');
 					router.push('/master-data/cartons');
 				},
 			}
@@ -58,7 +56,7 @@ export function EditCartonComponent({ id }: EditCartonComponentProps) {
 				widthMm: carton.widthMm ?? undefined,
 				heightMm: carton.heightMm ?? undefined,
 				uom: carton.uom ?? '',
-				isActive: carton.status !== 'INACTIVE',
+				isActive: carton.isActive,
 			}
 		: undefined;
 

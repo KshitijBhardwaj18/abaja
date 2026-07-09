@@ -33,8 +33,6 @@ export class CurrencyExportService {
 			item.currencyName,
 			item.countryOrRegion ?? '',
 			item.symbol ?? '',
-			item.numericIsoCode ?? '',
-			item.rateToOmanRial?.toString() ?? '',
 		]);
 
 		if (rows.length > 0 && rows[0].length !== CURRENCY_EXPORT_HEADERS.length) {

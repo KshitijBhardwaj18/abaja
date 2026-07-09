@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 const EditContainerTypePage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.CONTAINER_TYPES_UPDATE.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.CONTAINER_TYPES_UPDATE.value]}
+			showUnauthorized
+		>
 			<EditContainerTypeComponent />
 		</RoleWrapper>
 	);

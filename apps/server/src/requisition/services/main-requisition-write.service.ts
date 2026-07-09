@@ -24,8 +24,13 @@ import { AuditEvents } from 'src/audit-logs/audit-logs.events';
 import { ItemsService } from 'src/items/services/items.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { validate as isUUID } from 'uuid';
-import type { CreateRequisitionDto } from '../dto/create-requisition.dto';
+import type {
+	BoxSpecDto,
+	CartonSpecDto,
+	CreateRequisitionDto,
+} from '../dto/create-requisition.dto';
 import type { UpdateRequisitionDto } from '../dto/update-requisition.dto';
+import { syncRequisitionAccess } from '../utils/sync-requisition-access';
 
 @Injectable()
 export class MainRequisitionWriteService {
@@ -54,6 +59,100 @@ export class MainRequisitionWriteService {
 
 		const seq = String(countToday + 1).padStart(4, '0');
 		return `REQ-${yy}-${mm}${dd}-${seq}`;
+	}
+
+	// Diffs two plain field maps and returns only the keys that actually
+	// changed — shared by upsertCartonSpec/upsertBoxSpec so a save only
+	// writes what the user actually edited, not every column every time.
+	private computeDirtyFields<T extends Record<string, unknown>>(
+		incoming: T,
+		existing: T
+	): Partial<T> {
+		const dirty: Partial<T> = {};
+		for (const key of Object.keys(incoming) as (keyof T)[]) {
+			if (incoming[key] !== existing[key]) {
+				dirty[key] = incoming[key];
+			}
+		}
+		return dirty;
+	}
+
+	private async upsertCartonSpec(
+		tx: Prisma.TransactionClient,
+		lineId: string,
+		incoming: CartonSpecDto | undefined
+	): Promise<void> {
+		if (incoming === undefined) return;
+
+		const existing = await tx.requisitionLineCartonSpec.findUnique({
+			where: { lineId },
+		});
+		const hasIncomingFields = Object.keys(incoming).length > 0;
+
+		if (!hasIncomingFields) {
+			if (existing) {
+				await tx.requisitionLineCartonSpec.delete({ where: { lineId } });
+			}
+			return;
+		}
+
+		if (!existing) {
+			await tx.requisitionLineCartonSpec.create({
+				data: { ...incoming, lineId },
+			});
+			return;
+		}
+
+		const dirty = this.computeDirtyFields(
+			incoming as unknown as Record<string, unknown>,
+			existing as unknown as Record<string, unknown>
+		) as Prisma.RequisitionLineCartonSpecUpdateInput;
+
+		if (Object.keys(dirty).length > 0) {
+			await tx.requisitionLineCartonSpec.update({
+				where: { lineId },
+				data: dirty,
+			});
+		}
+	}
+
+	private async upsertBoxSpec(
+		tx: Prisma.TransactionClient,
+		lineId: string,
+		incoming: BoxSpecDto | undefined
+	): Promise<void> {
+		if (incoming === undefined) return;
+
+		const existing = await tx.requisitionLineBoxSpec.findUnique({
+			where: { lineId },
+		});
+		const hasIncomingFields = Object.keys(incoming).length > 0;
+
+		if (!hasIncomingFields) {
+			if (existing) {
+				await tx.requisitionLineBoxSpec.delete({ where: { lineId } });
+			}
+			return;
+		}
+
+		if (!existing) {
+			await tx.requisitionLineBoxSpec.create({
+				data: { ...incoming, lineId },
+			});
+			return;
+		}
+
+		const dirty = this.computeDirtyFields(
+			incoming as unknown as Record<string, unknown>,
+			existing as unknown as Record<string, unknown>
+		) as Prisma.RequisitionLineBoxSpecUpdateInput;
+
+		if (Object.keys(dirty).length > 0) {
+			await tx.requisitionLineBoxSpec.update({
+				where: { lineId },
+				data: dirty,
+			});
+		}
 	}
 
 	private async resolveItem(
@@ -118,6 +217,12 @@ export class MainRequisitionWriteService {
 			throw new BadRequestException('At least one line item is required');
 		}
 
+		if (!dto.departmentId) {
+			throw new BadRequestException(
+				'An organisation is required to submit a requisition'
+			);
+		}
+
 		const result = await this.prisma.$transaction(async (tx) => {
 			const resolvedItems = new Map<number, { id: string; name: string }>();
 			for (let i = 0; i < dto.lines.length; i++) {
@@ -125,39 +230,47 @@ export class MainRequisitionWriteService {
 				resolvedItems.set(i, item);
 			}
 
-			const [purchaseHead, factoryManager] = await Promise.all([
+			let requestedById = userId;
+			if (dto.requesterId && dto.requesterId !== userId) {
+				const requester = await tx.user.findUnique({
+					where: { id: dto.requesterId },
+					select: { id: true },
+				});
+				if (!requester) {
+					throw new BadRequestException(
+						`Requester with id "${dto.requesterId}" not found`
+					);
+				}
+				requestedById = requester.id;
+			}
+
+			const [purchaseHead, organisation] = await Promise.all([
 				tx.user.findFirst({
 					where: {
 						designation: { name: DesignationNameEnum.PURCHASE_HEAD },
 					},
 				}),
-				tx.user.findFirst({
-					where: {
-						designation: { name: DesignationNameEnum.FACTORY_MANAGER },
-					},
-				}),
-			]);
-
-			let status: RequisitionStatus = RequisitionStatus.DRAFT;
-
-			if (!dto.isDraft) {
-				const organisation = dto.departmentId
-					? await tx.organisation.findUnique({
+				dto.departmentId
+					? tx.organisation.findUnique({
 							where: { id: dto.departmentId },
-							select: { isFMApprovalRequired: true },
+							select: { isFMApprovalRequired: true, factoryManagerId: true },
 						})
-					: null;
+					: null,
+			]);
+			// Factory Manager approval is per-organisation — use the FM assigned
+			// to this specific organisation, not an arbitrary FM-designation
+			// holder elsewhere in the system.
+			const factoryManagerId = organisation?.factoryManagerId ?? null;
 
-				if (organisation?.isFMApprovalRequired && !factoryManager) {
-					throw new BadRequestException(
-						'Factory manager is required to submit a request to a department that requires FM approval'
-					);
-				}
-
-				status = organisation?.isFMApprovalRequired
-					? RequisitionStatus.PENDING_FM
-					: RequisitionStatus.PENDING_PH;
+			if (organisation?.isFMApprovalRequired && !factoryManagerId) {
+				throw new BadRequestException(
+					'Factory manager is required to submit a request to a department that requires FM approval'
+				);
 			}
+
+			const status = organisation?.isFMApprovalRequired
+				? RequisitionStatus.PENDING_FM
+				: RequisitionStatus.PENDING_PH;
 
 			const requisitionNumber = await this.generateRequisitionNumber(tx);
 
@@ -165,11 +278,11 @@ export class MainRequisitionWriteService {
 				data: {
 					requisitionNumber,
 					lineType,
-					requestedById: userId,
+					requestedById,
 					dateOfRequest: new Date(),
 					status,
 					purchaseHeadId: purchaseHead?.id ?? null,
-					factoryManagerId: factoryManager?.id ?? null,
+					factoryManagerId,
 					isoFormNo: dto.isoFormNo,
 					remarks: dto.remarks,
 					...(dto.departmentId && { organisationId: dto.departmentId }),
@@ -200,10 +313,15 @@ export class MainRequisitionWriteService {
 					select: { id: true },
 				});
 
+				await this.upsertCartonSpec(tx, created.id, line.cartonSpec);
+				await this.upsertBoxSpec(tx, created.id, line.boxSpec);
+
 				if (line.tempId) {
 					lineMap.push({ tempId: line.tempId, id: created.id });
 				}
 			}
+
+			await syncRequisitionAccess(tx, requisition.id);
 
 			return {
 				message: 'Requisition created successfully',
@@ -249,13 +367,14 @@ export class MainRequisitionWriteService {
 		}
 
 		const editableStatuses: RequisitionStatus[] = [
-			RequisitionStatus.DRAFT,
+			RequisitionStatus.PENDING_FM,
+			RequisitionStatus.PENDING_PH,
 			RequisitionStatus.NEEDS_REVISION,
 		];
 
 		if (!editableStatuses.includes(requisition.status)) {
 			throw new BadRequestException(
-				'Only draft or needs-revision requisitions can be edited'
+				'Only pending or needs-revision requisitions can be edited'
 			);
 		}
 
@@ -334,6 +453,9 @@ export class MainRequisitionWriteService {
 						if (line.category !== undefined)
 							lineUpdate.categoryId = line.category || null;
 
+						await this.upsertCartonSpec(tx, line.id, line.cartonSpec);
+						await this.upsertBoxSpec(tx, line.id, line.boxSpec);
+
 						if (Object.keys(lineUpdate).length > 0) {
 							await tx.requisitionLineItem.update({
 								where: { id: line.id },
@@ -367,6 +489,10 @@ export class MainRequisitionWriteService {
 							},
 							select: { id: true, itemName: true },
 						});
+
+						await this.upsertCartonSpec(tx, newLine.id, line.cartonSpec);
+						await this.upsertBoxSpec(tx, newLine.id, line.boxSpec);
+
 						if (line.tempId) {
 							lineMap.push({ tempId: line.tempId, id: newLine.id });
 						}
@@ -472,9 +598,27 @@ export class MainRequisitionWriteService {
 				where: { designation: { name: DesignationNameEnum.PURCHASE_HEAD } },
 			});
 
-			const factoryManager = await tx.user.findFirst({
-				where: { designation: { name: DesignationNameEnum.FACTORY_MANAGER } },
-			});
+			// Factory Manager approval is per-organisation — use the FM assigned
+			// to the requisition's own organisation, not an arbitrary
+			// FM-designation holder elsewhere in the system.
+			const organisation = original.organisationId
+				? await tx.organisation.findUnique({
+						where: { id: original.organisationId },
+						select: { factoryManagerId: true, isFMApprovalRequired: true },
+					})
+				: null;
+
+			const factoryManagerId = organisation?.factoryManagerId ?? null;
+
+			if (organisation?.isFMApprovalRequired && !factoryManagerId) {
+				throw new BadRequestException(
+					'Factory manager is required to duplicate a request into a department that requires FM approval'
+				);
+			}
+
+			const status = organisation?.isFMApprovalRequired
+				? RequisitionStatus.PENDING_FM
+				: RequisitionStatus.PENDING_PH;
 
 			const newRequisition = await tx.requisition.create({
 				data: {
@@ -482,9 +626,9 @@ export class MainRequisitionWriteService {
 					lineType: original.lineType,
 					requestedById: original.requestedById,
 					dateOfRequest: new Date(),
-					status: RequisitionStatus.DRAFT,
+					status,
 					purchaseHeadId: purchaseHead?.id ?? null,
-					factoryManagerId: factoryManager?.id ?? null,
+					factoryManagerId,
 					isoFormNo: original.isoFormNo,
 					remarks: original.remarks,
 					...(original.organisationId && {
@@ -548,12 +692,9 @@ export class MainRequisitionWriteService {
 			throw new ForbiddenException('You can only cancel your own requisitions');
 		}
 
-		if (
-			requisition.status !== RequisitionStatus.DRAFT &&
-			requisition.status !== RequisitionStatus.PENDING_FM
-		) {
+		if (requisition.status !== RequisitionStatus.PENDING_FM) {
 			throw new BadRequestException(
-				'Only draft or pending factory manager approval requisitions can be cancelled'
+				'Only requisitions pending factory manager approval can be cancelled'
 			);
 		}
 

@@ -15,9 +15,8 @@ export const REQUISITION_STATUS_CONFIG: Record<
 	RequisitionStatusEnum,
 	StatusConfig
 > = {
-	DRAFT: { label: 'Draft', color: 'bg-gray-400' },
-	PENDING_FM: { label: 'Pending approval (FM)', color: 'bg-amber-400' },
-	PENDING_PH: { label: 'Pending approval (PH)', color: 'bg-amber-400' },
+	PENDING_FM: { label: 'Awaiting Factory Manager', color: 'bg-amber-400' },
+	PENDING_PH: { label: 'Awaiting Purchase Head', color: 'bg-amber-400' },
 	SOURCING: { label: 'In progress', color: 'bg-gray-800' },
 	COMPARISON: { label: 'Comparing quotes', color: 'bg-blue-500' },
 	ORDERED: { label: 'PO issued', color: 'bg-gray-800' },
@@ -31,7 +30,6 @@ export const REQUISITION_BADGE_CONFIG: Record<
 	RequisitionStatusEnum,
 	BadgeConfig | null
 > = {
-	DRAFT: null,
 	PENDING_FM: {
 		label: 'Awaiting Factory Manager',
 		bg: 'bg-amber-100 dark:bg-amber-500/10',
@@ -87,7 +85,6 @@ export const LINE_ITEM_STATUS_CONFIG: Record<string, StatusConfig> = {
 };
 
 export const LINE_STATUS_CONFIG: Record<RequisitionStatusEnum, StatusConfig> = {
-	DRAFT: { label: 'Draft', color: 'bg-gray-400' },
 	PENDING_FM: { label: 'Pending', color: 'bg-amber-500' },
 	PENDING_PH: { label: 'Pending', color: 'bg-amber-500' },
 	SOURCING: { label: 'Approved', color: 'bg-green-500' },

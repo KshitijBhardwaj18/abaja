@@ -1,4 +1,5 @@
 export * from './airline';
+export * from './box-labels';
 export * from './cartons';
 export * from './categories';
 export * from './container-type';
@@ -16,5 +17,6 @@ export * from './ports-and-airports';
 export * from './requisition';
 export * from './rfq';
 export * from './roles';
+export * from './shipments';
 export * from './suppliers';
 export * from './uom';

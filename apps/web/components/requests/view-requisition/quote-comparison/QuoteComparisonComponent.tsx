@@ -50,7 +50,10 @@ export function QuoteComparisonComponent({
 		currentUser?.designation?.name === DesignationNameEnum.PURCHASE_HEAD &&
 		currentUser?.id === requisition.purchaseHead?.id;
 	const isAssignedHandler =
-		!!currentUser?.id && currentUser.id === requisition.procurementHandler1?.id;
+		!!currentUser?.id &&
+		(currentUser.id === requisition.procurementHandler?.id ||
+			currentUser.id === requisition.purchaseHead?.id ||
+			requisition.lines.some((l) => l.handler?.id === currentUser.id));
 	const isComparisonReadOnly = isReadOnly || !isAssignedHandler;
 
 	const {
@@ -336,7 +339,7 @@ export function QuoteComparisonComponent({
 						onApprove={(id) => approveMutation.mutate({ lineItemId: id })}
 						onReject={handleReject}
 						isPending={isPending}
-						isReadOnly={isReadOnly || !isPurchaseHead}
+						isReadOnly={isReadOnly || !(isPurchaseHead || isAssignedHandler)}
 					/>
 				</div>
 			</div>

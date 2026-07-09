@@ -219,11 +219,11 @@ export function ItemServiceForm({
 												<Input
 													{...field}
 													value={field.value ?? ''}
-													placeholder='Auto generated'
-													disabled
-													className='font-mono disabled:opacity-60'
+													placeholder='Leave blank to auto generate'
+													className='font-mono'
 												/>
 											</FormControl>
+											<FormMessage />
 										</FormItem>
 									)}
 								/>
@@ -250,31 +250,29 @@ export function ItemServiceForm({
 								/>
 							</div>
 
-							<div
-								className={isItem ? 'grid grid-cols-2 gap-4 items-start' : ''}
-							>
-								<FormField
-									control={form.control}
-									name='uom'
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>UoM</FormLabel>
-											<FormControl>
-												<SearchableSelect
-													options={uomOptions}
-													value={field.value}
-													onChange={(v) => field.onChange(v)}
-													placeholder='Select UoM'
-													searchPlaceholder='Search UoM...'
-													isLoading={isUomsLoading}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
+							{isItem && (
+								<div className='grid grid-cols-2 gap-4 items-start'>
+									<FormField
+										control={form.control}
+										name='uom'
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>UoM</FormLabel>
+												<FormControl>
+													<SearchableSelect
+														options={uomOptions}
+														value={field.value}
+														onChange={(v) => field.onChange(v)}
+														placeholder='Select UoM'
+														searchPlaceholder='Search UoM...'
+														isLoading={isUomsLoading}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
 
-								{isItem && (
 									<FormField
 										control={form.control}
 										name='hsCode'
@@ -290,14 +288,14 @@ export function ItemServiceForm({
 													/>
 												</FormControl>
 												<FormDescription>
-													Enter if known \u2013 the procurement handler can also
-													add it later.
+													Enter if known - the procurement handler can also add
+													it later.
 												</FormDescription>
 											</FormItem>
 										)}
 									/>
-								)}
-							</div>
+								</div>
+							)}
 							<FormField
 								control={form.control}
 								name='isActive'

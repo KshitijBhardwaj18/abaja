@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 const DesignationsPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.DESIGNATIONS_VIEW.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.DESIGNATIONS_VIEW.value]}
+			showUnauthorized
+		>
 			<DesignationsComponent />
 		</RoleWrapper>
 	);

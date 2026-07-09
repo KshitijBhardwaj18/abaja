@@ -20,6 +20,7 @@ export class AuditLogsService {
 					userId: event.performedByUserId,
 					requestId: event.requestId,
 					supplierId: event.supplierId,
+					freightRequestId: event.freightRequestId,
 					description: event.description ?? null,
 					metadata: event.meta
 						? (event.meta as unknown as Prisma.InputJsonValue)
@@ -74,6 +75,8 @@ export class AuditLogsService {
 				return { category, supplierId: entityId };
 			case AuditLogCategory.REQUEST:
 				return { category, requestId: entityId };
+			case AuditLogCategory.FREIGHT_REQUEST:
+				return { category, freightRequestId: entityId };
 			default:
 				return { category };
 		}

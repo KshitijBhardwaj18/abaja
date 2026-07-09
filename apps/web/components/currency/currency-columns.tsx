@@ -1,28 +1,33 @@
 'use client';
 
-import type { CurrencyType } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
+import { PERMISSIONS } from '@repo/constants';
+import type { AuthContextType, CurrencyType } from '@repo/types';
 import { Checkbox } from '@repo/ui/components/checkbox';
+import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Trash2 } from 'lucide-react';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 
 interface CurrencyColumnsOptions {
+	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 }
 
 export function getCurrencyColumns(
+	user: AuthContextType,
 	options?: CurrencyColumnsOptions
 ): ColumnDef<CurrencyType>[] {
-	return [
+	const canDelete = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.CURRENCY_DELETE.value
+	);
+
+	const columns: ColumnDef<CurrencyType>[] = [
 		{
 			id: 'select',
-			size: 40,
+			size: 30,
 			header: ({ table }) => (
 				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
+					checked={table.getIsAllPageRowsSelected()}
 					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
 					aria-label='Select all'
 				/>
@@ -65,35 +70,22 @@ export function getCurrencyColumns(
 			size: 80,
 			cell: ({ row }) => row.original.symbol || '-',
 		},
-		{
-			accessorKey: 'numericIsoCode',
-			header: 'Numeric Code',
-			size: 120,
-			cell: ({ row }) => row.original.numericIsoCode || '-',
-		},
-		{
-			accessorKey: 'rateToOmanRial',
-			header: 'Rate → OMR',
-			size: 120,
-			cell: ({ row }) =>
-				row.original.rateToOmanRial
-					? Number(row.original.rateToOmanRial).toFixed(4)
-					: '-',
-		},
-		{
+	];
+
+	if (canDelete) {
+		columns.push({
 			id: 'actions',
 			header: 'Actions',
-			size: 56,
+			size: 75,
 			cell: ({ row }) => (
-				<Button
-					variant='outline'
-					size='icon'
-					className='shadow-none'
-					onClick={() => options?.onDelete?.(row.original.id)}
-				>
-					<Trash2 className='h-4 w-4 text-destructive' />
-				</Button>
+				<TableActionsMenu
+					onEdit={() => options?.onEdit?.(row.original.id)}
+					onDelete={() => options?.onDelete?.(row.original.id)}
+					canDelete={canDelete}
+				/>
 			),
-		},
-	];
+		});
+	}
+
+	return columns;
 }

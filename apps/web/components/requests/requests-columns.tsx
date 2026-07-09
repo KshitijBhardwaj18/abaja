@@ -1,21 +1,60 @@
 'use client';
 
-import type { RequisitionType } from '@repo/types';
+import { PERMISSIONS } from '@repo/constants';
+import { RequisitionStatusEnum } from '@repo/enums';
+import type { AuthContextType, RequisitionType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
+import { Checkbox } from '@repo/ui/components/checkbox';
 import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@repo/ui/components/tooltip';
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from '@repo/ui/components/dropdown-menu';
+import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Copy, XCircle } from 'lucide-react';
+import { Copy, MoreVertical, XCircle } from 'lucide-react';
 import { REQUISITION_STATUS_CONFIG } from './requisition-status-config';
 
+interface RequestsColumnsOptions {
+	onWithdraw: (id: string) => void;
+	onDuplicate: (id: string) => void;
+}
+
 export function getRequestsColumns(
-	onWithdraw: (id: string) => void,
-	onDuplicate: (id: string) => void
+	user: AuthContextType,
+	options: RequestsColumnsOptions
 ): ColumnDef<RequisitionType>[] {
-	return [
+	const canWithdraw = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.REQUESTS_WITHDRAW.value
+	);
+	const canCreate = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.REQUESTS_CREATE.value
+	);
+
+	const columns: ColumnDef<RequisitionType>[] = [
+		{
+			id: 'select',
+			size: 30,
+			header: ({ table }) => (
+				<Checkbox
+					checked={table.getIsAllPageRowsSelected()}
+					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+					aria-label='Select all'
+				/>
+			),
+			cell: ({ row }) => (
+				<Checkbox
+					checked={row.getIsSelected()}
+					onCheckedChange={(value) => row.toggleSelected(!!value)}
+					aria-label='Select row'
+				/>
+			),
+			enableSorting: false,
+			enableHiding: false,
+		},
 		{
 			accessorKey: 'requisitionNumber',
 			header: 'Number',
@@ -71,7 +110,11 @@ export function getRequestsColumns(
 			id: 'handler',
 			header: 'Handler',
 			size: 120,
-			cell: () => <span className='text-[13px] text-muted-foreground'>—</span>,
+			cell: ({ row }) => (
+				<span className='text-[13px]'>
+					{row.original.procurementHandler?.name ?? '—'}
+				</span>
+			),
 		},
 		{
 			id: 'requested',
@@ -95,7 +138,10 @@ export function getRequestsColumns(
 			header: 'Status',
 			size: 160,
 			cell: ({ row }) => {
-				const cfg = REQUISITION_STATUS_CONFIG[row.original.status];
+				const cfg =
+					REQUISITION_STATUS_CONFIG[
+						row.original.status as RequisitionStatusEnum
+					];
 				return (
 					<span className='flex items-center gap-1.5 text-[13px]'>
 						<span className={`inline-block size-2 rounded-full ${cfg.color}`} />
@@ -104,42 +150,43 @@ export function getRequestsColumns(
 				);
 			},
 		},
-		{
+	];
+
+	if (canWithdraw || canCreate) {
+		columns.push({
 			id: 'actions',
 			header: 'Actions',
-			size: 100,
+			size: 75,
 			cell: ({ row }) => (
-				<div className='flex items-center justify-end gap-1'>
-					{row.original.status === 'DRAFT' && (
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<Button
-									variant='outline'
-									size='icon'
-									className='shadow-none'
-									onClick={() => onWithdraw(row.original.id)}
-								>
-									<XCircle className='h-4 w-4 text-destructive' />
-								</Button>
-							</TooltipTrigger>
-							<TooltipContent>Withdraw</TooltipContent>
-						</Tooltip>
-					)}
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								variant='outline'
-								size='icon'
-								className='shadow-none'
-								onClick={() => onDuplicate(row.original.id)}
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button variant='ghost' size='icon' className='size-8'>
+							<MoreVertical className='size-4' />
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align='end'>
+						{canWithdraw && row.original.status === 'PENDING_FM' && (
+							<DropdownMenuItem
+								onClick={() => options.onWithdraw(row.original.id)}
+								className='text-destructive focus:text-destructive'
 							>
-								<Copy className='h-4 w-4 text-primary' />
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>Duplicate</TooltipContent>
-					</Tooltip>
-				</div>
+								<XCircle className='mr-2 size-4 text-destructive' />
+								Withdraw
+							</DropdownMenuItem>
+						)}
+						{canCreate && (
+							<DropdownMenuItem
+								onClick={() => options.onDuplicate(row.original.id)}
+							>
+								<Copy className='mr-2 size-4' />
+								Duplicate
+							</DropdownMenuItem>
+						)}
+					</DropdownMenuContent>
+				</DropdownMenu>
 			),
-		},
-	];
+		});
+	}
+
+	return columns;
 }

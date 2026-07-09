@@ -3,7 +3,7 @@ import {
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
-import type { CartonStatus, Prisma } from '@repo/db';
+import type { Prisma } from '@repo/db';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { CartonsQueryDto } from '../dto/cartons-query.dto';
 import type {
@@ -23,8 +23,8 @@ export class CartonsService {
 	async getStats() {
 		const [total, active, inactive] = await Promise.all([
 			this.prisma.carton.count(),
-			this.prisma.carton.count({ where: { status: 'ACTIVE' } }),
-			this.prisma.carton.count({ where: { status: 'INACTIVE' } }),
+			this.prisma.carton.count({ where: { isActive: true } }),
+			this.prisma.carton.count({ where: { isActive: false } }),
 		]);
 		return { total, active, inactive };
 	}
@@ -73,20 +73,16 @@ export class CartonsService {
 	}
 
 	async createCarton(dto: CreateCartonDto) {
-		const { isActive, ...rest } = dto;
-
 		const existing = await this.prisma.carton.findUnique({
-			where: { code: rest.code },
+			where: { code: dto.code },
 		});
 		if (existing)
 			throw new BadRequestException(
-				`Carton with code '${rest.code}' already exists`
+				`Carton with code '${dto.code}' already exists`
 			);
 
-		const status: CartonStatus = isActive === false ? 'INACTIVE' : 'ACTIVE';
-
 		const created = await this.prisma.carton.create({
-			data: { ...rest, status },
+			data: dto,
 		});
 
 		return { message: 'Carton created successfully', id: created.id };
@@ -107,20 +103,28 @@ export class CartonsService {
 				);
 		}
 
-		const { isActive, ...rest } = dto;
-		const status: CartonStatus =
-			isActive !== undefined
-				? isActive
-					? 'ACTIVE'
-					: 'INACTIVE'
-				: existing.status;
-
 		await this.prisma.carton.update({
 			where: { id },
-			data: { ...rest, status },
+			data: dto,
 		});
 
 		return { message: 'Carton updated successfully' };
+	}
+
+	async toggleActive(id: string) {
+		const existing = await this.prisma.carton.findUnique({ where: { id } });
+		if (!existing)
+			throw new NotFoundException(`Carton with id '${id}' not found`);
+
+		await this.prisma.carton.update({
+			where: { id },
+			data: { isActive: !existing.isActive },
+		});
+
+		return {
+			message: `Carton ${existing.isActive ? 'deactivated' : 'activated'}`,
+			isActive: !existing.isActive,
+		};
 	}
 
 	async deleteCarton(id: string) {
@@ -135,7 +139,7 @@ export class CartonsService {
 	private buildWhere(query: CartonsQueryDto): Prisma.CartonWhereInput {
 		const where: Prisma.CartonWhereInput = {};
 
-		if (query.status) where.status = query.status;
+		if (query.isActive !== undefined) where.isActive = query.isActive;
 		if (query.ids?.length) where.id = { in: query.ids };
 
 		if (query.search) {

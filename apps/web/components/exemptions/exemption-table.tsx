@@ -2,8 +2,10 @@
 
 import type { ExemptionType } from '@repo/types';
 import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
-import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getExemptionColumns } from './exemption-columns';
 
 interface ExemptionTableProps {
@@ -13,7 +15,7 @@ interface ExemptionTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
-	onRowClick: (exemption: ExemptionType) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onDelete: (id: string) => void;
 	rowSelection?: RowSelectionState;
 	onRowSelectionChange?: OnChangeFn<RowSelectionState>;
@@ -26,12 +28,23 @@ export function ExemptionTable({
 	totalCount,
 	pageSize,
 	onPageChange,
-	onRowClick,
+	onPageSizeChange,
 	onDelete,
 	rowSelection,
 	onRowSelectionChange,
 }: ExemptionTableProps) {
-	const columns = useMemo(() => getExemptionColumns({ onDelete }), [onDelete]);
+	const user = useAuth();
+	const router = useRouter();
+
+	const handleEdit = useCallback(
+		(id: string) => router.push(`/master-data/exemptions/edit/${id}`),
+		[router]
+	);
+
+	const columns = useMemo(
+		() => getExemptionColumns(user, { onEdit: handleEdit, onDelete }),
+		[user, handleEdit, onDelete]
+	);
 
 	return (
 		<PaginatedTable
@@ -42,9 +55,9 @@ export function ExemptionTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
-			onRowClick={onRowClick}
+			onPageSizeChange={onPageSizeChange}
+			onRowClick={(row) => handleEdit(row.id)}
 			emptyMessage='No exemptions found.'
-			stickyLastColumn={false}
 			rowSelection={rowSelection}
 			onRowSelectionChange={onRowSelectionChange}
 			getRowId={(row) => row.id}

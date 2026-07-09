@@ -4,13 +4,19 @@ interface DetailFieldProps {
 	label: string;
 	value: ReactNode;
 	uppercase?: boolean;
+	href?: string;
+	onClick?: () => void;
 }
 
 export function DetailField({
 	label,
 	value,
 	uppercase = false,
+	href,
+	onClick,
 }: DetailFieldProps) {
+	const isClickable = !!(href || onClick);
+
 	return (
 		<div>
 			<p
@@ -18,7 +24,17 @@ export function DetailField({
 			>
 				{label}
 			</p>
-			<p className='text-sm font-medium mt-0.5'>{value || '\u2013'}</p>
+			{isClickable ? (
+				<button
+					type='button'
+					className='text-sm font-medium mt-0.5 hover:underline cursor-pointer'
+					onClick={onClick}
+				>
+					{value || '-'}
+				</button>
+			) : (
+				<p className='text-sm font-medium mt-0.5'>{value || '-'}</p>
+			)}
 		</div>
 	);
 }

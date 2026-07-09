@@ -1,29 +1,38 @@
 'use client';
 
-import type { AirlineType } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
+import { PERMISSIONS } from '@repo/constants';
+import type { AirlineType, AuthContextType } from '@repo/types';
 import { Checkbox } from '@repo/ui/components/checkbox';
+import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Trash2 } from 'lucide-react';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 import { AirlineStatusCell } from './AirlineStatusCell';
 
 interface AirlinesColumnsOptions {
+	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 }
 
 export function getAirlinesColumns(
+	user: AuthContextType,
 	options?: AirlinesColumnsOptions
 ): ColumnDef<AirlineType>[] {
-	return [
+	const canUpdate = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.AIRLINES_UPDATE.value
+	);
+	const canDelete = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.AIRLINES_DELETE.value
+	);
+
+	const columns: ColumnDef<AirlineType>[] = [
 		{
 			id: 'select',
-			size: 40,
+			size: 30,
 			header: ({ table }) => (
 				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
+					checked={table.getIsAllPageRowsSelected()}
 					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
 					aria-label='Select all'
 				/>
@@ -57,26 +66,32 @@ export function getAirlinesColumns(
 			accessorKey: 'country',
 			header: 'Country',
 		},
-		{
+	];
+
+	if (canUpdate) {
+		columns.push({
 			id: 'status',
 			header: 'Status',
 			size: 100,
 			cell: ({ row }) => <AirlineStatusCell airline={row.original} />,
-		},
-		{
+		});
+	}
+
+	if (canUpdate || canDelete) {
+		columns.push({
 			id: 'actions',
 			header: 'Actions',
-			size: 56,
+			size: 75,
 			cell: ({ row }) => (
-				<Button
-					variant='outline'
-					size='icon'
-					className='shadow-none'
-					onClick={() => options?.onDelete?.(row.original.id)}
-				>
-					<Trash2 className='h-4 w-4 text-destructive' />
-				</Button>
+				<TableActionsMenu
+					onEdit={() => options?.onEdit?.(row.original.id)}
+					canEdit={canUpdate}
+					onDelete={() => options?.onDelete?.(row.original.id)}
+					canDelete={canDelete}
+				/>
 			),
-		},
-	];
+		});
+	}
+
+	return columns;
 }

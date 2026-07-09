@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 const PaymentTermsPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.PAY_TERMS_VIEW.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.PAY_TERMS_VIEW.value]}
+			showUnauthorized
+		>
 			<PaymentTermsComponent />
 		</RoleWrapper>
 	);

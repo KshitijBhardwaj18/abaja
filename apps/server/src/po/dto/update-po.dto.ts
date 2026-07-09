@@ -75,6 +75,14 @@ export class UpdatePoDto {
 	@IsOptional()
 	isoDocumentRef?: string;
 
+	// Footer and stamp are always the same organisation as the letterhead —
+	// there's no independent field for them; the service derives both from
+	// this one value.
+	@ApiPropertyOptional({ nullable: true })
+	@IsUUID()
+	@IsOptional()
+	letterheadOrganisationId?: string | null;
+
 	@ApiPropertyOptional()
 	@IsDateString()
 	@IsOptional()

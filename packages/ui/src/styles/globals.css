@@ -17,19 +17,19 @@
 
 :root {
 	--background: hsl(0 0% 100%);
-	--foreground: hsl(240 10% 6%);
+	--foreground: hsl(0 0% 0%);
 	--card: hsl(0 0% 100%);
-	--card-foreground: hsl(240 10% 6%);
+	--card-foreground: hsl(0 0% 0%);
 	--popover: hsl(0 0% 100%);
-	--popover-foreground: hsl(240 10% 6%);
+	--popover-foreground: hsl(0 0% 0%);
 	--primary: hsl(217 91% 60%);
 	--primary-foreground: hsl(0 0% 100%);
 	--secondary: hsl(240 5% 96%);
-	--secondary-foreground: hsl(240 6% 10%);
+	--secondary-foreground: hsl(0 0% 0%);
 	--muted: hsl(240 5% 96%);
 	--muted-foreground: hsl(240 4% 46%);
 	--accent: hsl(240 5% 96%);
-	--accent-foreground: hsl(240 6% 10%);
+	--accent-foreground: hsl(0 0% 0%);
 	--destructive: hsl(0 84% 60%);
 	--destructive-foreground: hsl(0 0% 100%);
 	--border: hsl(240 6% 90%);
@@ -43,7 +43,7 @@
 	--chart-5: hsl(27 87% 67%);
 
 	--sidebar: hsl(240 6% 98%);
-	--sidebar-foreground: hsl(240 8% 18%);
+	--sidebar-foreground: hsl(0 0% 0%);
 	--sidebar-primary: hsl(217 91% 60%);
 	--sidebar-primary-foreground: hsl(0 0% 100%);
 	--sidebar-accent: hsl(240 6% 92%);

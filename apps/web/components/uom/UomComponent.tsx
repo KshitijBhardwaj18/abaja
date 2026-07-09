@@ -1,5 +1,6 @@
 'use client';
 
+import { PERMISSIONS } from '@repo/constants';
 import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, Plus, Upload } from 'lucide-react';
@@ -10,17 +11,18 @@ import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import { useDeleteUomMutation, useExportUoms, useUomsQuery } from '@/queries';
+import RoleWrapper from '../RoleWrapper';
 import UploadUomsDialog from './UploadUomsDialog';
 import { UomFilters } from './uom-filters';
 import { UomMetrics } from './uom-metrics';
 import { UomTable } from './uom-table';
 
-const PAGE_SIZE = 10;
-
 export function UomComponent() {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [classFilter, setClassFilter] = useState('ALL');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export function UomComponent() {
 
 	const { data, isLoading } = useUomsQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: querySearch,
 		uomClass: queryClass,
 	});
@@ -76,31 +78,37 @@ export function UomComponent() {
 					description='The canonical UOM master. Dirty legacy variants fold onto these codes.'
 					actions={
 						<>
-							<Button
-								variant='outline'
-								onClick={() => setShowImportDialog(true)}
-							>
-								<Upload className='size-4 mr-1.5' />
-								Import
-							</Button>
-							<LoadingButton
-								variant='outline'
-								isLoading={exportMutation.isPending}
-								disabled={!hasSelection || exportMutation.isPending}
-								onClick={handleExport}
-							>
-								{!exportMutation.isPending && (
-									<Download className='size-4 mr-1.5' />
-								)}
-								{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
-							</LoadingButton>
-							<Button
-								onClick={() => router.push('/master-data/uom/new')}
-								className='text-white'
-							>
-								<Plus className='size-4 mr-1.5' />
-								Add Unit
-							</Button>
+							<RoleWrapper permissions={[PERMISSIONS.UOM_IMPORT.value]}>
+								<Button
+									variant='outline'
+									onClick={() => setShowImportDialog(true)}
+								>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.UOM_EXPORT.value]}>
+								<LoadingButton
+									variant='outline'
+									isLoading={exportMutation.isPending}
+									disabled={!hasSelection || exportMutation.isPending}
+									onClick={handleExport}
+								>
+									{!exportMutation.isPending && (
+										<Download className='size-4 mr-1.5' />
+									)}
+									{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
+								</LoadingButton>
+							</RoleWrapper>
+							<RoleWrapper permissions={[PERMISSIONS.UOM_CREATE.value]}>
+								<Button
+									onClick={() => router.push('/master-data/uom/new')}
+									className='text-white'
+								>
+									<Plus className='size-4 mr-1.5' />
+									Add Unit
+								</Button>
+							</RoleWrapper>
 						</>
 					}
 				/>
@@ -108,26 +116,33 @@ export function UomComponent() {
 				<UomMetrics />
 
 				<div className='space-y-3'>
-					<UomFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							setPage(1);
-						}}
-						classFilter={classFilter}
-						onClassFilterChange={(v) => {
-							setClassFilter(v);
-							setPage(1);
-						}}
-					/>
+					<div className='flex items-center'>
+						<UomFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								setPage(1);
+							}}
+							classFilter={classFilter}
+							onClassFilterChange={(v) => {
+								setClassFilter(v);
+								setPage(1);
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 
 					<UomTable
 						data={items}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}
 						onRowSelectionChange={handleRowSelectionChange}

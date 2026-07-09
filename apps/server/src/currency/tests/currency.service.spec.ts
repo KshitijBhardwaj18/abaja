@@ -35,10 +35,9 @@ describe('CurrencyService', () => {
 	});
 
 	describe('getStats', () => {
-		it('returns total, withFxRate, withSymbol, countries counts', async () => {
+		it('returns total, withSymbol, countries counts', async () => {
 			mockPrisma.currency.count
 				.mockResolvedValueOnce(11)
-				.mockResolvedValueOnce(8)
 				.mockResolvedValueOnce(10)
 				.mockResolvedValueOnce(11);
 
@@ -46,7 +45,6 @@ describe('CurrencyService', () => {
 
 			expect(result).toEqual({
 				total: 11,
-				withFxRate: 8,
 				withSymbol: 10,
 				countries: 11,
 			});

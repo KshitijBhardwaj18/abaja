@@ -1,12 +1,10 @@
-import type { Carton, CartonStatus } from '@repo/db';
+import type { Carton } from '@repo/db';
 import type {
 	CreateCartonSchema,
 	UpdateCartonSchema,
 	UploadCartonsSchema,
 } from '@repo/schemas';
 import type { z } from 'zod';
-
-export type { CartonStatus };
 
 export type CartonType = Carton & {
 	organisation: { id: string; name: string; code: string };
@@ -55,7 +53,7 @@ export interface ParsedCartonRow {
 	widthMm?: number;
 	heightMm?: number;
 	uom?: string;
-	status: 'ACTIVE' | 'INACTIVE';
+	isActive: boolean;
 }
 
 export interface ParsedCartonsOutput {

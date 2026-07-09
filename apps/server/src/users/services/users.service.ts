@@ -81,6 +81,9 @@ export class UsersService {
 				include: {
 					designation: true,
 					userRole: { include: { role: true } },
+					userOrganisations: {
+						include: { organisation: true },
+					},
 				},
 				orderBy: { createdAt: 'desc' },
 			}),
@@ -95,6 +98,12 @@ export class UsersService {
 
 		if (query.designation) {
 			where.designation = { name: query.designation };
+		}
+
+		if (query.organisationId) {
+			where.userOrganisations = {
+				some: { organisationId: query.organisationId },
+			};
 		}
 
 		return this.prisma.user.findMany({
@@ -153,6 +162,15 @@ export class UsersService {
 						roleId: role.id,
 						permissions: createUserDto.permissions ?? [],
 					},
+				});
+			}
+
+			if (createUserDto.organisationIds?.length) {
+				await tx.userOrganisation.createMany({
+					data: createUserDto.organisationIds.map((orgId) => ({
+						userId: created.id,
+						organisationId: orgId,
+					})),
 				});
 			}
 
@@ -225,6 +243,20 @@ export class UsersService {
 					});
 				}
 			}
+
+			if (updateUserDto.organisationIds !== undefined) {
+				await tx.userOrganisation.deleteMany({
+					where: { userId },
+				});
+				if (updateUserDto.organisationIds.length > 0) {
+					await tx.userOrganisation.createMany({
+						data: updateUserDto.organisationIds.map((orgId) => ({
+							userId,
+							organisationId: orgId,
+						})),
+					});
+				}
+			}
 		});
 
 		return { message: 'User updated successfully' };
@@ -248,6 +280,9 @@ export class UsersService {
 			data: { status: newStatus },
 		});
 
-		return { message: 'User status updated successfully' };
+		return {
+			message: 'User status updated successfully',
+			isActive: newStatus === UserStatus.ACTIVE,
+		};
 	}
 }

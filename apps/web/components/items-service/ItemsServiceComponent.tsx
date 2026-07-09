@@ -5,13 +5,14 @@ import { ItemStatusEnum, ItemTypeEnum } from '@repo/enums';
 import type { ItemType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
-import { Download, Plus } from 'lucide-react';
+import { Download, Plus, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import { useRedirect } from '@/hooks/useRedirect';
 import {
 	useDeleteItemMutation,
@@ -22,8 +23,7 @@ import RoleWrapper from '../RoleWrapper';
 import { ItemsServiceFilters } from './items-service-filters';
 import { ItemsServiceMetrics } from './items-service-metrics';
 import { ItemsServiceTable } from './items-service-table';
-
-const PAGE_SIZE = 10;
+import { UploadItemsDialog } from './UploadItemsDialog';
 
 interface ItemsServiceComponentProps {
 	variant: ItemTypeEnum;
@@ -33,10 +33,12 @@ export function ItemsServiceComponent({ variant }: ItemsServiceComponentProps) {
 	const isItem = variant === ItemTypeEnum.ITEM;
 	const { redirect } = useRedirect();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
 	const [statusFilter, setStatusFilter] = useState('ALL');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
+	const [showUpload, setShowUpload] = useState(false);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
 	const [debouncedSearch] = useDebounce(search, 400);
@@ -48,7 +50,7 @@ export function ItemsServiceComponent({ variant }: ItemsServiceComponentProps) {
 
 	const { data, isLoading } = useItemsQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		type: variant,
 		search: querySearch,
 		categoryId: queryCategoryId,
@@ -109,11 +111,17 @@ export function ItemsServiceComponent({ variant }: ItemsServiceComponentProps) {
 					title={isItem ? 'Items' : 'Services'}
 					description={
 						isItem
-							? 'The item catalogue \u2013 codes, units, pricing history and approval.'
-							: 'The service catalogue \u2013 reference number, category, where it\u2019s used and approval.'
+							? 'The item catalogue codes, units, pricing history and approval.'
+							: "The service catalogue reference number, category, where it's used and approval."
 					}
 					actions={
 						<>
+							<RoleWrapper permissions={[PERMISSIONS.ITEMS_IMPORT.value]}>
+								<Button variant='outline' onClick={() => setShowUpload(true)}>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
 							<RoleWrapper permissions={[PERMISSIONS.ITEMS_EXPORT.value]}>
 								<LoadingButton
 									variant='outline'
@@ -140,24 +148,30 @@ export function ItemsServiceComponent({ variant }: ItemsServiceComponentProps) {
 				<ItemsServiceMetrics variant={variant} />
 
 				<div className='space-y-3'>
-					<ItemsServiceFilters
-						variant={variant}
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							setPage(1);
-						}}
-						categoryFilter={categoryFilter}
-						onCategoryFilterChange={(v) => {
-							setCategoryFilter(v);
-							setPage(1);
-						}}
-						statusFilter={statusFilter}
-						onStatusFilterChange={(v) => {
-							setStatusFilter(v);
-							setPage(1);
-						}}
-					/>
+					<div className='flex items-center'>
+						<ItemsServiceFilters
+							variant={variant}
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								setPage(1);
+							}}
+							categoryFilter={categoryFilter}
+							onCategoryFilterChange={(v) => {
+								setCategoryFilter(v);
+								setPage(1);
+							}}
+							statusFilter={statusFilter}
+							onStatusFilterChange={(v) => {
+								setStatusFilter(v);
+								setPage(1);
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 
 					<ItemsServiceTable
 						variant={variant}
@@ -165,8 +179,9 @@ export function ItemsServiceComponent({ variant }: ItemsServiceComponentProps) {
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onEdit={handleEdit}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}
@@ -174,6 +189,12 @@ export function ItemsServiceComponent({ variant }: ItemsServiceComponentProps) {
 					/>
 				</div>
 			</div>
+
+			<UploadItemsDialog
+				variant={variant}
+				open={showUpload}
+				onClose={() => setShowUpload(false)}
+			/>
 
 			<ConfirmDialog
 				open={!!deleteId}

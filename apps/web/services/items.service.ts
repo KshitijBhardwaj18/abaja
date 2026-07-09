@@ -81,4 +81,15 @@ export class ItemsService {
 			responseType: 'blob',
 		});
 	}
+
+	static async uploadItems(formData: FormData, type: string) {
+		return ApiClient.post<{
+			created: number;
+			updated: number;
+			message: string;
+		}>(
+			`/api/items/${type === 'SERVICE' ? 'services' : 'items'}/upload`,
+			formData
+		);
+	}
 }

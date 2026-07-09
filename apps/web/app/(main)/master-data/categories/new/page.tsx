@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 
 const NewCategoryPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.CATEGORIES_CREATE.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.CATEGORIES_CREATE.value]}
+			showUnauthorized
+		>
 			<CreateCategoryComponent />
 		</RoleWrapper>
 	);

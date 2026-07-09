@@ -13,6 +13,8 @@ import {
 	FileText,
 	GaugeCircle,
 	Globe,
+	Inbox,
+	LayoutTemplate,
 	type LucideIcon,
 	Package,
 	Plane,
@@ -47,7 +49,26 @@ const APP_ROUTES = (
 		},
 		{
 			label: 'Procurement',
-			items: [{ title: 'Requests', url: '/requests', icon: ScrollText }],
+			items: [
+				{
+					title: 'Requests',
+					url: '/requests',
+					icon: ScrollText,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.REQUESTS_VIEW.value
+					),
+				},
+				{
+					title: 'Inbox',
+					url: '/inbox',
+					icon: Inbox,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.INBOX_VIEW.value
+					),
+				},
+			],
 		},
 		{
 			label: 'Master Data',
@@ -71,8 +92,35 @@ const APP_ROUTES = (
 					),
 				},
 				{
+					title: 'Carton',
+					url: '/master-data/cartons',
+					icon: Box,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.CARTONS_VIEW.value
+					),
+				},
+				{
+					title: 'Box / Label',
+					url: '/master-data/box-labels',
+					icon: LayoutTemplate,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.BOX_LABELS_VIEW.value
+					),
+				},
+				{
+					title: 'Container Types',
+					url: '/master-data/container-types',
+					icon: Container,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.CONTAINER_TYPES_VIEW.value
+					),
+				},
+				{
 					title: 'Documents',
-					url: '/master-data/documents',
+					url: '/master-data/documents-types',
 					icon: FileText,
 					isHidden: !hasAnyPermission(
 						permissions,
@@ -89,15 +137,6 @@ const APP_ROUTES = (
 					),
 				},
 				{
-					title: 'Container Types',
-					url: '/master-data/container-types',
-					icon: Container,
-					isHidden: !hasAnyPermission(
-						permissions,
-						PERMISSIONS.CONTAINER_TYPES_VIEW.value
-					),
-				},
-				{
 					title: 'Suppliers',
 					url: '/suppliers',
 					icon: Truck,
@@ -107,21 +146,21 @@ const APP_ROUTES = (
 					),
 				},
 				{
-					title: 'Carton',
-					url: '/master-data/cartons',
-					icon: Box,
-					isHidden: !hasAnyPermission(
-						permissions,
-						PERMISSIONS.CARTONS_VIEW.value
-					),
-				},
-				{
 					title: 'Organisations',
 					url: '/master-data/organisations',
 					icon: Building2,
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.ORGANISATIONS_VIEW.value
+					),
+				},
+				{
+					title: 'Categories',
+					url: '/master-data/categories',
+					icon: Tag,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.CATEGORIES_VIEW.value
 					),
 				},
 				{
@@ -137,24 +176,6 @@ const APP_ROUTES = (
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.CURRENCY_VIEW.value
-					),
-				},
-				{
-					title: 'Categories',
-					url: '/master-data/categories',
-					icon: Tag,
-					isHidden: !hasAnyPermission(
-						permissions,
-						PERMISSIONS.CATEGORIES_VIEW.value
-					),
-				},
-				{
-					title: 'Ports and Airports',
-					url: '/master-data/ports-and-airports',
-					icon: Globe,
-					isHidden: !hasAnyPermission(
-						permissions,
-						PERMISSIONS.PORTS_AND_AIRPORTS_VIEW.value
 					),
 				},
 				{
@@ -182,6 +203,15 @@ const APP_ROUTES = (
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.EXEMPTIONS_VIEW.value
+					),
+				},
+				{
+					title: 'Ports and Airports',
+					url: '/master-data/ports-and-airports',
+					icon: Globe,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.PORTS_AND_AIRPORTS_VIEW.value
 					),
 				},
 			],

@@ -96,6 +96,22 @@ export const useExportCategories = () => {
 	});
 };
 
+export const useImportCategories = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (data: FormData) => CategoriesService.uploadCategories(data),
+		onSuccess: (data) => {
+			queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY.all });
+			toast.success(
+				`Import complete: ${data.created} created, ${data.updated} updated`
+			);
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
 export const useToggleCategoryActiveMutation = () => {
 	const queryClient = useQueryClient();
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { DesignationNameEnum, PurchaseTypeEnum } from '@repo/enums';
-import type { RequisitionLineType } from '@repo/types';
+import type { LineAssignmentInput, RequisitionLineType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import {
 	Dialog,
@@ -27,9 +27,8 @@ interface ApproveAssignDialogProps {
 	lines: RequisitionLineType[];
 	onConfirm: (data: {
 		handlerId: string;
-		purchaseType: string;
 		notes: string;
-		lineHandlers: { lineId: string; handlerId: string }[];
+		lineAssignments: LineAssignmentInput[];
 	}) => void;
 }
 
@@ -37,6 +36,11 @@ const PURCHASE_TYPE_OPTIONS = [
 	{ value: PurchaseTypeEnum.LOCAL, label: 'Local purchase' },
 	{ value: PurchaseTypeEnum.IMPORT, label: 'Import' },
 ];
+
+interface LineRowState {
+	handlerId: string;
+	purchaseType: string;
+}
 
 export function ApproveAssignDialog({
 	open,
@@ -47,11 +51,8 @@ export function ApproveAssignDialog({
 	onConfirm,
 }: ApproveAssignDialogProps) {
 	const [handlerId, setHandlerId] = useState('');
-	const [purchaseType, setPurchaseType] = useState('');
 	const [notes, setNotes] = useState('');
-	const [lineHandlerOverrides, setLineHandlerOverrides] = useState<
-		Record<string, string>
-	>({});
+	const [lineRows, setLineRows] = useState<Record<string, LineRowState>>({});
 
 	const { data: users = [], isLoading: isUsersLoading } = useAllUsersQuery({
 		designation: DesignationNameEnum.PROCUREMENT_HANDLER,
@@ -62,41 +63,58 @@ export function ApproveAssignDialog({
 		[users]
 	);
 
-	const leadHandlerOption = useMemo(() => {
-		if (!handlerId) return [];
-		return [
-			{ value: '', label: 'Lead handler' },
-			...handlerOptions.filter((o) => o.value !== handlerId),
-		];
-	}, [handlerId, handlerOptions]);
+	const lineHandlerOptions = useMemo(
+		() => [{ value: '', label: 'Default handler' }, ...handlerOptions],
+		[handlerOptions]
+	);
 
 	const activeLines = lines.filter((l) => l.status !== 'CANCELLED');
 
+	const getLineRow = (lineId: string): LineRowState =>
+		lineRows[lineId] ?? { handlerId: '', purchaseType: '' };
+
+	const setLineHandler = (lineId: string, hId: string) => {
+		setLineRows((prev) => ({
+			...prev,
+			[lineId]: { ...getLineRow(lineId), handlerId: hId },
+		}));
+	};
+
+	const setLinePurchaseType = (lineId: string, type: string) => {
+		setLineRows((prev) => ({
+			...prev,
+			[lineId]: { ...getLineRow(lineId), purchaseType: type },
+		}));
+	};
+
+	const allTypesSelected =
+		activeLines.length > 0 &&
+		activeLines.every((line) => getLineRow(line.id).purchaseType);
+
+	const canConfirm = !!handlerId && allTypesSelected && !isPending;
+
 	const handleConfirm = () => {
-		if (!handlerId || !purchaseType) return;
+		if (!canConfirm) return;
 
-		const lineHandlers =
-			purchaseType === PurchaseTypeEnum.LOCAL
-				? Object.entries(lineHandlerOverrides)
-						.filter(([, hId]) => hId !== '')
-						.map(([lineId, hId]) => ({ lineId, handlerId: hId }))
-				: [];
+		const lineAssignments: LineAssignmentInput[] = activeLines.map((line) => {
+			const row = getLineRow(line.id);
+			return {
+				lineId: line.id,
+				handlerId: row.handlerId || undefined,
+				purchaseType: row.purchaseType,
+			};
+		});
 
-		onConfirm({ handlerId, purchaseType, notes, lineHandlers });
+		onConfirm({ handlerId, notes, lineAssignments });
 	};
 
 	const handleOpenChange = (val: boolean) => {
 		if (!val && !isPending) {
 			setHandlerId('');
-			setPurchaseType('');
 			setNotes('');
-			setLineHandlerOverrides({});
+			setLineRows({});
 			onOpenChange(false);
 		}
-	};
-
-	const setLineHandler = (lineId: string, hId: string) => {
-		setLineHandlerOverrides((prev) => ({ ...prev, [lineId]: hId }));
 	};
 
 	return (
@@ -112,15 +130,15 @@ export function ApproveAssignDialog({
 					<div>
 						<p className='text-sm font-semibold'>{requisitionNumber}</p>
 						<p className='text-sm text-muted-foreground mt-0.5'>
-							Name the procurement handler who will source this requisition and
-							set whether it&apos;s a local or import purchase. They start
-							sourcing as soon as it&apos;s routed.
+							Set a default handler and purchase type for the whole requisition,
+							then override per item — items can go to different handlers and be
+							tagged Local or Import individually.
 						</p>
 					</div>
 
 					<div>
 						<Label>
-							Procurement handler <span className='text-destructive'>*</span>
+							Default handler <span className='text-destructive'>*</span>
 						</Label>
 						<div className='mt-1.5'>
 							<SearchableSelect
@@ -134,21 +152,22 @@ export function ApproveAssignDialog({
 						</div>
 					</div>
 
-					{activeLines.length > 0 &&
-						handlerId &&
-						purchaseType === PurchaseTypeEnum.LOCAL && (
-							<div>
-								<Label className='font-semibold'>Handler per item</Label>
-								<p className='text-sm text-muted-foreground mt-0.5'>
-									Each item follows the lead unless routed to someone else.
-								</p>
-								<div className='mt-2 space-y-2'>
-									{activeLines.map((line) => (
+					{activeLines.length > 0 && (
+						<div>
+							<Label className='font-semibold'>Item assignments</Label>
+							<p className='text-sm text-muted-foreground mt-0.5'>
+								Every item needs a purchase type. Handler falls back to the
+								default above unless overridden.
+							</p>
+							<div className='mt-2 space-y-2'>
+								{activeLines.map((line) => {
+									const row = getLineRow(line.id);
+									return (
 										<div
 											key={line.id}
-											className='flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2'
+											className='rounded-lg border bg-muted/50 px-3 py-2 space-y-2'
 										>
-											<div className='flex-1 min-w-0'>
+											<div>
 												<p className='text-sm truncate'>{line.itemName}</p>
 												{line.quantity && (
 													<span className='text-xs text-muted-foreground'>
@@ -156,41 +175,31 @@ export function ApproveAssignDialog({
 													</span>
 												)}
 											</div>
-											<div className='w-40 shrink-0'>
+											<div className='flex items-center gap-2'>
 												<SearchableSelect
-													options={leadHandlerOption}
-													value={lineHandlerOverrides[line.id] ?? ''}
+													options={lineHandlerOptions}
+													value={row.handlerId}
 													onChange={(val) => setLineHandler(line.id, val)}
-													placeholder='Lead handler'
+													placeholder='Default handler'
 													searchPlaceholder='Search...'
 													isLoading={isUsersLoading}
-													className='w-full'
+													className='flex-1'
+												/>
+												<SearchableSelect
+													options={PURCHASE_TYPE_OPTIONS}
+													value={row.purchaseType}
+													onChange={(val) => setLinePurchaseType(line.id, val)}
+													placeholder='Purchase type *'
+													searchPlaceholder='Search...'
+													className='flex-1'
 												/>
 											</div>
 										</div>
-									))}
-								</div>
+									);
+								})}
 							</div>
-						)}
-
-					<div>
-						<Label>
-							Purchase type <span className='text-destructive'>*</span>
-						</Label>
-						<div className='mt-1.5'>
-							<SearchableSelect
-								options={PURCHASE_TYPE_OPTIONS}
-								value={purchaseType}
-								onChange={setPurchaseType}
-								placeholder='Select purchase type'
-								searchPlaceholder='Search...'
-							/>
 						</div>
-						<p className='text-xs text-muted-foreground mt-1'>
-							You decide local vs import — it&apos;s fixed here and shapes how
-							the handler sources.
-						</p>
-					</div>
+					)}
 
 					<div>
 						<Label>Notes (optional)</Label>
@@ -216,7 +225,7 @@ export function ApproveAssignDialog({
 					<LoadingButton
 						className='text-white'
 						isLoading={isPending}
-						disabled={!handlerId || !purchaseType || isPending}
+						disabled={!canConfirm}
 						onClick={handleConfirm}
 					>
 						{!isPending && <Route className='size-4 mr-1.5' />}

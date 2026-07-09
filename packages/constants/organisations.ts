@@ -14,3 +14,11 @@ export const SITES_EXPORT_HEADERS = [
 	'Organisation',
 	'Status',
 ] as const;
+
+export const ORGANISATIONS_IMPORT_HEADERS = [
+	'Code',
+	'Organisation',
+	'ISO Form',
+	'Address',
+	'Status',
+] as const;

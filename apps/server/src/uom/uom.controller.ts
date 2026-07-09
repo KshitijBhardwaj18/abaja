@@ -52,7 +52,6 @@ export class UomController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all UOMs' })
-	@RequirePermissions(PERMISSIONS.UOM_VIEW)
 	async getUoms() {
 		return await this.uomService.getUoms();
 	}

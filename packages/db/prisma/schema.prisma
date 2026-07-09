@@ -82,8 +82,8 @@ model User {
   revisionThreads          RequisitionRevisionThread[]
   purchaseHead             Requisition[]               @relation("purchaseHead")
   factoryManager           Requisition[]               @relation("factoryManager")
-  procurementHandler1      Requisition[]               @relation("procurementHandler1")
-  procurementHandler2      Requisition[]               @relation("procurementHandler2")
+  procurementHandler       Requisition[]               @relation("procurementHandler")
+  requisitionAccess        RequisitionAccess[]
   rfqs                     Rfq[]
   requisitionLines         RequisitionLineItem[]
   purchaseOrdersCreatedBy  PurchaseOrder[]             @relation("poCreatedBy")
@@ -92,6 +92,8 @@ model User {
   auditLogs                AuditLog[]
   goodsReceipts            GoodsReceipt[]
   organisations            Organisation[]              @relation("factoryManager")
+  userOrganisations        UserOrganisation[]
+  documents                Documents[]
 
   @@unique([email])
   @@map("users")
@@ -168,7 +170,7 @@ model Currency {
   countryOrRegion String?
   symbol          String?
 
-  rateToOmanRial Decimal? 
+  rateToOmanRial Decimal?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -200,12 +202,18 @@ model Category {
 
   isActive Boolean @default(true)
 
+  // Gates whether requisition lines under this category show the Carton /
+  // Box specification sections, instead of hardcoding a fixed category name.
+  showCartonSpec Boolean @default(false)
+  showBoxSpec    Boolean @default(false)
+
   // relations
   organisations    OrganisationCategory[]
   suppliers        SupplierCategory[]
   items            Item[]
   requisitionLines RequisitionLineItem[]
   cartons          Carton[]
+  boxLabels        BoxLabel[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -221,21 +229,26 @@ model Organisation {
   isoFormNumber        String?
   address              String?
   isFMApprovalRequired Boolean @default(false)
-  isActive Boolean @default(true)
+  isActive             Boolean @default(true)
 
   factoryManagerId String? @db.Uuid
 
   headerUrl String?
   footerUrl String?
-  stampUrl String?
+  stampUrl  String?
 
   // relations
-  organisationSites OrganisationSite[]
-  categories        OrganisationCategory[]
-  requisitions      Requisition[]
-  importDocuments   ImportDocument[]
-  cartons           Carton[]
-  factoryManager   User?         @relation(name: "factoryManager", fields: [factoryManagerId], references: [id], onDelete: SetNull)
+  organisationSites        OrganisationSite[]
+  categories               OrganisationCategory[]
+  requisitions             Requisition[]
+  importDocuments          ImportDocument[]
+  cartons                  Carton[]
+  letterheadPurchaseOrders PurchaseOrder[]        @relation("poLetterhead")
+  footerPurchaseOrders     PurchaseOrder[]        @relation("poFooter")
+  stampPurchaseOrders      PurchaseOrder[]        @relation("poStamp")
+  factoryManager           User?                  @relation(name: "factoryManager", fields: [factoryManagerId], references: [id], onDelete: SetNull)
+  freightRequests          FreightRequest[]
+  userOrganisations        UserOrganisation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -243,10 +256,26 @@ model Organisation {
   @@map("organisations")
 }
 
+model UserOrganisation {
+  id String @id @default(uuid()) @db.Uuid
+
+  userId         String @db.Uuid
+  organisationId String @db.Uuid
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, organisationId])
+  @@index([organisationId])
+  @@map("user_organisations")
+}
+
 model OrganisationSite {
   id String @id @default(uuid()) @db.Uuid
 
-  code String @unique
+  code           String @unique
   organisationId String @db.Uuid
   name           String
 
@@ -282,13 +311,13 @@ model OrganisationCategory {
 }
 
 model PayTerm {
-  id            String  @id @default(uuid()) @db.Uuid
-  
-  code          String  @unique
+  id String @id @default(uuid()) @db.Uuid
+
+  code          String    @unique
   description   String
   effectiveFrom DateTime?
   effectiveTo   DateTime?
-  isActive Boolean @default(true)
+  isActive      Boolean   @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -296,32 +325,35 @@ model PayTerm {
   @@map("pay_terms")
 }
 
-
 model Supplier {
   id String @id @default(uuid()) @db.Uuid
 
-  code    String         @unique
-  name    String
-  email   String         @unique
-  types   SupplierType[]
-  country String
-  status  SupplierStatus @default(ACTIVE)
-  onboardingStatus         OnboardingStatus @default(NOT_STARTED)
-  completionPercent Int       @default(0)
+  code              String           @unique
+  name              String
+  email             String           @unique
+  types             SupplierType[]
+  country           String
+  status            SupplierStatus   @default(ACTIVE)
+  onboardingStatus  OnboardingStatus @default(NOT_STARTED)
+  completionPercent Int              @default(0)
   submittedAt       DateTime?
-  reviewedById      String?   @db.Uuid
+  reviewedById      String?          @db.Uuid
   reviewedAt        DateTime?
   reviewNote        String?
 
+  knownEmailAliases String[] @default([])
+
   // relations
-  categories   SupplierCategory[]
-  rfqSuppliers RfqSupplier[]
-  supplierUsers SupplierUser[]
+  categories              SupplierCategory[]
+  rfqSuppliers            RfqSupplier[]
+  supplierUsers           SupplierUser[]
+  freightRequestSuppliers FreightRequestSupplier[]
 
   profile    SupplierProfile?
   contacts   SupplierContact[]
   addresses  SupplierAddress[]
   auditLogs  AuditLog[]
+  documents  Documents[]
   reviewedBy User?             @relation("supplierReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
@@ -332,21 +364,23 @@ model Supplier {
 }
 
 model AuditLog {
-  id         String           @id @default(uuid()) @db.Uuid
-  activity   String
-  category   AuditLogCategory
-  requestId  String?          @db.Uuid
-  supplierId String?          @db.Uuid
-  userId     String?          @db.Uuid
-  description String?
-  metadata   Json?
+  id               String           @id @default(uuid()) @db.Uuid
+  activity         String
+  category         AuditLogCategory
+  requestId        String?          @db.Uuid
+  supplierId       String?          @db.Uuid
+  freightRequestId String?          @db.Uuid
+  userId           String?          @db.Uuid
+  description      String?
+  metadata         Json?
 
   createdAt DateTime @default(now())
 
   // relations
-  request  Requisition? @relation(fields: [requestId], references: [id], onDelete: SetNull)
-  supplier Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  user     User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  request        Requisition?    @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  freightRequest FreightRequest? @relation(fields: [freightRequestId], references: [id], onDelete: SetNull)
+  supplier       Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([requestId])
   @@index([supplierId])
@@ -462,7 +496,7 @@ model Item {
   name        String
   code        String     @unique
   description String?
-  uom         String
+  uom         String?
   categoryId  String     @db.Uuid
   status      ItemStatus @default(PENDING_APPROVAL)
 
@@ -510,13 +544,11 @@ model ItemSite {
 }
 
 model Requisition {
-
   id                String  @id @default(uuid()) @db.Uuid
   requisitionNumber String  @unique
   isoFormNo         String?
 
   lineType LineType
-  purchaseType PurchaseType?
 
   organisationId String?  @db.Uuid
   requestedById  String   @db.Uuid
@@ -532,34 +564,52 @@ model Requisition {
   purchaseHeadDecision String?
   purchaseHeadActionAt DateTime?
 
-  procurementHandler1Id String? @db.Uuid
-  procurementHandler2Id String? @db.Uuid
+  procurementHandlerId String? @db.Uuid
 
   returnFrom String?
 
-  status  RequisitionStatus @default(DRAFT)
+  status  RequisitionStatus
   remarks String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   /// Relations
-  purchaseHead        User?         @relation(name: "purchaseHead", fields: [purchaseHeadId], references: [id], onDelete: SetNull)
-  requestedBy         User          @relation(fields: [requestedById], references: [id], onDelete: Cascade)
-  organisation        Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
-  factoryManager      User?         @relation(name: "factoryManager", fields: [factoryManagerId], references: [id], onDelete: SetNull)
-  procurementHandler1 User?         @relation(name: "procurementHandler1", fields: [procurementHandler1Id], references: [id], onDelete: SetNull)
-  procurementHandler2 User?         @relation(name: "procurementHandler2", fields: [procurementHandler2Id], references: [id], onDelete: SetNull)
+  purchaseHead       User?         @relation(name: "purchaseHead", fields: [purchaseHeadId], references: [id], onDelete: SetNull)
+  requestedBy        User          @relation(fields: [requestedById], references: [id], onDelete: Cascade)
+  organisation       Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  factoryManager     User?         @relation(name: "factoryManager", fields: [factoryManagerId], references: [id], onDelete: SetNull)
+  procurementHandler User?         @relation(name: "procurementHandler", fields: [procurementHandlerId], references: [id], onDelete: SetNull)
 
-  lines          RequisitionLineItem[]
-  attachments    RequisitionAttachment[]
-  rfq            Rfq?
-  purchaseOrders PurchaseOrder[]
-  auditLogs      AuditLog[]
+  lines           RequisitionLineItem[]
+  attachments     RequisitionAttachment[]
+  rfq             Rfq?
+  purchaseOrders  PurchaseOrder[]
+  auditLogs       AuditLog[]
   revisionThreads RequisitionRevisionThread[]
+  access          RequisitionAccess[]
+  freightRequests FreightRequest[]
+  documents       Documents[]
 
   @@index([requestedById])
+  @@index([procurementHandlerId])
   @@map("requisitions")
+}
+
+model RequisitionAccess {
+  id            String @id @default(uuid()) @db.Uuid
+  requisitionId String @db.Uuid
+  userId        String @db.Uuid
+
+  createdAt DateTime @default(now())
+
+  /// Relations
+  requisition Requisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([requisitionId, userId])
+  @@index([userId])
+  @@map("requisition_access")
 }
 
 model RequisitionLineItem {
@@ -591,6 +641,10 @@ model RequisitionLineItem {
   status          RequisitionLineItemStatus @default(PENDING_APPROVAL)
   rejectionReason String?
 
+  // Set by the Purchase Head at approval time — decides whether this item
+  // skips sourcing entirely (LOCAL) or goes through the full RFQ flow (IMPORT)
+  purchaseType PurchaseType?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -598,14 +652,73 @@ model RequisitionLineItem {
   attachments RequisitionAttachment[]
   rfqLineItem RfqLineItem?
   poline      POLineItem?
-  requisition Requisition             @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
-  site        OrganisationSite?       @relation(fields: [siteId], references: [id], onDelete: SetNull)
-  category    Category?               @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  item        Item                    @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  handler     User?                   @relation(fields: [handlerId], references: [id], onDelete: SetNull)
+  requisition Requisition                @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  site        OrganisationSite?          @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  category    Category?                  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  item        Item                       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  handler     User?                      @relation(fields: [handlerId], references: [id], onDelete: SetNull)
+  cartonSpec  RequisitionLineCartonSpec?
+  boxSpec     RequisitionLineBoxSpec?
 
   @@index([requisitionId])
+  @@index([handlerId])
   @@map("requisition_lines_items")
+}
+
+// Optional packaging spec, captured on the line when its Category has
+// showCartonSpec enabled. Stored as a point-in-time copy (not a live FK to
+// Carton) since the user can edit any field after prefilling from a saved
+// Carton. One-to-one with the line via the unique lineId.
+model RequisitionLineCartonSpec {
+  id     String @id @default(uuid()) @db.Uuid
+  lineId String @unique @db.Uuid
+
+  sourceCartonId String? @db.Uuid
+  boxType        String?
+  fluteType      String?
+  plyCount       Int?
+  topLiner       String?
+  printFinish    String?
+  gsm            Int?
+  lengthMm       Int?
+  widthMm        Int?
+  heightMm       Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  line         RequisitionLineItem @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  sourceCarton Carton?             @relation(fields: [sourceCartonId], references: [id], onDelete: SetNull)
+
+  @@index([sourceCartonId])
+  @@map("requisition_line_carton_specs")
+}
+
+// Optional packaging spec, captured on the line when its Category has
+// showBoxSpec enabled. Same point-in-time-copy rationale as
+// RequisitionLineCartonSpec above.
+model RequisitionLineBoxSpec {
+  id     String @id @default(uuid()) @db.Uuid
+  lineId String @unique @db.Uuid
+
+  sourceBoxLabelId String? @db.Uuid
+  code             String?
+  refNumber        String?
+  description      String?
+  sizeL            Int?
+  sizeB            Int?
+  sizeH            Int?
+  colour           String?
+  board            String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  line           RequisitionLineItem @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  sourceBoxLabel BoxLabel?           @relation(fields: [sourceBoxLabelId], references: [id], onDelete: SetNull)
+
+  @@index([sourceBoxLabelId])
+  @@map("requisition_line_box_specs")
 }
 
 model RequisitionRevisionThread {
@@ -716,17 +829,29 @@ model RfqSupplier {
   sendAt      DateTime?
   respondedAt DateTime?
 
+  emailConversationId String?
+  emailMessageId      String?
+  ticketRef           String?      @unique
+  emailSentAt         DateTime?
+  lastInboundAt       DateTime?
+  quoteSource         QuoteSource?
+  reviewedById        String?      @db.Uuid
+  reviewedAt          DateTime?
+
   // relations
   rfq              Rfq               @relation(fields: [rfqId], references: [id], onDelete: Cascade)
   supplier         Supplier          @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   rfqSupplierItems RfqSupplierItem[]
   rewardedSupplier RfqLineItem[]
   purchaseOrders   PurchaseOrder[]
+  inboundEmails    InboundEmail[]
+  outboundEmails   OutboundEmail[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([rfqId, supplierId])
+  @@index([emailConversationId])
   @@map("rfq_supplier_selections")
 }
 
@@ -757,9 +882,18 @@ model PurchaseOrder {
   requisitionNumber String
   status            POStatus @default(DRAFT)
 
-  requisitionId String @db.Uuid
-  rfqId         String @db.Uuid
-  supplierId    String @db.Uuid
+  requisitionId String  @db.Uuid
+  // Null for locally-sourced POs created without going through RFQ/award
+  rfqId         String? @db.Uuid
+  supplierId    String? @db.Uuid
+
+  // Which organisation's header/footer/stamp prints on this PO — each
+  // independently selectable, not necessarily all the same org. Defaults to
+  // the requisition's own organisation at creation time, but overriding one
+  // doesn't change which org actually owns the requisition.
+  letterheadOrganisationId String? @db.Uuid
+  footerOrganisationId     String? @db.Uuid
+  stampOrganisationId      String? @db.Uuid
 
   poDate             DateTime  @default(now())
   isoDocumentRef     String?
@@ -814,24 +948,32 @@ model PurchaseOrder {
   updatedAt DateTime @updatedAt
 
   // relations
-  polines      POLineItem[]
-  requisition  Requisition  @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
-  rfq          Rfq          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
-  supplier     RfqSupplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  poCreatedBy   User?          @relation(name: "poCreatedBy", fields: [poCreatedById], references: [id], onDelete: SetNull)
-  poApprovedBy  User?          @relation(name: "poApprovedBy", fields: [poApprovedById], references: [id], onDelete: SetNull)
-  goodsReceipts GoodsReceipt[]
+  polines                POLineItem[]
+  requisition            Requisition     @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  rfq                    Rfq?            @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  supplier               RfqSupplier?    @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  letterheadOrganisation Organisation?   @relation(name: "poLetterhead", fields: [letterheadOrganisationId], references: [id], onDelete: SetNull)
+  footerOrganisation     Organisation?   @relation(name: "poFooter", fields: [footerOrganisationId], references: [id], onDelete: SetNull)
+  stampOrganisation      Organisation?   @relation(name: "poStamp", fields: [stampOrganisationId], references: [id], onDelete: SetNull)
+  poCreatedBy            User?           @relation(name: "poCreatedBy", fields: [poCreatedById], references: [id], onDelete: SetNull)
+  poApprovedBy           User?           @relation(name: "poApprovedBy", fields: [poApprovedById], references: [id], onDelete: SetNull)
+  goodsReceipts          GoodsReceipt[]
+  freightRequests        FreightRequest?
 
   @@unique([requisitionId, rfqId, supplierId])
+  @@index([letterheadOrganisationId])
+  @@index([footerOrganisationId])
+  @@index([stampOrganisationId])
   @@map("purchase_orders")
 }
 
 model POLineItem {
   id String @id @default(uuid()) @db.Uuid
 
-  purchaseOrderId   String @db.Uuid
-  rfqLineId         String @unique @db.Uuid
-  requisitionLineId String @unique @db.Uuid
+  purchaseOrderId   String  @db.Uuid
+  // Null for lines on locally-sourced POs created without going through RFQ/award
+  rfqLineId         String? @unique @db.Uuid
+  requisitionLineId String  @unique @db.Uuid
 
   itemId           String? @db.Uuid
   importDocumentId String? @db.Uuid
@@ -852,22 +994,232 @@ model POLineItem {
   updatedAt DateTime @updatedAt
 
   /// Relations
-  purchaseOrder   PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  requisitionLine RequisitionLineItem @relation(fields: [requisitionLineId], references: [id])
-  rfqLine         RfqLineItem         @relation(fields: [rfqLineId], references: [id])
-  item            Item?               @relation(fields: [itemId], references: [id], onDelete: SetNull)
-  importDocument  ImportDocument?     @relation(fields: [importDocumentId], references: [id], onDelete: SetNull)
-  goodsReceiptLines GoodsReceiptLine[]
+  purchaseOrder      PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  requisitionLine    RequisitionLineItem @relation(fields: [requisitionLineId], references: [id])
+  rfqLine            RfqLineItem?        @relation(fields: [rfqLineId], references: [id])
+  item               Item?               @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  importDocument     ImportDocument?     @relation(fields: [importDocumentId], references: [id], onDelete: SetNull)
+  goodsReceiptLines  GoodsReceiptLine[]
+  freightRequestItem FreightRequestItem?
 
   @@unique([purchaseOrderId, srNo])
   @@map("po_lines_items")
 }
 
+model FreightRequest {
+  id String @id @default(uuid()) @db.Uuid
+
+  requestNumber   String @unique
+  purchaseOrderId String @unique @db.Uuid
+  requisitionId   String @db.Uuid
+
+  status FreightRequestStatus @default(NOT_SENT)
+
+  // Mode & commodity
+  modeOfTransport ModeOfTransport
+  containerTypeId String?         @db.Uuid
+  loadType        String?
+  serviceLevel    String?
+  commodity       String?
+
+  // Route & schedule
+  pol             String?
+  pod             String?
+  originCity      String?
+  destinationCity String?
+  borderCrossing  String?
+
+  cargoReadyDate DateTime?
+  needByDate     DateTime?
+  quoteDeadline  DateTime?
+
+  // Addresses
+  pickupAddress          String?
+  deliveryOrganisationId String? @db.Uuid
+  deliveryAddress        String?
+
+  awardedSupplierId String? @unique @db.Uuid
+
+  // Special requirements
+  specialRequirements String[]
+
+  // relations
+  purchaseOrder           PurchaseOrder            @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  requisition             Requisition              @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  containerType           ContainerType?           @relation(fields: [containerTypeId], references: [id], onDelete: SetNull)
+  deliveryOrganisation    Organisation?            @relation(fields: [deliveryOrganisationId], references: [id], onDelete: SetNull)
+  awardedSupplier         FreightRequestSupplier?  @relation("AwardedFreightSupplier", fields: [awardedSupplierId], references: [id], onDelete: SetNull)
+  cargoItems              FreightRequestItem[]
+  freightPurchaseOrders   FreightPurchaseOrder[]
+  auditLogs               AuditLog[]
+  documents               Documents[]
+  freightRequestSuppliers FreightRequestSupplier[] @relation("FreightRequestSuppliers")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("freight_requests")
+}
+
+model FreightRequestItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  freightRequestId String @db.Uuid
+  poLineItemId     String @unique @db.Uuid
+
+  description String
+  quantity    Decimal @db.Decimal(12, 4)
+  uom         String?
+  packages    Int?
+  packageType String?
+
+  lengthCm  Decimal? @db.Decimal(10, 2)
+  breadthCm Decimal? @db.Decimal(10, 2)
+  heightCm  Decimal? @db.Decimal(10, 2)
+
+  grossWeightKg  Decimal? @db.Decimal(12, 4)
+  netWeightKg    Decimal? @db.Decimal(12, 4)
+  volumeCbm      Decimal? @db.Decimal(12, 6)
+  volumeWeightKg Decimal? @db.Decimal(12, 4)
+
+  freightRequest            FreightRequest            @relation(fields: [freightRequestId], references: [id], onDelete: Cascade)
+  poLineItem                POLineItem                @relation(fields: [poLineItemId], references: [id], onDelete: Cascade)
+  freightPurchaseOrderItems FreightPurchaseOrderItem?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("freight_request_items")
+}
+
+model FreightRequestSupplier {
+  id String @id @default(uuid()) @db.Uuid
+
+  freightRequestId String @db.Uuid
+  supplierId       String @db.Uuid
+
+  selectionStatus FreightRequestSupplierStatus @default(DRAFT)
+
+  transitDays    Int?
+  rateValidUntil DateTime?
+  paymentTerms   String?
+  certifications String[]
+  currency       String?
+
+  originSubtotal      Decimal? @db.Decimal(18, 4)
+  freightSubtotal     Decimal? @db.Decimal(18, 4)
+  destinationSubtotal Decimal? @db.Decimal(18, 4)
+  destCustomsDuties   Decimal? @db.Decimal(18, 4)
+  quotedTotal         Decimal? @db.Decimal(18, 4)
+
+  sendAt             DateTime?
+  respondedAt        DateTime?
+  lastReminderSentAt DateTime?
+
+  // relations
+  freightRequest           FreightRequest         @relation("FreightRequestSuppliers", fields: [freightRequestId], references: [id], onDelete: Cascade)
+  supplier                 Supplier               @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  awardedForFreightRequest FreightRequest?        @relation("AwardedFreightSupplier")
+  freightPurchaseOrders    FreightPurchaseOrder[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([freightRequestId, supplierId])
+  @@map("freight_request_suppliers")
+}
+
+model FreightPurchaseOrder {
+  id String @id @default(uuid()) @db.Uuid
+
+  poNumber          String @unique
+  freightRequestId  String @db.Uuid
+  freightSupplierId String @db.Uuid
+
+  status FreightPurchaseOrderStatus @default(DRAFT)
+
+  // relations
+  freightSupplier FreightRequestSupplier     @relation(fields: [freightSupplierId], references: [id], onDelete: Cascade)
+  freightRequest  FreightRequest             @relation(fields: [freightRequestId], references: [id], onDelete: Cascade)
+  items           FreightPurchaseOrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("freight_purchase_orders")
+}
+
+model FreightPurchaseOrderItem {
+  id String @id @default(uuid()) @db.Uuid
+
+  freightPurchaseOrderId String @db.Uuid
+  freightRequestItemId   String @unique @db.Uuid
+
+  // relations
+  freightPurchaseOrder FreightPurchaseOrder @relation(fields: [freightPurchaseOrderId], references: [id], onDelete: Cascade)
+  freightRequestItem   FreightRequestItem   @relation(fields: [freightRequestItemId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("freight_purchase_order_items")
+}
+
+model Documents {
+  id String @id @default(uuid()) @db.Uuid
+
+  supplierId     String? @db.Uuid
+  documentTypeId String? @db.Uuid
+
+  documentName   String?
+  documentNumber String?
+  notes          String?
+
+  requisitionId    String? @db.Uuid
+  freightRequestId String? @db.Uuid
+  uploadedByUserId String? @db.Uuid
+
+  category DocumentCategory
+
+  issuedAt DateTime?
+  loggedAt DateTime  @default(now())
+
+  // relations
+  uploadedByUser User?                @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  documentType   DocumentType?        @relation(fields: [documentTypeId], references: [id], onDelete: SetNull)
+  supplier       Supplier?            @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  requisition    Requisition?         @relation(fields: [requisitionId], references: [id], onDelete: SetNull)
+  freightRequest FreightRequest?      @relation(fields: [freightRequestId], references: [id], onDelete: SetNull)
+  attachments    DocumentAttachment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("documents")
+}
+
+model DocumentAttachment {
+  id         String @id @default(uuid()) @db.Uuid
+  documentId String @db.Uuid
+
+  type String
+  url  String
+  key  String
+  name String
+
+  document Documents @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("document_attachments")
+}
+
 model GoodsReceipt {
   id String @id @default(uuid()) @db.Uuid
 
-  purchaseOrderId String @db.Uuid
-  grnNumber       String @unique
+  purchaseOrderId String    @db.Uuid
+  grnNumber       String    @unique
   reason          GrnReason
   otherReason     String?
   note            String?
@@ -878,8 +1230,8 @@ model GoodsReceipt {
   updatedAt DateTime @updatedAt
 
   /// Relations
-  purchaseOrder PurchaseOrder    @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  receivedBy    User             @relation(fields: [receivedById], references: [id])
+  purchaseOrder PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  receivedBy    User               @relation(fields: [receivedById], references: [id])
   lines         GoodsReceiptLine[]
 
   @@map("goods_receipts")
@@ -888,9 +1240,9 @@ model GoodsReceipt {
 model GoodsReceiptLine {
   id String @id @default(uuid()) @db.Uuid
 
-  goodsReceiptId  String  @db.Uuid
-  poLineItemId    String  @db.Uuid
-  receivedQty     Decimal @db.Decimal(12, 4)
+  goodsReceiptId String  @db.Uuid
+  poLineItemId   String  @db.Uuid
+  receivedQty    Decimal @db.Decimal(12, 4)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -902,15 +1254,138 @@ model GoodsReceiptLine {
   @@map("goods_receipt_lines")
 }
 
-model DocumentType {
+model InboundEmail {
   id String @id @default(uuid()) @db.Uuid
 
-  name String
-  description String?
-  isActive Boolean @default(true)
+  // raw email
+  outlookMessageId String    @unique
+  conversationId   String?
+  fromAddress      String
+  fromDomain       String
+  toRecipients     String[]
+  ccRecipients     String[]
+  subject          String?
+  bodyText         String?
+  receivedAt       DateTime
+  hasAttachments   Boolean   @default(false)
+  isRead           Boolean   @default(false)
+  readAt           DateTime?
+
+  // matcher agent output
+  processingStatus     InboundEmailStatus @default(QUEUED)
+  matchMethod          EmailMatchMethod?
+  matchConfidence      Decimal?           @db.Decimal(4, 3)
+  matchedRfqSupplierId String?            @db.Uuid
+  intent               EmailIntent?
+  actionTag            EmailActionTag?
+  aiReasoning          String?
+  errorMessage         String?
+
+  // extractor agent output
+  extractedAt   DateTime?
+  reviewStatus  QuoteReviewStatus?
+  lineEvidence  Json? // [{ rfqLineId, unitPrice, taxPct, leadTimeDays, confidence, snippet }]
+  missingFields Json? // [{ rfqLineId, field }] - gaps drafter should clarify..
+  openQuestions String[]           @default([]) // supplier  questions
+
+  replyState        ReplyState @default(NONE)
+  answeredQuestions String[]   @default([])
+  supersededById    String?    @db.Uuid
+
+  // relations
+  matchedRfqSupplier RfqSupplier?             @relation(fields: [matchedRfqSupplierId], references: [id], onDelete: SetNull)
+  attachments        InboundEmailAttachment[]
+  supersededBy       InboundEmail?            @relation("QuoteSupersession", fields: [supersededById], references: [id], onDelete: SetNull)
+  supersedes         InboundEmail[]           @relation("QuoteSupersession")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([processingStatus])
+  @@index([actionTag, receivedAt])
+  @@index([matchedRfqSupplierId])
+  @@map("inbound_emails")
+}
+
+model InboundEmailAttachment {
+  id String @id @default(uuid()) @db.Uuid
+
+  inboundEmailId String @db.Uuid
+  fileName       String
+  contentType    String
+  sizeBytes      Int
+  storageKey     String
+
+  inboundEmail InboundEmail @relation(fields: [inboundEmailId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([inboundEmailId])
+  @@map("inbound_email_attachments")
+}
+
+model OutboundEmail {
+  id String @id @default(uuid()) @db.Uuid
+
+  rfqSupplierId  String  @db.Uuid
+  inboundEmailId String? @db.Uuid
+
+  category         OutboundEmailCategory
+  status           OutboundEmailStatus   @default(DRAFT)
+  bodyText         String
+  aiReasoning      String?
+  replyToMessageId String?
+  sentAt           DateTime?
+  sentById         String?               @db.Uuid
+  errorMessage     String?
+
+  rfqSupplier RfqSupplier @relation(fields: [rfqSupplierId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([rfqSupplierId])
+  @@index([inboundEmailId])
+  @@index([status])
+  @@map("outbound_emails")
+}
+
+model EmailAgentLog {
+  id String @id @default(uuid()) @db.Uuid
+
+  action      EmailAgentAction
+  description String
+
+  rfqId           String? @db.Uuid
+  rfqSupplierId   String? @db.Uuid
+  inboundEmailId  String? @db.Uuid
+  outboundEmailId String? @db.Uuid
+
+  metadata     Json?
+  success      Boolean @default(true)
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([rfqSupplierId, createdAt])
+  @@index([rfqId, createdAt])
+  @@index([inboundEmailId])
+  @@map("email_agent_logs")
+}
+
+model DocumentType {
+  id String @id @default(uuid()) @db.Uuid
+
+  name        String
+  description String?
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // relations
+  documents Documents[]
 
   @@map("document_types")
 }
@@ -935,6 +1410,8 @@ model ContainerType {
   name        String
   description String?
   isActive    Boolean @default(true)
+
+  freightRequests FreightRequest[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -981,6 +1458,8 @@ enum SupplierType {
   TRADER
   SERVICE_PROVIDER
   CONTRACTOR
+  AGENT
+  CLEARING_AND_FREIGHT_FORWARDING
 }
 
 enum OnboardingStatus {
@@ -1006,12 +1485,15 @@ enum SupplierContactType {
 
 enum AuditLogCategory {
   REQUEST
+  FREIGHT_REQUEST
+  SHIPMENT
+  BILLING
+  CASH_PURCHASE
   SUPPLIER
   ADMIN
 }
 
 enum RequisitionStatus {
-  DRAFT // saved but not yet submitted by requester
   PENDING_FM // submitted — waiting for Factory Manager approval
   PENDING_PH // FM approved — waiting for Purchase Head approval
   SOURCING // PH approved + handler assigned — RFQ in progress
@@ -1036,12 +1518,32 @@ enum PurchaseType {
 enum RfqSupplierStatus {
   DRAFT
   INVITED
+  QUOTE_DRAFTED
+  RESPONDED
+  DECLINED
+  LOCKED
+}
+
+enum FreightRequestSupplierStatus {
+  DRAFT
+  INVITED
+  QUOTE_DRAFTED
   RESPONDED
   DECLINED
   LOCKED
 }
 
 enum POStatus {
+  DRAFT
+  PENDING_PH
+  RETURNED_BY_PH
+  APPROVED
+  SENT
+  ACKNOWLEDGED
+  CANCELLED
+}
+
+enum FreightPurchaseOrderStatus {
   DRAFT
   PENDING_PH
   RETURNED_BY_PH
@@ -1077,6 +1579,81 @@ enum GrnReason {
   OTHER
 }
 
+enum QuoteSource {
+  MANUAL
+  AI
+}
+
+enum InboundEmailStatus {
+  QUEUED
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum EmailMatchMethod {
+  THREAD
+  SENDER
+  TICKET
+  MANUAL
+}
+
+enum EmailIntent {
+  QUOTE
+  QUESTION
+  DECLINE
+  OTHER
+}
+
+enum EmailActionTag {
+  TO_REVIEW
+  TO_RESPOND
+  AWAITING_SUPPLIER
+  INFORMATIONAL
+  IGNORED
+  REVIEWED
+  RESOLVED
+}
+
+enum QuoteReviewStatus {
+  PENDING
+  CONFIRMED
+  DISCARDED
+}
+
+enum ReplyState {
+  NONE
+  NEEDS_REPLY
+  ANSWERED
+}
+
+enum OutboundEmailCategory {
+  QUESTION_ANSWER
+  CLARIFICATION
+  ACK
+  REMINDER
+  FORWARD
+}
+
+enum OutboundEmailStatus {
+  DRAFT
+  SENT
+  FAILED
+  DISCARDED
+}
+
+enum EmailAgentAction {
+  RFQ_EMAILED
+  EMAIL_POLLED
+  EMAIL_MATCHED
+  EMAIL_UNMATCHED
+  QUOTE_EXTRACTED
+  QUOTE_CONFIRMED
+  REPLY_DRAFTED
+  REPLY_SENT
+  ERROR
+}
+
 enum ImportDocumentType {
   PERMIT
   EXEMPTION
@@ -1089,6 +1666,20 @@ enum ImportDocumentStatus {
   USED_UP
 }
 
+enum FreightRequestStatus {
+  NOT_SENT
+  RFQ_SENT
+  PO_ISSUED
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum DocumentCategory {
+  REQUEST
+  FREIGHT_REQUEST
+}
+
 model ImportDocument {
   id String @id @default(uuid()) @db.Uuid
 
@@ -1099,9 +1690,9 @@ model ImportDocument {
   hsCode          String
   itemDescription String
   expiryDate      DateTime?
-  originalQty     Decimal?  @db.Decimal(12, 4)
+  originalQty     Decimal?             @db.Decimal(12, 4)
   originalUom     String?
-  availableQty    Decimal?  @db.Decimal(12, 4)
+  availableQty    Decimal?             @db.Decimal(12, 4)
   availableUom    String?
   notes           String?
   status          ImportDocumentStatus @default(ACTIVE)
@@ -1148,12 +1739,40 @@ model ImportDocumentAttachment {
   @@map("import_document_attachments")
 }
 
-// ─── Carton ─────────────────────────────────────────────────────────────────
+// ─── Box / Label ────────────────────────────────────────────────────────────
 
-enum CartonStatus {
-  ACTIVE
-  INACTIVE
+model BoxLabel {
+  id String @id @default(uuid()) @db.Uuid
+
+  code        String  @unique
+  refNumber   String
+  description String
+  categoryId  String? @db.Uuid
+
+  // Dimensions
+  sizeL Int?
+  sizeB Int?
+  sizeH Int?
+
+  // Spec
+  colour String?
+  board  String?
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // relations
+  category             Category?                @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  requisitionLineSpecs RequisitionLineBoxSpec[]
+
+  @@index([isActive])
+  @@index([categoryId])
+  @@map("box_labels")
 }
+
+// ─── Carton ─────────────────────────────────────────────────────────────────
 
 model Carton {
   id String @id @default(uuid()) @db.Uuid
@@ -1165,10 +1784,10 @@ model Carton {
   description    String?
 
   // Board / construction
-  boxType    String?
-  topLiner   String?
-  fluteType  String?
-  plyCount   Int?
+  boxType   String?
+  topLiner  String?
+  fluteType String?
+  plyCount  Int?
 
   // Print
   printFinish String?
@@ -1182,17 +1801,18 @@ model Carton {
   // Measure
   uom String?
 
-  status CartonStatus @default(ACTIVE)
+  isActive Boolean @default(true)
 
   /// Relations
-  organisation Organisation @relation(fields: [organisationId], references: [id])
-  category     Category?    @relation(fields: [categoryId], references: [id])
+  organisation         Organisation                @relation(fields: [organisationId], references: [id])
+  category             Category?                   @relation(fields: [categoryId], references: [id])
+  requisitionLineSpecs RequisitionLineCartonSpec[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([organisationId])
   @@index([categoryId])
-  @@index([status])
+  @@index([isActive])
   @@map("cartons")
 }

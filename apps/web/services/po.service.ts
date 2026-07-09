@@ -1,5 +1,9 @@
 import { type CreateGrnInput } from '@repo/schemas';
-import type { CreatePurchaseOrderInput, PurchaseOrderType } from '@repo/types';
+import type {
+	CreatePurchaseOrderInput,
+	PurchaseOrderType,
+	ShipmentPo,
+} from '@repo/types';
 import { ApiClient } from '@/lib/api-client';
 
 type AwardedSupplier = {
@@ -8,6 +12,10 @@ type AwardedSupplier = {
 };
 
 export class PoService {
+	static async getPosForShipments() {
+		return await ApiClient.get<ShipmentPo[]>('/api/po');
+	}
+
 	static async getAwardedSuppliers(requestId: string) {
 		return await ApiClient.get<AwardedSupplier[]>(
 			`/api/po/${requestId}/suppliers`
@@ -17,6 +25,13 @@ export class PoService {
 	static async createPo(requestId: string, supplierId: string) {
 		return await ApiClient.post<PurchaseOrderType>(
 			`/api/po/${requestId}/suppliers/${supplierId}/po`
+		);
+	}
+
+	static async createLocalPo(requestId: string, lineIds: string[]) {
+		return await ApiClient.post<PurchaseOrderType>(
+			`/api/po/${requestId}/local-po`,
+			{ lineIds }
 		);
 	}
 

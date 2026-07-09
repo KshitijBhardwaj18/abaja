@@ -51,13 +51,11 @@ export class CurrencyImportService {
 		await tx.currency.upsert({
 			where: { isoCode: currency.isoCode },
 			update: {
-				numericIsoCode: currency.numericIsoCode,
 				symbol: currency.symbol,
 				currencyName: currency.currencyName,
 			},
 			create: {
 				isoCode: currency.isoCode,
-				numericIsoCode: currency.numericIsoCode,
 				symbol: currency.symbol,
 				currencyName: currency.currencyName,
 			},

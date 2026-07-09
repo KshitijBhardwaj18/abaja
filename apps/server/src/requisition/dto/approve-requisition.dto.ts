@@ -11,14 +11,19 @@ import {
 } from 'class-validator';
 import { Trim } from 'src/common/decorators/trim.decorator';
 
-export class LineHandlerDto {
+export class LineAssignmentDto {
 	@ApiProperty()
 	@IsUUID()
 	lineId: string;
 
-	@ApiProperty()
+	@ApiProperty({ required: false })
 	@IsUUID()
-	handlerId: string;
+	@IsOptional()
+	handlerId?: string;
+
+	@ApiProperty({ enum: PurchaseType })
+	@IsEnum(PurchaseType)
+	purchaseType: PurchaseType;
 }
 
 export class ApproveRequisitionDto {
@@ -27,21 +32,16 @@ export class ApproveRequisitionDto {
 	@IsOptional()
 	handlerId?: string;
 
-	@ApiProperty({ enum: PurchaseType, required: false })
-	@IsEnum(PurchaseType)
-	@IsOptional()
-	purchaseType?: PurchaseType;
-
 	@ApiProperty({ required: false })
 	@IsString()
 	@IsOptional()
 	@Trim()
 	notes?: string;
 
-	@ApiProperty({ type: [LineHandlerDto], required: false })
+	@ApiProperty({ type: [LineAssignmentDto], required: false })
 	@IsArray()
 	@ValidateNested({ each: true })
-	@Type(() => LineHandlerDto)
+	@Type(() => LineAssignmentDto)
 	@IsOptional()
-	lineHandlers?: LineHandlerDto[];
+	lineAssignments?: LineAssignmentDto[];
 }

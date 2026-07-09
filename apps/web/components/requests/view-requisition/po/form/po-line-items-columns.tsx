@@ -91,12 +91,13 @@ export function getPoLineItemColumns({
 			cell: ({ row }) => (
 				<Input
 					type='number'
+					min={0}
 					value={row.original.quantity}
 					onChange={(e) =>
 						onUpdate(
 							row.index,
 							'quantity',
-							Number.parseFloat(e.target.value) || 0
+							Math.max(0, Number.parseFloat(e.target.value) || 0)
 						)
 					}
 					className='text-right'
@@ -121,12 +122,13 @@ export function getPoLineItemColumns({
 				<Input
 					type='number'
 					step='0.001'
+					min={0}
 					value={row.original.unitRate}
 					onChange={(e) =>
 						onUpdate(
 							row.index,
 							'unitRate',
-							Number.parseFloat(e.target.value) || 0
+							Math.max(0, Number.parseFloat(e.target.value) || 0)
 						)
 					}
 					className='text-right'
@@ -140,12 +142,14 @@ export function getPoLineItemColumns({
 			cell: ({ row }) => (
 				<Input
 					type='number'
+					min={0}
+					max={100}
 					value={row.original.vatPct ?? 0}
 					onChange={(e) =>
 						onUpdate(
 							row.index,
 							'vatPct',
-							Number.parseFloat(e.target.value) || 0
+							Math.min(100, Math.max(0, Number.parseFloat(e.target.value) || 0))
 						)
 					}
 					className='text-right'

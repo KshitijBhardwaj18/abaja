@@ -27,6 +27,13 @@ export const useCartonsQuery = (params?: Record<string, unknown>) => {
 	});
 };
 
+export const useAllCartonsQuery = () => {
+	return useQuery({
+		queryKey: [...CARTONS_QUERY_KEY.all, 'all'],
+		queryFn: () => CartonsService.getAllCartons(),
+	});
+};
+
 export const useCartonByIdQuery = (id: string) => {
 	return useQuery({
 		queryKey: CARTONS_QUERY_KEY.detail(id),
@@ -70,6 +77,20 @@ export const useDeleteCartonMutation = () => {
 		mutationFn: (id: string) => CartonsService.deleteCarton(id),
 		onSuccess: () => {
 			toast.success('Carton deleted successfully');
+			queryClient.invalidateQueries({ queryKey: CARTONS_QUERY_KEY.all });
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
+export const useToggleCartonActiveMutation = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (id: string) => CartonsService.toggleActive(id),
+		onSuccess: (data) => {
+			toast.success(data.message);
 			queryClient.invalidateQueries({ queryKey: CARTONS_QUERY_KEY.all });
 		},
 		onError: (error: Error) => {

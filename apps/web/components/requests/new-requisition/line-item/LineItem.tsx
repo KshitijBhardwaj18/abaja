@@ -22,6 +22,7 @@ import {
 	useAllOrganisationsQuery,
 	useAllUomsQuery,
 } from '@/queries';
+import { PackagingSpecFields } from './fields/PackagingSpecFields';
 import { SupportingFilesField } from './SupportingFilesField';
 
 interface LineItemProps {
@@ -107,6 +108,10 @@ export const LineItem = ({
 			label: cat.name,
 		}));
 	}, [categories]);
+
+	const selectedCategory = categories.find((cat) => cat.id === categoryId);
+	const showCartonSpec = selectedCategory?.showCartonSpec ?? false;
+	const showBoxSpec = selectedCategory?.showBoxSpec ?? false;
 
 	return (
 		<div className='p-3'>
@@ -369,6 +374,16 @@ export const LineItem = ({
 							)}
 						/>
 					)}
+
+					<div className='col-span-2 space-y-4'>
+						<PackagingSpecFields
+							index={index}
+							control={control}
+							setValue={setValue as (name: string, value: unknown) => void}
+							showCartonSpec={showCartonSpec}
+							showBoxSpec={showBoxSpec}
+						/>
+					</div>
 
 					<FormField
 						control={control}

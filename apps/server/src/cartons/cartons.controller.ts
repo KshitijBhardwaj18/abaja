@@ -118,6 +118,13 @@ export class CartonsController {
 		return this.service.updateCarton(id, dto);
 	}
 
+	@Patch(':id/toggle-active')
+	@ApiOperation({ summary: 'Toggle carton active status' })
+	@RequirePermissions(PERMISSIONS.CARTONS_UPDATE)
+	async toggleCartonActive(@Param('id', ParseUUIDPipe) id: string) {
+		return this.service.toggleActive(id);
+	}
+
 	@Delete(':id')
 	@ApiOperation({ summary: 'Delete a carton' })
 	@RequirePermissions(PERMISSIONS.CARTONS_DELETE)

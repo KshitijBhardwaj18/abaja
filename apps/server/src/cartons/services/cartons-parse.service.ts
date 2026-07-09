@@ -52,7 +52,7 @@ export class CartonsParseService {
 		for (const row of rows) {
 			rowIndex++;
 
-			const code = row['Code'];
+			const code = row.Code;
 			const orgCode = row['Organisation Code'];
 
 			if (!code || typeof code !== 'string' || code.trim() === '') {
@@ -69,7 +69,7 @@ export class CartonsParseService {
 				raw: string | number | null | undefined;
 			}> = [
 				{ label: 'Ply Count', raw: row['Ply Count'] },
-				{ label: 'GSM', raw: row['GSM'] },
+				{ label: 'GSM', raw: row.GSM },
 				{ label: 'Length (mm)', raw: row['Length (mm)'] },
 				{ label: 'Width (mm)', raw: row['Width (mm)'] },
 				{ label: 'Height (mm)', raw: row['Height (mm)'] },
@@ -87,8 +87,8 @@ export class CartonsParseService {
 			parsed.push({
 				code: code.trim(),
 				name:
-					row['Name'] && typeof row['Name'] === 'string'
-						? row['Name'].trim()
+					row.Name && typeof row.Name === 'string'
+						? row.Name.trim()
 						: undefined,
 				organisationCode: orgCode.trim(),
 				categoryCode:
@@ -96,8 +96,8 @@ export class CartonsParseService {
 						? row['Category Code'].trim()
 						: undefined,
 				description:
-					row['Description'] && typeof row['Description'] === 'string'
-						? row['Description'].trim()
+					row.Description && typeof row.Description === 'string'
+						? row.Description.trim()
 						: undefined,
 				boxType:
 					row['Box Type'] && typeof row['Box Type'] === 'string'
@@ -116,20 +116,17 @@ export class CartonsParseService {
 					row['Print Finish'] && typeof row['Print Finish'] === 'string'
 						? row['Print Finish'].trim()
 						: undefined,
-				gsm: this.toNum(row['GSM']),
+				gsm: this.toNum(row.GSM),
 				lengthMm: this.toNum(row['Length (mm)']),
 				widthMm: this.toNum(row['Width (mm)']),
 				heightMm: this.toNum(row['Height (mm)']),
 				uom:
-					row['UOM'] && typeof row['UOM'] === 'string'
-						? row['UOM'].trim()
-						: undefined,
-				status:
-					row['Status'] &&
-					typeof row['Status'] === 'string' &&
-					row['Status'].trim().toUpperCase() === 'INACTIVE'
-						? 'INACTIVE'
-						: 'ACTIVE',
+					row.UOM && typeof row.UOM === 'string' ? row.UOM.trim() : undefined,
+				isActive: !(
+					row.Status &&
+					typeof row.Status === 'string' &&
+					row.Status.trim().toUpperCase() === 'INACTIVE'
+				),
 			});
 		}
 

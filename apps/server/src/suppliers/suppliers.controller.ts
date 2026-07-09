@@ -1,4 +1,5 @@
 import {
+	BadRequestException,
 	Body,
 	Controller,
 	Get,
@@ -7,9 +8,18 @@ import {
 	Post,
 	Query,
 	Res,
+	UploadedFile,
 	UseGuards,
+	UseInterceptors,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+	ApiBody,
+	ApiConsumes,
+	ApiCookieAuth,
+	ApiOperation,
+	ApiTags,
+} from '@nestjs/swagger';
 import { PERMISSIONS } from '@repo/constants';
 import { Session, UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
@@ -27,6 +37,7 @@ import { SuppliersQueryDto } from './dto/suppliers-query.dto';
 import { SupplierOnboardingService } from './services/supplier-onboarding.service';
 import { SuppliersService } from './services/suppliers.service';
 import { SuppliersExportService } from './services/suppliers-export.service';
+import { SuppliersImportService } from './services/suppliers-import.service';
 
 @ApiTags('Suppliers')
 @UseGuards(PermissionsGuard)
@@ -36,6 +47,7 @@ export class SuppliersController {
 	constructor(
 		private readonly suppliersService: SuppliersService,
 		private readonly exportService: SuppliersExportService,
+		private readonly importService: SuppliersImportService,
 		private readonly onboardingService: SupplierOnboardingService
 	) {}
 
@@ -72,6 +84,14 @@ export class SuppliersController {
 		return this.suppliersService.getSuppliers(query);
 	}
 
+	// a;;
+	@Get('all')
+	@ApiOperation({ summary: 'Get all suppliers' })
+	@RequirePermissions(PERMISSIONS.SUPPLIERS_VIEW)
+	async getAllSuppliers() {
+		return this.suppliersService.getAllSuppliers();
+	}
+
 	@Post()
 	@ApiOperation({ summary: 'Create a new supplier' })
 	@RequirePermissions(PERMISSIONS.SUPPLIERS_CREATE)
@@ -80,6 +100,25 @@ export class SuppliersController {
 		@Session() session: UserSession
 	) {
 		return this.suppliersService.createSupplier(dto, session.user.id);
+	}
+
+	@Post('upload')
+	@ApiOperation({ summary: 'Import suppliers from CSV/Excel' })
+	@UseInterceptors(FileInterceptor('file'))
+	@ApiConsumes('multipart/form-data')
+	@ApiBody({
+		schema: {
+			type: 'object',
+			properties: { file: { type: 'string', format: 'binary' } },
+		},
+	})
+	@RequirePermissions(PERMISSIONS.SUPPLIERS_IMPORT)
+	async uploadSuppliers(
+		@UploadedFile() file: Express.Multer.File,
+		@Session() session: UserSession
+	) {
+		if (!file) throw new BadRequestException('No file uploaded');
+		return this.importService.uploadSuppliers(file, session.user.id);
 	}
 
 	@Post(':id/invite')

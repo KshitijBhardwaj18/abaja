@@ -1,8 +1,10 @@
 'use client';
 
 import type { RequisitionType } from '@repo/types';
+import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
 import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { useRedirect } from '@/hooks/useRedirect';
 import { getRequestsColumns } from './requests-columns';
 
@@ -13,8 +15,11 @@ interface RequestsTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onWithdraw: (id: string) => void;
 	onDuplicate: (id: string) => void;
+	rowSelection?: RowSelectionState;
+	onRowSelectionChange?: OnChangeFn<RowSelectionState>;
 }
 
 export function RequestsTable({
@@ -24,13 +29,18 @@ export function RequestsTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onWithdraw,
 	onDuplicate,
+	rowSelection,
+	onRowSelectionChange,
 }: RequestsTableProps) {
 	const { redirect } = useRedirect();
+	const user = useAuth();
+
 	const columns = useMemo(
-		() => getRequestsColumns(onWithdraw, onDuplicate),
-		[onWithdraw, onDuplicate]
+		() => getRequestsColumns(user, { onWithdraw, onDuplicate }),
+		[user, onWithdraw, onDuplicate]
 	);
 
 	const handleRowClick = useCallback(
@@ -49,8 +59,12 @@ export function RequestsTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No requests found.'
 			onRowClick={handleRowClick}
+			rowSelection={rowSelection}
+			onRowSelectionChange={onRowSelectionChange}
+			getRowId={(row) => row.id}
 		/>
 	);
 }

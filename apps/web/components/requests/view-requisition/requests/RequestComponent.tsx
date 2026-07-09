@@ -1,7 +1,9 @@
 'use client';
 
-import type { RequisitionType } from '@repo/types';
+import type { ReassignLineInput, RequisitionType } from '@repo/types';
+import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
+import { Route } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -9,11 +11,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
 	useApproveLineItemMutation,
 	useCancelLineItemMutation,
+	useReassignHandlersMutation,
 	useReturnLineItemMutation,
 } from '@/queries';
 import { ApprovalActionBar } from './approval-action-bar';
 import { ApprovalRow } from './approval-row';
 import { getLineItemsColumns } from './line-items-columns';
+import { ReassignHandlersDialog } from './reassign-handlers-dialog';
 import { getRequisitionPermissions } from './requisition-permissions';
 import { RevisionThreadCard } from './revision-thread-card';
 
@@ -24,13 +28,19 @@ interface RequestComponentProps {
 export function RequestComponent({ requisition }: RequestComponentProps) {
 	const user = useAuth();
 	const lines = requisition.lines ?? [];
-	const { hasActions } = getRequisitionPermissions(requisition, user.id);
+	const { hasActions, canReassignHandlers } = getRequisitionPermissions(
+		requisition,
+		user.id
+	);
 
 	const approveLine = useApproveLineItemMutation();
 	const returnLine = useReturnLineItemMutation();
 	const cancelLine = useCancelLineItemMutation();
+	const reassignHandlers = useReassignHandlersMutation();
 
 	const [returnLineId, setReturnLineId] = useState<string | null>(null);
+	const [cancelLineId, setCancelLineId] = useState<string | null>(null);
+	const [reassignOpen, setReassignOpen] = useState(false);
 
 	const handleApproveLine = useCallback(
 		(lineId: string) => {
@@ -50,11 +60,22 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 		[returnLine, requisition.id, returnLineId]
 	);
 
-	const handleCancelLine = useCallback(
-		(lineId: string) => {
-			cancelLine.mutate({ requisitionId: requisition.id, lineId });
+	const handleCancelLine = useCallback(() => {
+		if (!cancelLineId) return;
+		cancelLine.mutate(
+			{ requisitionId: requisition.id, lineId: cancelLineId },
+			{ onSettled: () => setCancelLineId(null) }
+		);
+	}, [cancelLine, requisition.id, cancelLineId]);
+
+	const handleReassignHandlers = useCallback(
+		(data: { lineAssignments: ReassignLineInput[] }) => {
+			reassignHandlers.mutate(
+				{ id: requisition.id, ...data },
+				{ onSuccess: () => setReassignOpen(false) }
+			);
 		},
-		[cancelLine, requisition.id]
+		[reassignHandlers, requisition.id]
 	);
 
 	const columns = useMemo(
@@ -64,9 +85,9 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 				user: user,
 				onApproveLine: handleApproveLine,
 				onReturnLine: setReturnLineId,
-				onCancelLine: handleCancelLine,
+				onCancelLine: setCancelLineId,
 			}),
-		[requisition, user, handleApproveLine, handleCancelLine]
+		[requisition, user, handleApproveLine]
 	);
 
 	return (
@@ -84,10 +105,20 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 				emptyMessage='No line items.'
 				stickyLastColumn={hasActions}
 				toolbar={
-					<div className='px-4 py-3 border-b border-border/60'>
+					<div className='px-4 py-3 border-b border-border/60 flex items-center justify-between'>
 						<h2 className='text-sm font-semibold'>
 							Line items ({lines.length})
 						</h2>
+						{canReassignHandlers && (
+							<Button
+								variant='outline'
+								size='sm'
+								onClick={() => setReassignOpen(true)}
+							>
+								<Route className='size-4 mr-1.5' />
+								Reassign handlers
+							</Button>
+						)}
 					</div>
 				}
 			/>
@@ -95,15 +126,22 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 			<Card className='rounded-2xl p-4 gap-0 shadow-none'>
 				<h2 className='text-sm font-semibold mb-1'>Approval ladder</h2>
 				<div className='divide-y divide-border/60'>
-					<ApprovalRow
-						stepLabel='Factory Manager'
-						name={requisition.factoryManager?.name}
-						organisation={requisition.organisation?.name}
-						decision={requisition.factoryManagerDecision}
-						comments={requisition.factoryManagerComments}
-						actionAt={requisition.factoryManagerActionAt}
-						skipped={!requisition.factoryManager}
-					/>
+					{/* FM step relevance is based on this requisition's own history
+						(a decision was recorded, or it's currently awaiting FM) — not
+						the organisation's current toggle, since that can change after
+						the requisition was raised and shouldn't rewrite its past. */}
+					{(!!requisition.factoryManagerDecision ||
+						requisition.status === 'PENDING_FM') && (
+						<ApprovalRow
+							stepLabel='Factory Manager'
+							name={requisition.factoryManager?.name}
+							organisation={requisition.organisation?.name}
+							decision={requisition.factoryManagerDecision}
+							comments={requisition.factoryManagerComments}
+							actionAt={requisition.factoryManagerActionAt}
+							skipped={!requisition.factoryManager}
+						/>
+					)}
 					<ApprovalRow
 						stepLabel='Purchase Head'
 						name={requisition.purchaseHead?.name}
@@ -130,6 +168,31 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 				showReasonInput
 				reasonPlaceholder='Enter reason...'
 			/>
+
+			<ConfirmDialog
+				open={!!cancelLineId}
+				onOpenChange={(open) => {
+					if (!open) setCancelLineId(null);
+				}}
+				title='Cancel line item'
+				description='Are you sure you want to cancel this line item? This action cannot be undone.'
+				confirmLabel='Cancel item'
+				confirmVariant='destructive'
+				isPending={cancelLine.isPending}
+				onConfirm={handleCancelLine}
+			/>
+
+			{reassignOpen && (
+				<ReassignHandlersDialog
+					open={reassignOpen}
+					onOpenChange={setReassignOpen}
+					isPending={reassignHandlers.isPending}
+					requisitionNumber={requisition.requisitionNumber}
+					defaultHandlerName={requisition.procurementHandler?.name}
+					lines={lines}
+					onConfirm={handleReassignHandlers}
+				/>
+			)}
 		</div>
 	);
 }

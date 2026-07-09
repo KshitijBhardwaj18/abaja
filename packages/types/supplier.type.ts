@@ -6,9 +6,30 @@ import {
 	SupplierStatus,
 	SupplierType as SupplierTypeEnum,
 } from '@repo/db';
-import { SupplierSchema } from '@repo/schemas';
+import { SupplierSchema, UploadSuppliersSchema } from '@repo/schemas';
 import { z } from 'zod';
 import { PaginatedRequestType } from './pagination.type';
+
+export type UploadSuppliersInput = z.infer<typeof UploadSuppliersSchema>;
+
+export interface RawSupplierRow {
+	Supplier?: string;
+	Email?: string;
+	Types?: string;
+	Country?: string;
+	[key: string]: string | number | null | undefined;
+}
+
+export interface ParsedSupplierRow {
+	name: string;
+	email: string;
+	types: SupplierTypeEnum[];
+	country: string;
+}
+
+export interface ParsedSuppliersOutput {
+	suppliers: ParsedSupplierRow[];
+}
 
 export type SupplierCategoryType = Omit<SupplierCategory, 'category'> & {
 	category: Omit<Category, 'createdAt' | 'updatedAt'>;

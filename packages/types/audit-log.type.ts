@@ -21,6 +21,7 @@ export type AuditLogEvent = {
 	entity: AuditLogCategory;
 	requestId?: string;
 	supplierId?: string;
+	freightRequestId?: string;
 	performedByUserId: string;
 	description?: string | null;
 	meta?: AuditFieldChange[] | Record<string, unknown>;

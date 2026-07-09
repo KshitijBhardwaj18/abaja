@@ -3,17 +3,116 @@ import { LineType } from '@repo/db';
 import { Type } from 'class-transformer';
 import {
 	IsArray,
-	IsBoolean,
 	IsEnum,
 	IsISO8601,
 	IsNotEmpty,
 	IsNumber,
+	IsObject,
 	IsOptional,
 	IsString,
 	IsUUID,
 	Min,
 	ValidateNested,
 } from 'class-validator';
+
+export class CartonSpecDto {
+	@ApiProperty({ required: false })
+	@IsUUID()
+	@IsOptional()
+	sourceCartonId?: string;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	boxType?: string;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	fluteType?: string;
+
+	@ApiProperty({ required: false })
+	@IsNumber()
+	@IsOptional()
+	plyCount?: number;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	topLiner?: string;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	printFinish?: string;
+
+	@ApiProperty({ required: false })
+	@IsNumber()
+	@IsOptional()
+	gsm?: number;
+
+	@ApiProperty({ required: false })
+	@IsNumber()
+	@IsOptional()
+	lengthMm?: number;
+
+	@ApiProperty({ required: false })
+	@IsNumber()
+	@IsOptional()
+	widthMm?: number;
+
+	@ApiProperty({ required: false })
+	@IsNumber()
+	@IsOptional()
+	heightMm?: number;
+}
+
+export class BoxSpecDto {
+	@ApiProperty({ required: false })
+	@IsUUID()
+	@IsOptional()
+	sourceBoxLabelId?: string;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	code?: string;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	refNumber?: string;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	description?: string;
+
+	@ApiProperty({ required: false })
+	@IsNumber()
+	@IsOptional()
+	sizeL?: number;
+
+	@ApiProperty({ required: false })
+	@IsNumber()
+	@IsOptional()
+	sizeB?: number;
+
+	@ApiProperty({ required: false })
+	@IsNumber()
+	@IsOptional()
+	sizeH?: number;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	colour?: string;
+
+	@ApiProperty({ required: false })
+	@IsString()
+	@IsOptional()
+	board?: string;
+}
 
 export class CreateLineItemDto {
 	@ApiProperty({
@@ -86,6 +185,20 @@ export class CreateLineItemDto {
 	@IsString()
 	@IsOptional()
 	contractDuration?: string;
+
+	@ApiProperty({ required: false, type: CartonSpecDto })
+	@IsObject()
+	@IsOptional()
+	@ValidateNested()
+	@Type(() => CartonSpecDto)
+	cartonSpec?: CartonSpecDto;
+
+	@ApiProperty({ required: false, type: BoxSpecDto })
+	@IsObject()
+	@IsOptional()
+	@ValidateNested()
+	@Type(() => BoxSpecDto)
+	boxSpec?: BoxSpecDto;
 }
 
 export class CreateRequisitionDto {
@@ -98,6 +211,15 @@ export class CreateRequisitionDto {
 	@IsOptional()
 	departmentId?: string;
 
+	@ApiProperty({
+		required: false,
+		description:
+			'User to attribute this requisition to. Defaults to the logged-in user when raising on behalf of someone else is not applicable.',
+	})
+	@IsUUID()
+	@IsOptional()
+	requesterId?: string;
+
 	@ApiProperty({ required: false })
 	@IsString()
 	@IsOptional()
@@ -107,11 +229,6 @@ export class CreateRequisitionDto {
 	@IsString()
 	@IsOptional()
 	remarks?: string;
-
-	@ApiProperty({ required: false })
-	@IsBoolean()
-	@IsOptional()
-	isDraft?: boolean;
 
 	@ApiProperty({ type: [CreateLineItemDto] })
 	@IsArray()

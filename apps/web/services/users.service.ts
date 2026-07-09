@@ -34,7 +34,7 @@ export class UsersService {
 	}
 
 	static async toggleUserStatus(userId: string) {
-		return await ApiClient.patch<{ message: string }>(
+		return await ApiClient.patch<{ message: string; isActive: boolean }>(
 			`/api/users/${userId}/toggle-status`
 		);
 	}

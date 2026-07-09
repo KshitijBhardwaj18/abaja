@@ -14,6 +14,10 @@ export class CartonsService {
 		);
 	}
 
+	static async getAllCartons() {
+		return await ApiClient.get<CartonType[]>('/api/cartons/all');
+	}
+
 	static async getCartonById(id: string) {
 		return await ApiClient.get<CartonType>(`/api/cartons/${id}`);
 	}
@@ -34,6 +38,13 @@ export class CartonsService {
 
 	static async deleteCarton(id: string) {
 		return await ApiClient.delete<{ message: string }>(`/api/cartons/${id}`);
+	}
+
+	static async toggleActive(id: string) {
+		return await ApiClient.patch<{ message: string; isActive: boolean }>(
+			`/api/cartons/${id}/toggle-active`,
+			{}
+		);
 	}
 
 	static async uploadCartons(formData: FormData) {

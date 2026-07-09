@@ -94,6 +94,12 @@ export class SuppliersService {
 		return { data, totalCount, page, limit: pageSize };
 	}
 
+	async getAllSuppliers() {
+		return this.prisma.supplier.findMany({
+			include: SUPPLIER_INCLUDE,
+		});
+	}
+
 	async getStats() {
 		const [total, onboarding, onboarded, blacklisted] = await Promise.all([
 			this.prisma.supplier.count(),

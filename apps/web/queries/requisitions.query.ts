@@ -1,10 +1,14 @@
 import type {
+	ApproveRequisitionInput,
 	CreateRequisitionPayload,
+	ReassignHandlersInput,
 	RequisitionsQueryParams,
 	UpdateRequisitionPayload,
 } from '@repo/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { downloadBlob } from '@/lib/download-blob';
 import { RequisitionsService } from '@/services/requisitions.service';
 
 export const REQUISITIONS_QUERY_KEY = {
@@ -28,6 +32,24 @@ export const useRequisitionByIdQuery = (id: string) => {
 		queryKey: REQUISITIONS_QUERY_KEY.detail(id),
 		queryFn: () => RequisitionsService.getRequisitionById(id),
 		enabled: !!id,
+		retry: false,
+	});
+};
+
+export const useExportRequisitions = () => {
+	return useMutation({
+		mutationFn: (params?: Partial<RequisitionsQueryParams>) =>
+			RequisitionsService.exportExcel(params),
+		onSuccess: (blob) => {
+			downloadBlob(
+				blob,
+				`requests-export-${format(new Date(), 'yyyy-MM-dd')}.xlsx`
+			);
+			toast.success('Requests exported successfully');
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
 	});
 };
 
@@ -98,21 +120,6 @@ export const useCancelRequisitionMutation = () => {
 	});
 };
 
-export const useSubmitRequisitionMutation = () => {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationFn: (id: string) => RequisitionsService.submitRequisition(id),
-		onSuccess: (data) => {
-			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
-		},
-		onError: (error: Error) => {
-			toast.error(error.message);
-		},
-	});
-};
-
 export const useReSubmitRequisitionMutation = () => {
 	const queryClient = useQueryClient();
 
@@ -132,16 +139,24 @@ export const useApproveRequisitionMutation = () => {
 	const queryClient = useQueryClient();
 
 	return useMutation({
-		mutationFn: ({
-			id,
-			...data
-		}: {
-			id: string;
-			handlerId?: string;
-			purchaseType?: string;
-			notes?: string;
-			lineHandlers?: { lineId: string; handlerId: string }[];
-		}) => RequisitionsService.approveRequisition(id, data),
+		mutationFn: ({ id, ...data }: { id: string } & ApproveRequisitionInput) =>
+			RequisitionsService.approveRequisition(id, data),
+		onSuccess: (data) => {
+			toast.success(data.message);
+			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
+export const useReassignHandlersMutation = () => {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({ id, ...data }: { id: string } & ReassignHandlersInput) =>
+			RequisitionsService.reassignHandlers(id, data),
 		onSuccess: (data) => {
 			toast.success(data.message);
 			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });

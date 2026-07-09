@@ -2,6 +2,7 @@ import type {
 	ApproveRequisitionInput,
 	CreateRequisitionPayload,
 	PaginatedResponseType,
+	ReassignHandlersInput,
 	RequisitionsQueryParams,
 	RequisitionType,
 	RevisionThreadEntryType,
@@ -19,6 +20,15 @@ export class RequisitionsService {
 
 	static async getRequisitionById(id: string) {
 		return await ApiClient.get<RequisitionType>(`/api/requisitions/${id}`);
+	}
+
+	static async exportExcel(params?: Partial<RequisitionsQueryParams>) {
+		return ApiClient.request<Blob>({
+			method: 'GET',
+			url: '/api/requisitions/export',
+			params: params as Record<string, unknown>,
+			responseType: 'blob',
+		});
 	}
 
 	static async createRequisition(data: CreateRequisitionPayload) {
@@ -57,13 +67,6 @@ export class RequisitionsService {
 		);
 	}
 
-	static async submitRequisition(id: string) {
-		return await ApiClient.patch<{ message: string }>(
-			`/api/requisitions/${id}/submit`,
-			{}
-		);
-	}
-
 	static async reSubmitRequisition(id: string) {
 		return await ApiClient.patch<{ message: string }>(
 			`/api/requisitions/${id}/resubmit`,
@@ -75,6 +78,13 @@ export class RequisitionsService {
 		return await ApiClient.patch<{ message: string }>(
 			`/api/requisitions/${id}/approve`,
 			data ?? {}
+		);
+	}
+
+	static async reassignHandlers(id: string, data: ReassignHandlersInput) {
+		return await ApiClient.patch<{ message: string }>(
+			`/api/requisitions/${id}/reassign-handlers`,
+			data
 		);
 	}
 

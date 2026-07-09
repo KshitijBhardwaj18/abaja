@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useDebounce } from 'use-debounce';
 import { PageHeader } from '@/components/page-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useCartonsQuery,
 	useDeleteCartonMutation,
@@ -18,13 +19,11 @@ import { CartonMetricCards } from './carton-stats';
 import { CartonTable } from './carton-table';
 import { UploadCartonsDialog } from './UploadCartonsDialog';
 
-const PAGE_SIZE = 10;
-
 export function CartonsComponent() {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
-	const [statusFilter, setStatusFilter] = useState('ALL');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 	const [showUpload, setShowUpload] = useState(false);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -36,9 +35,8 @@ export function CartonsComponent() {
 
 	const { data, isLoading } = useCartonsQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: debouncedSearch || undefined,
-		status: statusFilter === 'ALL' ? undefined : statusFilter,
 	});
 
 	const cartons: CartonType[] = data?.data ?? [];
@@ -69,28 +67,31 @@ export function CartonsComponent() {
 				/>
 				<CartonMetricCards />
 				<div className='space-y-3'>
-					<CartonFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							resetPage();
-						}}
-						statusFilter={statusFilter}
-						onStatusFilterChange={(v) => {
-							setStatusFilter(v);
-							resetPage();
-						}}
-					/>
+					<div className='flex items-center'>
+						<CartonFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								resetPage();
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 					<CartonTable
 						data={cartons}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onRowClick={(carton) =>
-							router.push(`/master-data/cartons/${carton.id}`)
+							router.push(`/master-data/cartons/edit/${carton.id}`)
 						}
+						onEdit={(id) => router.push(`/master-data/cartons/edit/${id}`)}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}
 						onRowSelectionChange={handleRowSelectionChange}

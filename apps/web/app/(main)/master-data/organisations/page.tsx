@@ -4,7 +4,10 @@ import RoleWrapper from '@/components/RoleWrapper';
 
 const OrganisationsPage = () => {
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.ORGANISATIONS_VIEW.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.ORGANISATIONS_VIEW.value]}
+			showUnauthorized
+		>
 			<OrganisationsAndSiteComponent />
 		</RoleWrapper>
 	);

@@ -8,3 +8,19 @@ export const ITEMS_EXPORT_HEADERS = [
 	'Status',
 	'Sites',
 ] as const;
+
+export const ITEMS_IMPORT_HEADERS = [
+	'Name',
+	'Category Code',
+	'UOM',
+	'HS Code',
+	'Description',
+	'Status',
+] as const;
+
+export const SERVICES_IMPORT_HEADERS = [
+	'Name',
+	'Category Code',
+	'Description',
+	'Status',
+] as const;

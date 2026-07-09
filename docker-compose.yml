@@ -3,7 +3,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: albahja:latest
     container_name: albahja-app
+    command: sh -c "pnpm db:deploy && pnpm start"
     ports:
       - "3000:3000"
       - "3001:3001"
@@ -12,6 +14,18 @@ services:
       - apps/web/.env
       - apps/supplier-web/.env
       - apps/server/.env
+    restart: on-failure:5
+    networks:
+      - app_network
+
+  albahja-worker:
+    image: albahja:latest
+    container_name: albahja-worker
+    command: sh -c "pnpm start:worker"
+    env_file:
+      - apps/server/.env
+    depends_on:
+      - albahja-app
     restart: on-failure:5
     networks:
       - app_network

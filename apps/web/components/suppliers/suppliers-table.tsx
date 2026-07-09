@@ -3,8 +3,9 @@
 import type { SupplierType } from '@repo/types';
 import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
 import { useRouter } from 'next/navigation';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getSuppliersColumns } from './suppliers-columns';
 
 interface SuppliersTableProps {
@@ -14,6 +15,7 @@ interface SuppliersTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onToggleStatus: (supplier: SupplierType) => void;
 	togglingId: string | null;
 	rowSelection?: RowSelectionState;
@@ -27,15 +29,27 @@ export function SuppliersTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onToggleStatus,
 	togglingId,
 	rowSelection,
 	onRowSelectionChange,
 }: SuppliersTableProps) {
 	const router = useRouter();
+	const user = useAuth();
+	const handleView = useCallback(
+		(id: string) => router.push(`/suppliers/${id}`),
+		[router]
+	);
+
 	const columns = useMemo(
-		() => getSuppliersColumns({ onToggleStatus, togglingId }),
-		[onToggleStatus, togglingId]
+		() =>
+			getSuppliersColumns(user, {
+				onView: handleView,
+				onToggleStatus,
+				togglingId,
+			}),
+		[user, handleView, onToggleStatus, togglingId]
 	);
 
 	return (
@@ -47,6 +61,7 @@ export function SuppliersTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			onRowClick={(supplier) => router.push(`/suppliers/${supplier.id}`)}
 			emptyMessage='No suppliers found.'
 			rowSelection={rowSelection}

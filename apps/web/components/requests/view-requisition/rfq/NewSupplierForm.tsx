@@ -4,14 +4,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { COUNTRIES, SUPPLIER_TYPE_OPTIONS } from '@repo/constants';
 import { SupplierSchema } from '@repo/schemas';
 import type { SupplierInput } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
 import { Combobox } from '@repo/ui/components/combobox';
 import { Input } from '@repo/ui/components/input';
 import { Label } from '@repo/ui/components/label';
 import { MultiSelect } from '@repo/ui/components/multi-select';
-import { Loader2, UserPlus, X } from 'lucide-react';
+import { UserPlus, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
+import LoadingButton from '@/components/general/LoadingButton';
 import { useAllCategoriesQuery, useCreateSupplierMutation } from '@/queries';
 
 const TYPE_OPTIONS = SUPPLIER_TYPE_OPTIONS.map((t) => ({
@@ -21,12 +21,14 @@ const TYPE_OPTIONS = SUPPLIER_TYPE_OPTIONS.map((t) => ({
 
 interface NewSupplierFormProps {
 	defaultCategoryId: string | null;
+	defaultTypes?: string[];
 	onCreated: (supplierId: string) => void;
 	onCancel: () => void;
 }
 
 export function NewSupplierForm({
 	defaultCategoryId,
+	defaultTypes,
 	onCreated,
 	onCancel,
 }: NewSupplierFormProps) {
@@ -36,7 +38,7 @@ export function NewSupplierForm({
 			name: '',
 			email: '',
 			country: '',
-			types: [],
+			types: defaultTypes ?? [],
 			categoryIds: defaultCategoryId ? [defaultCategoryId] : [],
 		},
 	});
@@ -168,19 +170,17 @@ export function NewSupplierForm({
 				/>
 			</div>
 			<div className='flex justify-end'>
-				<Button
+				<LoadingButton
 					size='sm'
 					onClick={handleSubmit}
-					disabled={createMutation.isPending}
-					className='gap-1.5'
+					isLoading={createMutation.isPending}
+					className='text-white'
 				>
-					{createMutation.isPending ? (
-						<Loader2 className='size-3.5 animate-spin' />
-					) : (
-						<UserPlus className='size-3.5' />
+					{!createMutation.isPending && (
+						<UserPlus className='size-3.5 mr-1.5' />
 					)}
-					{createMutation.isPending ? 'Creating…' : 'Create & select'}
-				</Button>
+					Create & select
+				</LoadingButton>
 			</div>
 		</div>
 	);

@@ -1,0 +1,1 @@
+export { BoxLabelsComponent } from './BoxLabelsComponent';

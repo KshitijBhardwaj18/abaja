@@ -5,6 +5,7 @@ import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
+import { useAuth } from '@/contexts/AuthContext';
 import { getContainerTypesColumns } from './container-types-columns';
 
 interface ContainerTypesTableProps {
@@ -14,6 +15,7 @@ interface ContainerTypesTableProps {
 	totalCount: number;
 	pageSize: number;
 	onPageChange: (page: number) => void;
+	onPageSizeChange?: (pageSize: number) => void;
 	onDelete?: (id: string) => void;
 	rowSelection?: RowSelectionState;
 	onRowSelectionChange?: OnChangeFn<RowSelectionState>;
@@ -26,11 +28,13 @@ export function ContainerTypesTable({
 	totalCount,
 	pageSize,
 	onPageChange,
+	onPageSizeChange,
 	onDelete,
 	rowSelection,
 	onRowSelectionChange,
 }: ContainerTypesTableProps) {
 	const router = useRouter();
+	const user = useAuth();
 
 	const handleEdit = useCallback(
 		(id: string) => {
@@ -40,8 +44,8 @@ export function ContainerTypesTable({
 	);
 
 	const columns = useMemo(
-		() => getContainerTypesColumns({ onDelete }),
-		[onDelete]
+		() => getContainerTypesColumns(user, { onEdit: handleEdit, onDelete }),
+		[user, handleEdit, onDelete]
 	);
 
 	return (
@@ -53,6 +57,7 @@ export function ContainerTypesTable({
 			totalCount={totalCount}
 			pageSize={pageSize}
 			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No container types found.'
 			onRowClick={(row) => handleEdit(row.id)}
 			rowSelection={rowSelection}

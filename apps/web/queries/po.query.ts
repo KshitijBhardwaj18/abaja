@@ -4,14 +4,23 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { ApiClient } from '@/lib/api-client';
 import { PoService } from '@/services';
+import { REQUISITIONS_QUERY_KEY } from './requisitions.query';
 
 export const PO_QUERY_KEY = {
 	all: ['po'] as const,
+	forShipments: ['po', 'for-shipments'] as const,
 	suppliers: (requestId: string) =>
 		[...PO_QUERY_KEY.all, 'suppliers', requestId] as const,
 	detail: (poId: string) => [...PO_QUERY_KEY.all, 'detail', poId] as const,
 	byRequisition: (requisitionId: string) =>
 		[...PO_QUERY_KEY.all, 'requisition', requisitionId] as const,
+};
+
+export const usePosForShipmentsQuery = () => {
+	return useQuery({
+		queryKey: PO_QUERY_KEY.forShipments,
+		queryFn: () => PoService.getPosForShipments(),
+	});
 };
 
 export const usePosByRequisitionQuery = (requisitionId: string) => {
@@ -60,6 +69,36 @@ export const useCreatePoMutation = () => {
 			});
 			queryClient.invalidateQueries({
 				queryKey: PO_QUERY_KEY.byRequisition(variables.requestId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: REQUISITIONS_QUERY_KEY.detail(variables.requestId),
+			});
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
+export const useCreateLocalPoMutation = () => {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({
+			requestId,
+			lineIds,
+		}: {
+			requestId: string;
+			lineIds: string[];
+		}) => PoService.createLocalPo(requestId, lineIds),
+		onSuccess: (data, variables) => {
+			toast.success('Purchase order created successfully');
+			queryClient.setQueryData(PO_QUERY_KEY.detail(data.id), data);
+			queryClient.invalidateQueries({
+				queryKey: PO_QUERY_KEY.byRequisition(variables.requestId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: REQUISITIONS_QUERY_KEY.detail(variables.requestId),
 			});
 		},
 		onError: (error: Error) => {

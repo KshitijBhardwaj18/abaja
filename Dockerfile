@@ -10,4 +10,4 @@ RUN pnpm install && \
     pnpm db:generate && \
     pnpm build
 
-CMD pnpm db:deploy && pnpm start
+CMD ["sh", "-c", "pnpm db:deploy && pnpm start"]

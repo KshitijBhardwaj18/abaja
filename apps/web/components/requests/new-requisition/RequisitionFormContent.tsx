@@ -13,6 +13,7 @@ import { useEffect, useMemo } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormPageHeader } from '@/components/shared/form-page-header';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAllUsersQuery } from '@/queries';
@@ -22,12 +23,14 @@ import { ItemsServicesSection } from './sections/ItemsServicesSection';
 interface RequisitionFormContentProps {
 	form: UseFormReturn<CreateRequisitionInput>;
 	handleSubmit: () => void;
-	handleSaveDraft: () => void;
+	handleCancel: () => void;
+	confirmLeave: () => void;
+	showLeaveConfirm: boolean;
+	setShowLeaveConfirm: (open: boolean) => void;
 	addLine: () => void;
 	removeLine: (index: number) => void;
 	isEditMode: boolean;
 	hasChanges: boolean;
-	isPendingDraft: boolean;
 	isPendingSubmit: boolean;
 	isAnyPending: boolean;
 	requiredPermission: string;
@@ -38,12 +41,14 @@ interface RequisitionFormContentProps {
 export function RequisitionFormContent({
 	form,
 	handleSubmit,
-	handleSaveDraft,
+	handleCancel,
+	confirmLeave,
+	showLeaveConfirm,
+	setShowLeaveConfirm,
 	addLine,
 	removeLine,
 	isEditMode,
 	hasChanges,
-	isPendingDraft,
 	isPendingSubmit,
 	isAnyPending,
 	requiredPermission,
@@ -109,11 +114,10 @@ export function RequisitionFormContent({
 								{!isEditMode && (
 									<LoadingButton
 										variant='outline'
-										onClick={handleSaveDraft}
-										isLoading={isPendingDraft}
-										disabled={isAnyPending || !hasPermission || isPendingDraft}
+										onClick={handleCancel}
+										disabled={isAnyPending}
 									>
-										Save draft
+										Cancel
 									</LoadingButton>
 								)}
 								<LoadingButton
@@ -244,6 +248,17 @@ export function RequisitionFormContent({
 					</Form>
 				</div>
 			</div>
+
+			<ConfirmDialog
+				open={showLeaveConfirm}
+				onOpenChange={setShowLeaveConfirm}
+				title='Leave without saving?'
+				description="Your progress on this form hasn't been saved and will be lost if you leave now."
+				confirmLabel='Leave & discard'
+				confirmVariant='destructive'
+				isPending={false}
+				onConfirm={confirmLeave}
+			/>
 		</>
 	);
 }

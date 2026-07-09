@@ -55,4 +55,12 @@ export class CategoriesService {
 			responseType: 'blob',
 		});
 	}
+
+	static async uploadCategories(formData: FormData) {
+		return ApiClient.post<{
+			created: number;
+			updated: number;
+			message: string;
+		}>('/api/categories/upload', formData);
+	}
 }

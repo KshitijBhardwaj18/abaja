@@ -1,10 +1,11 @@
 'use client';
 
-import type { PortAndAirportType } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
+import { PERMISSIONS } from '@repo/constants';
+import type { AuthContextType, PortAndAirportType } from '@repo/types';
 import { Checkbox } from '@repo/ui/components/checkbox';
+import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Trash2 } from 'lucide-react';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 
 interface PortsAndAirportsColumnsOptions {
 	onEdit?: (id: string) => void;
@@ -12,18 +13,26 @@ interface PortsAndAirportsColumnsOptions {
 }
 
 export function getPortsAndAirportsColumns(
+	user: AuthContextType,
 	options?: PortsAndAirportsColumnsOptions
 ): ColumnDef<PortAndAirportType>[] {
-	return [
+	const canDelete = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.PORTS_AND_AIRPORTS_DELETE.value
+	);
+
+	const canUpdate = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.PORTS_AND_AIRPORTS_UPDATE.value
+	);
+
+	const columns: ColumnDef<PortAndAirportType>[] = [
 		{
 			id: 'select',
-			size: 40,
+			size: 30,
 			header: ({ table }) => (
 				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
+					checked={table.getIsAllPageRowsSelected()}
 					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
 					aria-label='Select all'
 				/>
@@ -74,20 +83,23 @@ export function getPortsAndAirportsColumns(
 			header: 'Country',
 			cell: ({ row }) => row.original.country || '-',
 		},
-		{
+	];
+
+	if (canUpdate || canDelete) {
+		columns.push({
 			id: 'actions',
 			header: 'Actions',
-			size: 56,
+			size: 75,
 			cell: ({ row }) => (
-				<Button
-					variant='outline'
-					size='icon'
-					className='shadow-none'
-					onClick={() => options?.onDelete?.(row.original.id)}
-				>
-					<Trash2 className='h-4 w-4 text-destructive' />
-				</Button>
+				<TableActionsMenu
+					onEdit={() => options?.onEdit?.(row.original.id)}
+					onDelete={() => options?.onDelete?.(row.original.id)}
+					canDelete={canDelete}
+					canEdit={canUpdate}
+				/>
 			),
-		},
-	];
+		});
+	}
+
+	return columns;
 }

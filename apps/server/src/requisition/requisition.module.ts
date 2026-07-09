@@ -5,6 +5,7 @@ import { RequisitionController } from './requisition.controller';
 import { MainRequisitionReadService } from './services/main-requisition-read.service';
 import { MainRequisitionWriteService } from './services/main-requisition-write.service';
 import { RequisitionWriteService } from './services/requisition-write.service';
+import { RequisitionsExportService } from './services/requisitions-export.service';
 
 @Module({
 	imports: [AuditLogsModule],
@@ -13,6 +14,7 @@ import { RequisitionWriteService } from './services/requisition-write.service';
 		MainRequisitionReadService,
 		MainRequisitionWriteService,
 		RequisitionWriteService,
+		RequisitionsExportService,
 		ItemsService,
 	],
 })

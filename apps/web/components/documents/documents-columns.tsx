@@ -1,74 +1,76 @@
 'use client';
 
-import type { DocumentTypeType } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
-import { Checkbox } from '@repo/ui/components/checkbox';
+import type { DocumentRecord } from '@repo/types';
+import { formatDate } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Trash2 } from 'lucide-react';
-import { DocumentStatusCell } from './DocumentStatusCell';
+import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
+import { DocumentAttachmentChip } from './DocumentAttachmentChip';
 
-interface DocumentsColumnsOptions {
-	onDelete?: (id: string) => void;
+interface DocumentColumnsOptions {
+	onEdit: (doc: DocumentRecord) => void;
+	onDelete: (doc: DocumentRecord) => void;
 }
 
-export function getDocumentsColumns(
-	options?: DocumentsColumnsOptions
-): ColumnDef<DocumentTypeType>[] {
+export function getDocumentColumns(
+	options: DocumentColumnsOptions
+): ColumnDef<DocumentRecord>[] {
 	return [
 		{
-			id: 'select',
-			size: 40,
-			header: ({ table }) => (
-				<Checkbox
-					checked={
-						table.getIsAllPageRowsSelected() ||
-						(table.getIsSomePageRowsSelected() && 'indeterminate')
-					}
-					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-					aria-label='Select all'
-				/>
-			),
-			cell: ({ row }) => (
-				<Checkbox
-					checked={row.getIsSelected()}
-					onCheckedChange={(value) => row.toggleSelected(!!value)}
-					aria-label='Select row'
-				/>
-			),
-			enableSorting: false,
-			enableHiding: false,
+			accessorKey: 'documentType',
+			header: 'Document',
+			size: 180,
+			cell: ({ row }) =>
+				row.original.documentType?.name ?? row.original.documentName ?? '—',
 		},
 		{
-			accessorKey: 'name',
-			header: 'Document name',
-			cell: ({ row }) => (
-				<span className='font-medium'>{row.original.name}</span>
-			),
+			accessorKey: 'supplier',
+			header: 'Supplier',
+			size: 160,
+			cell: ({ row }) => row.original.supplier?.name ?? '—',
 		},
 		{
-			accessorKey: 'description',
-			header: 'Description',
-			cell: ({ row }) => row.original.description || '-',
+			accessorKey: 'documentNumber',
+			header: 'Doc no.',
+			size: 140,
+			cell: ({ row }) => row.original.documentNumber ?? '—',
 		},
 		{
-			id: 'status',
-			header: 'Status',
-			size: 100,
-			cell: ({ row }) => <DocumentStatusCell document={row.original} />,
+			accessorKey: 'issuedAt',
+			header: 'Issued',
+			size: 120,
+			cell: ({ row }) => formatDate(row.original.issuedAt) ?? '—',
+		},
+		{
+			id: 'uploadedBy',
+			header: 'Uploaded by',
+			size: 120,
+			cell: ({ row }) => row.original.uploadedByUser?.name ?? '—',
+		},
+		{
+			id: 'attachments',
+			header: 'Attachments',
+			size: 200,
+			cell: ({ row }) => {
+				const { attachments } = row.original;
+				if (!attachments.length) return '—';
+				return (
+					<div className='flex flex-wrap gap-1'>
+						{attachments.map((a) => (
+							<DocumentAttachmentChip key={a.id} name={a.name} url={a.url} />
+						))}
+					</div>
+				);
+			},
 		},
 		{
 			id: 'actions',
 			header: 'Actions',
-			size: 56,
+			size: 75,
 			cell: ({ row }) => (
-				<Button
-					variant='outline'
-					size='icon'
-					className='shadow-none'
-					onClick={() => options?.onDelete?.(row.original.id)}
-				>
-					<Trash2 className='h-4 w-4 text-destructive' />
-				</Button>
+				<TableActionsMenu
+					onEdit={() => options.onEdit(row.original)}
+					onDelete={() => options.onDelete(row.original)}
+				/>
 			),
 		},
 	];

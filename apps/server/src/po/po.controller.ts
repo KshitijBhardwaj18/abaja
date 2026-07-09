@@ -15,6 +15,7 @@ import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { RequirePermissions } from 'src/common/decorators/permissions.decorator';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { CreateGrnDto } from './dto/create-grn.dto';
+import { CreateLocalPoDto } from './dto/create-local-po.dto';
 import { ReturnPoDto } from './dto/return-po.dto';
 import { UpdatePoDto } from './dto/update-po.dto';
 import { GrnService } from './services/grn.service';
@@ -29,6 +30,14 @@ export class PoController {
 		private readonly poService: PoService,
 		private readonly grnService: GrnService
 	) {}
+
+	// get po for the shipments page
+	@Get()
+	@ApiOperation({ summary: 'Get all POs for the shipments page' })
+	@RequirePermissions(PERMISSIONS.PO_VIEW)
+	async getPosForShipmentsPage() {
+		return this.poService.getPosForShipmentsPage();
+	}
 
 	@Get(':requestId/suppliers')
 	@ApiOperation({ summary: 'Get awarded suppliers for a request' })
@@ -49,6 +58,21 @@ export class PoController {
 			requestId,
 			supplierId,
 			session.user.id
+		);
+	}
+
+	@Post(':requestId/local-po')
+	@ApiOperation({ summary: 'Create a local (manual) PO for a requisition' })
+	@RequirePermissions(PERMISSIONS.PO_CREATE)
+	async createLocalPo(
+		@Param('requestId', ParseUUIDPipe) requestId: string,
+		@Body() dto: CreateLocalPoDto,
+		@Session() session: UserSession
+	) {
+		return this.poService.createLocalPurchaseOrder(
+			requestId,
+			session.user.id,
+			dto.lineIds
 		);
 	}
 
@@ -73,23 +97,30 @@ export class PoController {
 	@RequirePermissions(PERMISSIONS.PO_UPDATE)
 	async updatePurchaseOrder(
 		@Param('poId', ParseUUIDPipe) poId: string,
-		@Body() dto: UpdatePoDto
+		@Body() dto: UpdatePoDto,
+		@Session() session: UserSession
 	) {
-		return this.poService.updatePurchaseOrder(poId, dto);
+		return this.poService.updatePurchaseOrder(poId, session.user.id, dto);
 	}
 
 	@Patch(':poId/submit')
 	@ApiOperation({ summary: 'Submit PO for Purchase Head sign-off' })
 	@RequirePermissions(PERMISSIONS.PO_UPDATE)
-	async submitForSignOff(@Param('poId', ParseUUIDPipe) poId: string) {
-		return this.poService.submitForSignOff(poId);
+	async submitForSignOff(
+		@Param('poId', ParseUUIDPipe) poId: string,
+		@Session() session: UserSession
+	) {
+		return this.poService.submitForSignOff(poId, session.user.id);
 	}
 
 	@Patch(':poId/resubmit')
 	@ApiOperation({ summary: 'Resubmit returned PO to Purchase Head' })
 	@RequirePermissions(PERMISSIONS.PO_UPDATE)
-	async resubmitToPh(@Param('poId', ParseUUIDPipe) poId: string) {
-		return this.poService.resubmitToPh(poId);
+	async resubmitToPh(
+		@Param('poId', ParseUUIDPipe) poId: string,
+		@Session() session: UserSession
+	) {
+		return this.poService.resubmitToPh(poId, session.user.id);
 	}
 
 	@Patch(':poId/approve')
@@ -115,15 +146,21 @@ export class PoController {
 	@Patch(':poId/send')
 	@ApiOperation({ summary: 'Send PO to supplier' })
 	@RequirePermissions(PERMISSIONS.PO_UPDATE)
-	async sendToSupplier(@Param('poId', ParseUUIDPipe) poId: string) {
-		return this.poService.sendToSupplier(poId);
+	async sendToSupplier(
+		@Param('poId', ParseUUIDPipe) poId: string,
+		@Session() session: UserSession
+	) {
+		return this.poService.sendToSupplier(poId, session.user.id);
 	}
 
 	@Delete(':poId')
 	@ApiOperation({ summary: 'Delete PO' })
 	@RequirePermissions(PERMISSIONS.PO_DELETE)
-	async cancelPo(@Param('poId', ParseUUIDPipe) poId: string) {
-		return this.poService.cancelPo(poId);
+	async cancelPo(
+		@Param('poId', ParseUUIDPipe) poId: string,
+		@Session() session: UserSession
+	) {
+		return this.poService.cancelPo(poId, session.user.id);
 	}
 
 	@Post(':poId/grn')

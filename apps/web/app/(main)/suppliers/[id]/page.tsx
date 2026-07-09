@@ -9,7 +9,10 @@ const SupplierOnboardingPage = async ({
 }) => {
 	const { id } = await params;
 	return (
-		<RoleWrapper permissions={[PERMISSIONS.SUPPLIERS_VIEW.value]}>
+		<RoleWrapper
+			permissions={[PERMISSIONS.SUPPLIERS_VIEW.value]}
+			showUnauthorized
+		>
 			<SupplierOnboardingDetail supplierId={id} />
 		</RoleWrapper>
 	);

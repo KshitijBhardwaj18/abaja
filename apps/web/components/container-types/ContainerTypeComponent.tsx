@@ -1,5 +1,6 @@
 'use client';
 
+import { PERMISSIONS } from '@repo/constants/dist';
 import { Button } from '@repo/ui/components/button';
 import type { RowSelectionState } from '@tanstack/react-table';
 import { Download, Plus, Upload } from 'lucide-react';
@@ -10,21 +11,22 @@ import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { SelectionIndicator } from '@/components/shared/selection-indicator';
 import {
 	useContainerTypesQuery,
 	useDeleteContainerTypeMutation,
 	useExportContainerTypes,
 } from '@/queries';
+import RoleWrapper from '../RoleWrapper';
 import { ContainerTypesFilters } from './container-types-filters';
 import { ContainerTypesMetrics } from './container-types-metrics';
 import { ContainerTypesTable } from './container-types-table';
 import { UploadContainerTypesDialog } from './UploadContainerTypesDialog';
 
-const PAGE_SIZE = 10;
-
 export function ContainerTypeComponent() {
 	const router = useRouter();
 	const [page, setPage] = useState(1);
+	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
@@ -35,7 +37,7 @@ export function ContainerTypeComponent() {
 
 	const { data, isLoading } = useContainerTypesQuery({
 		page,
-		limit: PAGE_SIZE,
+		limit: pageSize,
 		search: querySearch,
 	});
 
@@ -77,28 +79,42 @@ export function ContainerTypeComponent() {
 					description='Shipment and container catalogue — sea, air, courier and road options.'
 					actions={
 						<>
-							<Button variant='outline' onClick={() => setShowUpload(true)}>
-								<Upload className='size-4 mr-1.5' />
-								Import
-							</Button>
-							<LoadingButton
-								variant='outline'
-								isLoading={exportMutation.isPending}
-								disabled={!hasSelection || exportMutation.isPending}
-								onClick={handleExport}
+							<RoleWrapper
+								permissions={[PERMISSIONS.CONTAINER_TYPES_IMPORT.value]}
 							>
-								{!exportMutation.isPending && (
-									<Download className='size-4 mr-1.5' />
-								)}
-								{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
-							</LoadingButton>
-							<Button
-								onClick={() => router.push('/master-data/container-types/new')}
-								className='text-white'
+								<Button variant='outline' onClick={() => setShowUpload(true)}>
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
+							<RoleWrapper
+								permissions={[PERMISSIONS.CONTAINER_TYPES_EXPORT.value]}
 							>
-								<Plus className='size-4 mr-1.5' />
-								Add Container Type
-							</Button>
+								<LoadingButton
+									variant='outline'
+									isLoading={exportMutation.isPending}
+									disabled={!hasSelection || exportMutation.isPending}
+									onClick={handleExport}
+								>
+									{!exportMutation.isPending && (
+										<Download className='size-4 mr-1.5' />
+									)}
+									{hasSelection ? `Export (${selectedIds.length})` : 'Export'}
+								</LoadingButton>
+							</RoleWrapper>
+							<RoleWrapper
+								permissions={[PERMISSIONS.CONTAINER_TYPES_CREATE.value]}
+							>
+								<Button
+									onClick={() =>
+										router.push('/master-data/container-types/new')
+									}
+									className='text-white'
+								>
+									<Plus className='size-4 mr-1.5' />
+									Add Container Type
+								</Button>
+							</RoleWrapper>
 						</>
 					}
 				/>
@@ -106,21 +122,28 @@ export function ContainerTypeComponent() {
 				<ContainerTypesMetrics />
 
 				<div className='space-y-3'>
-					<ContainerTypesFilters
-						search={search}
-						onSearchChange={(v) => {
-							setSearch(v);
-							setPage(1);
-						}}
-					/>
+					<div className='flex items-center'>
+						<ContainerTypesFilters
+							search={search}
+							onSearchChange={(v) => {
+								setSearch(v);
+								setPage(1);
+							}}
+						/>
+						<SelectionIndicator
+							count={selectedIds.length}
+							onClear={() => setRowSelection({})}
+						/>
+					</div>
 
 					<ContainerTypesTable
 						data={items}
 						isLoading={isLoading}
 						page={page}
 						totalCount={totalCount}
-						pageSize={PAGE_SIZE}
+						pageSize={pageSize}
 						onPageChange={setPage}
+						onPageSizeChange={setPageSize}
 						onDelete={(id) => setDeleteId(id)}
 						rowSelection={rowSelection}
 						onRowSelectionChange={handleRowSelectionChange}

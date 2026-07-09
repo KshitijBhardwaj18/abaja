@@ -1,6 +1,8 @@
 'use client';
 
+import type { RequisitionLineType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
+import { Checkbox } from '@repo/ui/components/checkbox';
 import {
 	Dialog,
 	DialogContent,
@@ -9,6 +11,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '@repo/ui/components/dialog';
+import { Label } from '@repo/ui/components/label';
 import {
 	Select,
 	SelectContent,
@@ -18,94 +21,207 @@ import {
 } from '@repo/ui/components/select';
 import { FileText, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { useCreatePoMutation, usePoSuppliersQuery } from '@/queries';
+import {
+	useCreateLocalPoMutation,
+	useCreatePoMutation,
+	usePoSuppliersQuery,
+} from '@/queries';
 
 interface CreatePoModalProps {
 	open: boolean;
 	onClose: () => void;
 	requestId: string;
 	existingSupplierIds: Set<string>;
+	localLines: RequisitionLineType[];
 	onSuccess: (poId: string) => void;
 }
+
+const PURCHASE_TYPE_OPTIONS = [
+	{
+		value: 'LOCAL',
+		label: 'Local — supplier chosen on the PO form',
+		description:
+			'Local — pick the items this PO covers. The supplier is chosen on the PO form.',
+	},
+	{
+		value: 'IMPORT',
+		label: 'Import — pick an awarded supplier',
+		description: 'Import — pick the awarded supplier this PO is for.',
+	},
+];
 
 export function CreatePoModal({
 	open,
 	onClose,
 	requestId,
 	existingSupplierIds,
+	localLines,
 	onSuccess,
 }: CreatePoModalProps) {
-	const [selectedSupplierId, setSelectedSupplierId] = useState<string>('');
-	const createPo = useCreatePoMutation();
+	const eligibleLocalLines = localLines.filter(
+		(l) => l.purchaseType === 'LOCAL' && !l.poline
+	);
 
-	const { data: allSuppliers = [] } = usePoSuppliersQuery(requestId, open);
+	const [purchaseType, setPurchaseType] = useState<'LOCAL' | 'IMPORT'>('LOCAL');
+	const [selectedSupplierId, setSelectedSupplierId] = useState<string>('');
+	const [selectedLineIds, setSelectedLineIds] = useState<string[]>([]);
+
+	const createPo = useCreatePoMutation();
+	const createLocalPo = useCreateLocalPoMutation();
+	const isPending = createPo.isPending || createLocalPo.isPending;
+
+	const { data: allSuppliers = [] } = usePoSuppliersQuery(
+		requestId,
+		open && purchaseType === 'IMPORT'
+	);
 	const suppliers = allSuppliers.filter(
 		(s) => !existingSupplierIds.has(s.rfqSupplierId)
 	);
 
+	const toggleLine = (lineId: string, checked: boolean) => {
+		setSelectedLineIds((prev) =>
+			checked ? [...prev, lineId] : prev.filter((id) => id !== lineId)
+		);
+	};
+
+	const canCreate =
+		purchaseType === 'LOCAL'
+			? selectedLineIds.length > 0
+			: !!selectedSupplierId;
+
 	function handleClose() {
+		setPurchaseType('LOCAL');
 		setSelectedSupplierId('');
+		setSelectedLineIds([]);
 		onClose();
 	}
 
 	function handleCreate() {
-		if (!selectedSupplierId) return;
-		createPo.mutate(
-			{ requestId, supplierId: selectedSupplierId },
-			{
-				onSuccess: (po) => {
-					onSuccess(po.id);
-					handleClose();
-				},
-			}
-		);
+		if (!canCreate) return;
+
+		if (purchaseType === 'LOCAL') {
+			createLocalPo.mutate(
+				{ requestId, lineIds: selectedLineIds },
+				{
+					onSuccess: (po) => {
+						onSuccess(po.id);
+						handleClose();
+					},
+				}
+			);
+		} else {
+			createPo.mutate(
+				{ requestId, supplierId: selectedSupplierId },
+				{
+					onSuccess: (po) => {
+						onSuccess(po.id);
+						handleClose();
+					},
+				}
+			);
+		}
 	}
+
+	const activeOption = PURCHASE_TYPE_OPTIONS.find(
+		(o) => o.value === purchaseType
+	);
 
 	return (
 		<Dialog open={open} onOpenChange={(o) => !o && handleClose()}>
 			<DialogContent className='max-w-lg'>
 				<DialogHeader>
 					<DialogTitle>Create purchase order</DialogTitle>
-					<DialogDescription>
-						Select the supplier to create a PO for.
-					</DialogDescription>
+					<DialogDescription>{activeOption?.description}</DialogDescription>
 				</DialogHeader>
 
-				<div className='space-y-4 py-2'>
+				<div className='space-y-4'>
 					<div className='space-y-1.5'>
-						<p className='text-sm font-medium'>Supplier</p>
+						<Label>Purchase type</Label>
 						<Select
-							value={selectedSupplierId}
-							onValueChange={setSelectedSupplierId}
+							value={purchaseType}
+							onValueChange={(v) => setPurchaseType(v as 'LOCAL' | 'IMPORT')}
 						>
-							<SelectTrigger>
-								<SelectValue placeholder='Select supplier' />
+							<SelectTrigger className='w-full'>
+								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								{suppliers.map((s) => (
-									<SelectItem key={s.rfqSupplierId} value={s.rfqSupplierId}>
-										{s.supplier.name}
+								{PURCHASE_TYPE_OPTIONS.map((o) => (
+									<SelectItem key={o.value} value={o.value}>
+										{o.label}
 									</SelectItem>
 								))}
 							</SelectContent>
 						</Select>
 					</div>
+
+					{purchaseType === 'LOCAL' ? (
+						<div className='space-y-1.5'>
+							<Label>
+								Items ({selectedLineIds.length}/{eligibleLocalLines.length})
+							</Label>
+							<div className='rounded-lg border divide-y max-h-64 overflow-y-auto'>
+								{eligibleLocalLines.map((line) => {
+									const checked = selectedLineIds.includes(line.id);
+									return (
+										<div
+											key={line.id}
+											onClick={() => toggleLine(line.id, !checked)}
+											className='flex w-full items-start gap-3 px-3 py-2.5 text-left cursor-pointer'
+										>
+											<Checkbox
+												checked={checked}
+												onCheckedChange={(v) => toggleLine(line.id, v === true)}
+												onClick={(e) => e.stopPropagation()}
+												className='mt-0.5'
+											/>
+											<div>
+												<p className='text-sm'>{line.itemName}</p>
+												<span className='text-xs text-muted-foreground'>
+													{String(line.quantity)} {line.uom}
+												</span>
+											</div>
+										</div>
+									);
+								})}
+								{eligibleLocalLines.length === 0 && (
+									<p className='text-sm text-muted-foreground px-3 py-4'>
+										No local items are pending a purchase order.
+									</p>
+								)}
+							</div>
+						</div>
+					) : (
+						<div className='space-y-1.5'>
+							<Label>Supplier</Label>
+							<Select
+								value={selectedSupplierId}
+								onValueChange={setSelectedSupplierId}
+							>
+								<SelectTrigger className='w-full'>
+									<SelectValue placeholder='Select supplier' />
+								</SelectTrigger>
+								<SelectContent>
+									{suppliers.map((s) => (
+										<SelectItem key={s.rfqSupplierId} value={s.rfqSupplierId}>
+											{s.supplier.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+					)}
 				</div>
 
 				<DialogFooter>
-					<Button
-						variant='outline'
-						onClick={handleClose}
-						disabled={createPo.isPending}
-					>
+					<Button variant='outline' onClick={handleClose} disabled={isPending}>
 						Cancel
 					</Button>
 					<Button
 						onClick={handleCreate}
-						disabled={!selectedSupplierId || createPo.isPending}
+						disabled={!canCreate || isPending}
 						className='text-white'
 					>
-						{createPo.isPending ? (
+						{isPending ? (
 							<Loader2 className='size-4 animate-spin mr-1' />
 						) : (
 							<FileText className='size-4 mr-1' />
