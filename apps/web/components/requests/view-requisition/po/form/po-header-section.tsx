@@ -1,6 +1,6 @@
 'use client';
 
-import type { CreatePurchaseOrderInput } from '@repo/types';
+import type { CreatePurchaseOrderInput, PurchaseOrderType } from '@repo/types';
 import {
 	FormControl,
 	FormField,
@@ -14,24 +14,42 @@ import { useMemo } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { DatePicker } from '@/components/general/DatePicker';
 import SearchableSelect from '@/components/general/SearchableSelect';
-import { useCurrenciesQuery } from '@/queries';
+import { useAllSuppliersQuery, useCurrenciesQuery } from '@/queries';
 import { LetterheadPicker } from './letterhead-picker';
 
 interface PoHeaderSectionProps {
 	form: UseFormReturn<CreatePurchaseOrderInput>;
+	po: PurchaseOrderType;
 }
 
-export function PoHeaderSection({ form }: PoHeaderSectionProps) {
+export function PoHeaderSection({ form, po }: PoHeaderSectionProps) {
 	const { data: currencies = [] } = useCurrenciesQuery();
+	const { data: suppliers = [] } = useAllSuppliersQuery();
 	const selectedCurrency = form.watch('currency');
+
+	// Import lines always go through the full RFQ → comparison → award flow -
+	// the awarded supplier is fixed and shown read-only. Local lines may or
+	// may not have an award; when they don't (or the user wants to override),
+	// the field stays a normal editable dropdown.
+	const isImportPo =
+		po.polines.length > 0 &&
+		po.polines.every((l) => l.requisitionLine?.purchaseType === 'IMPORT');
 
 	const currencyOptions = useMemo(
 		() =>
 			currencies.map((c) => ({
-				label: `${c.isoCode} \u2014 ${c.currencyName}`,
+				label: `${c.isoCode} - ${c.currencyName}`,
 				value: c.isoCode,
 			})),
 		[currencies]
+	);
+
+	// Real FK into Supplier master data - masterSupplierId is the source of
+	// truth; toSupplier is kept in sync as denormalized display text (the
+	// backend re-derives it from the master record too, on save).
+	const supplierOptions = useMemo(
+		() => suppliers.map((s) => ({ label: s.name, value: s.id })),
+		[suppliers]
 	);
 
 	return (
@@ -162,7 +180,7 @@ export function PoHeaderSection({ form }: PoHeaderSectionProps) {
 									/>
 								</FormControl>
 								<p className='text-xs text-muted-foreground'>
-									Procurement-only &mdash; manually entered to convert to OMR.
+									Procurement-only - manually entered to convert to OMR.
 								</p>
 							</FormItem>
 						)}
@@ -175,40 +193,103 @@ export function PoHeaderSection({ form }: PoHeaderSectionProps) {
 			</p>
 
 			<div className='grid grid-cols-2 gap-4 items-start'>
-				<FormField
-					control={form.control}
-					name='toSupplier'
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>To (supplier)</FormLabel>
-							<FormControl>
-								<Input
-									{...field}
-									value={field.value ?? ''}
-									placeholder='M/s. Supplier Name'
-								/>
-							</FormControl>
-						</FormItem>
-					)}
-				/>
+				<div className='space-y-4'>
+					<FormField
+						control={form.control}
+						name='masterSupplierId'
+						render={({ field }) =>
+							isImportPo ? (
+								<FormItem>
+									<FormLabel>To (supplier)</FormLabel>
+									<FormControl>
+										<Input
+											value={form.watch('toSupplier') ?? ''}
+											disabled
+											className='disabled:opacity-100'
+										/>
+									</FormControl>
+									<p className='text-xs text-muted-foreground'>
+										Fixed to the awarded supplier from Quote Comparison.
+									</p>
+								</FormItem>
+							) : (
+								<FormItem>
+									<FormLabel>To (supplier)</FormLabel>
+									<FormControl>
+										<SearchableSelect
+											options={supplierOptions}
+											value={field.value ?? ''}
+											className='w-full'
+											onChange={(id) => {
+												field.onChange(id || null);
+												const supplier = suppliers.find((s) => s.id === id);
+												form.setValue('toSupplier', supplier?.name ?? '', {
+													shouldDirty: true,
+												});
+											}}
+											placeholder='Select supplier'
+											searchPlaceholder='Search suppliers...'
+										/>
+									</FormControl>
+								</FormItem>
+							)
+						}
+					/>
 
-				<FormField
-					control={form.control}
-					name='correspondenceAddress'
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Correspondence address</FormLabel>
-							<FormControl>
-								<Textarea
-									{...field}
-									value={field.value ?? ''}
-									placeholder='Company address, phone, fax, email...'
-									className='min-h-[100px]'
-								/>
-							</FormControl>
-						</FormItem>
-					)}
-				/>
+					<FormField
+						control={form.control}
+						name='toSupplierAddress'
+						render={({ field }) => (
+							<FormItem>
+								<FormControl>
+									<Textarea
+										{...field}
+										value={field.value ?? ''}
+										placeholder='Supplier address (auto-filled from master data, editable)'
+										className='min-h-[100px]'
+										disabled={isImportPo}
+									/>
+								</FormControl>
+							</FormItem>
+						)}
+					/>
+				</div>
+
+				<div className='space-y-4'>
+					<FormField
+						control={form.control}
+						name='correspondenceOrgName'
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Correspondence address</FormLabel>
+								<FormControl>
+									<Input
+										{...field}
+										value={field.value ?? ''}
+										placeholder='Organisation name'
+									/>
+								</FormControl>
+							</FormItem>
+						)}
+					/>
+
+					<FormField
+						control={form.control}
+						name='correspondenceAddress'
+						render={({ field }) => (
+							<FormItem>
+								<FormControl>
+									<Textarea
+										{...field}
+										value={field.value ?? ''}
+										placeholder='Company address, phone, fax, email...'
+										className='min-h-[100px]'
+									/>
+								</FormControl>
+							</FormItem>
+						)}
+					/>
+				</div>
 
 				<FormField
 					control={form.control}

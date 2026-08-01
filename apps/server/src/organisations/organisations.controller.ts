@@ -9,6 +9,7 @@ import {
 	Post,
 	Query,
 	Res,
+	Session,
 	UploadedFile,
 	UseGuards,
 	UseInterceptors,
@@ -22,6 +23,7 @@ import {
 	ApiTags,
 } from '@nestjs/swagger';
 import { PERMISSIONS } from '@repo/constants';
+import { UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { RequirePermissions } from 'src/common/decorators/permissions.decorator';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
@@ -40,6 +42,7 @@ import { OrganisationsService } from './services/organisations.service';
 import { OrganisationsExportService } from './services/organisations-export.service';
 import { OrganisationsImportService } from './services/organisations-import.service';
 import { SitesExportService } from './services/sites-export.service';
+import { SitesImportService } from './services/sites-import.service';
 
 @ApiTags('Organisations')
 @UseGuards(PermissionsGuard)
@@ -51,18 +54,20 @@ export class OrganisationsController {
 		private readonly exportService: OrganisationsExportService,
 		private readonly importService: OrganisationsImportService,
 		private readonly sitesExportService: SitesExportService,
+		private readonly sitesImportService: SitesImportService,
 		private readonly sitesService: OrganisationSitesService
 	) {}
 
 	@Get('stats')
 	@ApiOperation({ summary: 'Get organisation stats' })
 	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
-	async getStats() {
-		return this.organisationsService.getStats();
+	async getStats(@Session() session: UserSession) {
+		return this.organisationsService.getStats(session.user.id);
 	}
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all organisations' })
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllOrganisations() {
 		return this.organisationsService.getAllOrganisations();
 	}
@@ -105,9 +110,25 @@ export class OrganisationsController {
 		res.end(buffer);
 	}
 
+	@Post('sites/upload')
+	@ApiOperation({ summary: 'Import sites from CSV/Excel' })
+	@UseInterceptors(FileInterceptor('file'))
+	@ApiConsumes('multipart/form-data')
+	@ApiBody({
+		schema: {
+			type: 'object',
+			properties: { file: { type: 'string', format: 'binary' } },
+		},
+	})
+	@RequirePermissions(PERMISSIONS.ORGANISATIONS_IMPORT)
+	async uploadSites(@UploadedFile() file: Express.Multer.File) {
+		if (!file) throw new BadRequestException('No file uploaded');
+		return this.sitesImportService.uploadSites(file);
+	}
+
 	@Get('sites/all')
 	@ApiOperation({ summary: 'Get all sites' })
-	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllSites() {
 		return this.sitesService.getAllSites();
 	}
@@ -115,8 +136,11 @@ export class OrganisationsController {
 	@Get('sites')
 	@ApiOperation({ summary: 'Get sites with pagination' })
 	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
-	async getSites(@Query() query: OrganisationSitesQueryDto) {
-		return this.sitesService.getSites(query);
+	async getSites(
+		@Query() query: OrganisationSitesQueryDto,
+		@Session() session: UserSession
+	) {
+		return this.sitesService.getSites(query, session.user.id);
 	}
 
 	@Get('sites/:siteId')
@@ -160,8 +184,11 @@ export class OrganisationsController {
 	@Get()
 	@ApiOperation({ summary: 'Get organisations with pagination' })
 	@RequirePermissions(PERMISSIONS.ORGANISATIONS_VIEW)
-	async getOrganisations(@Query() query: OrganisationsQueryDto) {
-		return this.organisationsService.getOrganisations(query);
+	async getOrganisations(
+		@Query() query: OrganisationsQueryDto,
+		@Session() session: UserSession
+	) {
+		return this.organisationsService.getOrganisations(query, session.user.id);
 	}
 
 	@Get(':id')

@@ -40,7 +40,7 @@ export function getSourcingMatrixColumns(
 		(s) => {
 			const isSent = s.selectionStatus !== 'DRAFT';
 			const isDraft = s.selectionStatus === 'DRAFT';
-			const total = s.quotedTotal != null ? Number(s.quotedTotal) : null;
+			const total = s.landedCost != null ? Number(s.landedCost) : null;
 
 			return {
 				id: `supplier-${s.id}`,

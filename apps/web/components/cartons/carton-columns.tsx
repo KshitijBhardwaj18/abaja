@@ -59,27 +59,27 @@ export function getCartonColumns(
 			header: 'Carton',
 			size: 220,
 			cell: ({ row }) => (
-				<span className='line-clamp-1'>{row.original.name ?? '—'}</span>
+				<span className='line-clamp-1'>{row.original.name ?? '-'}</span>
 			),
 		},
 		{
 			accessorKey: 'boxType',
 			header: 'Box type',
 			size: 130,
-			cell: ({ row }) => row.original.boxType ?? '—',
+			cell: ({ row }) => row.original.boxType ?? '-',
 		},
 		{
 			accessorKey: 'fluteType',
 			header: 'Flute',
 			size: 80,
-			cell: ({ row }) => row.original.fluteType ?? '—',
+			cell: ({ row }) => row.original.fluteType ?? '-',
 		},
 		{
 			accessorKey: 'plyCount',
 			header: 'Ply',
 			size: 70,
 			cell: ({ row }) =>
-				row.original.plyCount != null ? row.original.plyCount : '—',
+				row.original.plyCount != null ? row.original.plyCount : '-',
 		},
 		{
 			id: 'dimensions',
@@ -87,7 +87,7 @@ export function getCartonColumns(
 			size: 160,
 			cell: ({ row }) => {
 				const { lengthMm, widthMm, heightMm } = row.original;
-				if (!lengthMm && !widthMm && !heightMm) return '—';
+				if (!lengthMm && !widthMm && !heightMm) return '-';
 				return (
 					<span className='tabular-nums text-sm'>
 						{lengthMm ?? '?'}×{widthMm ?? '?'}×{heightMm ?? '?'} mm

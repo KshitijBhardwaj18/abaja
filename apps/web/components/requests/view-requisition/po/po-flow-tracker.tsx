@@ -3,7 +3,7 @@
 import { POStatusEnum } from '@repo/enums';
 import type { PurchaseOrderType } from '@repo/types';
 import { Card } from '@repo/ui/components/card';
-import { Save, SendHorizonal } from 'lucide-react';
+import { Save } from 'lucide-react';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PoActionButtons } from './po-action-buttons';
 
@@ -42,7 +42,6 @@ export function PoFlowTracker({
 		<Card className='rounded-2xl p-0 mb-2 gap-0 shadow-none sticky top-[48px] z-40'>
 			<div className='flex items-center justify-between px-4 py-3'>
 				<div className='flex items-center gap-2'>
-					<SendHorizonal className='size-4 text-muted-foreground' />
 					<div>
 						<p className='text-sm font-semibold'>
 							Purchase order · {vendorName}

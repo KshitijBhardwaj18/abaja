@@ -69,7 +69,7 @@
 	--popover: hsl(240 7% 9%);
 	--popover-foreground: hsl(0 0% 96%);
 	--primary: hsl(217 91% 64%);
-	--primary-foreground: hsl(240 10% 4%);
+	--primary-foreground: hsl(0 0% 100%);
 	--secondary: hsl(240 5% 14%);
 	--secondary-foreground: hsl(0 0% 96%);
 	--muted: hsl(240 5% 14%);
@@ -187,7 +187,7 @@
 		background-color: color-mix(in srgb, var(--secondary) 30%, var(--card));
 	}
 	.sticky-head {
-		background-color: var(--muted);
+		background-color: var(--sticky-head-bg, var(--muted));
 	}
 	.scrollbar-thin {
 		scrollbar-width: auto;

@@ -14,7 +14,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import LoadingButton from '@/components/general/LoadingButton';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useCreateShipmentMutation,
 	useUpdateShipmentMutation,
@@ -57,8 +60,11 @@ export function ShipmentFormInner({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreateFreightRequestInput) => {
-		const redirect = () => router.push('/shipments');
+	const onSubmit = (data: CreateFreightRequestInput) => {
+		const redirect = () => {
+			allowNextNavigation();
+			router.push('/shipments');
+		};
 
 		if (isEditMode && shipment) {
 			updateMutation.mutate({ id: shipment.id, data }, { onSuccess: redirect });
@@ -66,6 +72,8 @@ export function ShipmentFormInner({
 			createMutation.mutate(data, { onSuccess: redirect });
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	const triggerSubmit = () => {
 		(
@@ -75,7 +83,8 @@ export function ShipmentFormInner({
 
 	return (
 		<>
-			<div className='sticky top-0 z-10 bg-background border-b border-border px-4 pt-4 pb-2'>
+			<UnsavedChangesGuard when={isDirty} />
+			<div className='sticky top-0 z-10 bg-background border-b border-border px-6 pt-4 pb-2'>
 				<FormPageHeader
 					title={mode === 'create' ? 'New shipment' : 'Edit shipment'}
 					subtitle={
@@ -83,6 +92,7 @@ export function ShipmentFormInner({
 							? 'Create a new freight request.'
 							: 'Update freight request details.'
 					}
+					isDirty={isDirty}
 					actions={
 						<div className='flex items-center gap-2'>
 							<Button variant='outline' onClick={onCancel}>
@@ -102,12 +112,12 @@ export function ShipmentFormInner({
 				/>
 			</div>
 
-			<div className='p-4 space-y-4'>
+			<div className='p-6 space-y-6'>
 				<Form {...form}>
 					<form
 						id='shipment-form'
-						onSubmit={form.handleSubmit(handleSubmit)}
-						className='space-y-4'
+						onSubmit={handleSubmit}
+						className='space-y-6'
 					>
 						<LinkPoSection
 							form={form}

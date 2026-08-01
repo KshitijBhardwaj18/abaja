@@ -32,6 +32,8 @@ export class DocumentsService {
 				return 'requisitionId';
 			case 'FREIGHT_REQUEST':
 				return 'freightRequestId';
+			case 'DAILY_CONTRACT':
+				return 'dailyContractId';
 			default:
 				throw new NotFoundException(`Unsupported category: ${category}`);
 		}
@@ -138,7 +140,9 @@ export class DocumentsService {
 		}
 
 		if (files && files.length > 0) {
-			const folder = `documents/${existing.category.toLowerCase()}/${existing.requisitionId ?? existing.freightRequestId}`;
+			const refField = this.getReferenceField(existing.category);
+			const refId = (existing as Record<string, unknown>)[refField] as string;
+			const folder = `documents/${existing.category.toLowerCase()}/${refId}`;
 			const uploaded = await this.attachments.uploadFilesToS3(folder, files);
 			await this.prisma.$transaction(
 				uploaded.map((f) =>

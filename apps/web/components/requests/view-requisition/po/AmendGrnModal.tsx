@@ -208,7 +208,7 @@ export function AmendGrnModal({ open, onClose, po }: AmendGrnModalProps) {
 									<FormLabel>Note</FormLabel>
 									<FormControl>
 										<Textarea
-											placeholder='e.g. GRN-25-0012 — received 80 of 100'
+											placeholder='e.g. GRN-25-0012 - received 80 of 100'
 											rows={3}
 											{...field}
 										/>

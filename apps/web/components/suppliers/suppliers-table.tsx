@@ -2,7 +2,6 @@
 
 import type { SupplierType } from '@repo/types';
 import type { OnChangeFn, RowSelectionState } from '@tanstack/react-table';
-import { useRouter } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
 import { useAuth } from '@/contexts/AuthContext';
@@ -35,12 +34,10 @@ export function SuppliersTable({
 	rowSelection,
 	onRowSelectionChange,
 }: SuppliersTableProps) {
-	const router = useRouter();
 	const user = useAuth();
-	const handleView = useCallback(
-		(id: string) => router.push(`/suppliers/${id}`),
-		[router]
-	);
+	const handleView = useCallback((id: string) => {
+		console.log('view', id);
+	}, []);
 
 	const columns = useMemo(
 		() =>
@@ -62,7 +59,7 @@ export function SuppliersTable({
 			pageSize={pageSize}
 			onPageChange={onPageChange}
 			onPageSizeChange={onPageSizeChange}
-			onRowClick={(supplier) => router.push(`/suppliers/${supplier.id}`)}
+			onRowClick={(supplier) => handleView(supplier.id)}
 			emptyMessage='No suppliers found.'
 			rowSelection={rowSelection}
 			onRowSelectionChange={onRowSelectionChange}

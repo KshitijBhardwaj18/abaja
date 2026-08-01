@@ -6,8 +6,14 @@ import {
 	MODE_OF_TRANSPORT_OPTIONS,
 	SERVICE_LEVEL_OPTIONS,
 } from '@repo/constants';
+import { ModeOfTransportEnum } from '@repo/enums';
 import type { CreateFreightRequestInput } from '@repo/types';
-import { Card, CardContent, CardTitle } from '@repo/ui/components/card';
+import {
+	Card,
+	CardContent,
+	CardHeader,
+	CardTitle,
+} from '@repo/ui/components/card';
 import {
 	FormControl,
 	FormField,
@@ -22,6 +28,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from '@repo/ui/components/select';
+import { Ship } from 'lucide-react';
 import type { UseFormReturn } from 'react-hook-form';
 import RequiredStar from '@/components/general/RequiredStar';
 import SearchableSelect from '@/components/general/SearchableSelect';
@@ -35,9 +42,9 @@ export function ModeCommoditySection({ form }: ModeCommoditySectionProps) {
 	const { data: containerTypes } = useAllContainerTypesQuery();
 
 	const modeOfTransport = form.watch('modeOfTransport');
-	const isSea = modeOfTransport === 'BY_SEA';
-	const isRoad = modeOfTransport === 'BY_ROAD';
-	const isCourier = modeOfTransport === 'BY_COURIER';
+	const isSea = modeOfTransport === ModeOfTransportEnum.SEA;
+	const isRoad = modeOfTransport === ModeOfTransportEnum.ROAD;
+	const isCourier = modeOfTransport === ModeOfTransportEnum.COURIER;
 
 	const containerTypeOptions = (containerTypes ?? []).map((ct) => ({
 		value: ct.id,
@@ -45,9 +52,17 @@ export function ModeCommoditySection({ form }: ModeCommoditySectionProps) {
 	}));
 
 	return (
-		<Card className='shadow-none p-4'>
-			<CardContent className='space-y-4 p-0'>
-				<CardTitle className='text-base'>Mode & commodity</CardTitle>
+		<Card className='overflow-hidden shadow-none px-0 py-0 gap-0'>
+			<CardHeader className='border-b border-border bg-muted px-5 py-3!'>
+				<CardTitle className='flex items-center gap-2 text-base'>
+					<Ship className='size-5 text-primary' />
+					Mode & commodity
+				</CardTitle>
+				<p className='text-sm text-muted-foreground'>
+					Transport mode, commodity type and service level.
+				</p>
+			</CardHeader>
+			<CardContent className='p-5'>
 				<div className='grid grid-cols-3 gap-x-4 gap-y-5 items-start'>
 					<FormField
 						control={form.control}

@@ -3,6 +3,7 @@ import type { AwardLineItemPayload, QuoteComparisonType } from '@repo/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { QuoteComparisonService } from '@/services/quote-comparison.service';
+import { REQUISITIONS_QUERY_KEY } from './requisitions.query';
 import { RFQ_QUERY_KEY } from './rfq.query';
 
 export const QUOTE_COMPARISON_QUERY_KEY = {
@@ -50,7 +51,7 @@ export const useAwardLineItemMutation = (
 									rewardedSupplierId: data.rfqSupplierId,
 									awardedStatus:
 										data.rfqSupplierId !== null
-											? AwardedStatusEnum.PENDING
+											? AwardedStatusEnum.APPROVED
 											: AwardedStatusEnum.NONE,
 									rejectionReason: null,
 								}
@@ -72,101 +73,8 @@ export const useAwardLineItemMutation = (
 			queryClient.invalidateQueries({
 				queryKey: RFQ_QUERY_KEY.byRequisition(requisitionId),
 			});
-		},
-	});
-};
-
-export const useApproveAwardMutation = (
-	rfqId: string,
-	requisitionId: string
-) => {
-	const queryClient = useQueryClient();
-	const queryKey = QUOTE_COMPARISON_QUERY_KEY.byRfq(rfqId);
-
-	return useMutation({
-		mutationFn: ({ lineItemId }: { lineItemId: string }) =>
-			QuoteComparisonService.approveAward(rfqId, lineItemId),
-		onMutate: async ({ lineItemId }) => {
-			await queryClient.cancelQueries({ queryKey });
-			const previous = queryClient.getQueryData<QuoteComparisonType>(queryKey);
-			queryClient.setQueryData<QuoteComparisonType>(queryKey, (old) => {
-				if (!old) return old;
-				return {
-					...old,
-					lineItems: old.lineItems.map((l) =>
-						l.id === lineItemId
-							? { ...l, awardedStatus: AwardedStatusEnum.APPROVED }
-							: l
-					),
-				};
-			});
-			return { previous };
-		},
-		onSuccess: () => {
-			toast.success('Award approved');
-		},
-		onError: (error: Error, _vars, context) => {
-			if (context?.previous)
-				queryClient.setQueryData(queryKey, context.previous);
-			toast.error(error.message);
-		},
-		onSettled: () => {
-			queryClient.invalidateQueries({ queryKey });
 			queryClient.invalidateQueries({
-				queryKey: RFQ_QUERY_KEY.byRequisition(requisitionId),
-			});
-		},
-	});
-};
-
-export const useRejectAwardMutation = (
-	rfqId: string,
-	requisitionId: string
-) => {
-	const queryClient = useQueryClient();
-	const queryKey = QUOTE_COMPARISON_QUERY_KEY.byRfq(rfqId);
-
-	return useMutation({
-		mutationFn: ({
-			lineItemId,
-			reason,
-		}: {
-			lineItemId: string;
-			reason: string;
-		}) => QuoteComparisonService.rejectAward(rfqId, lineItemId, reason),
-		onMutate: async ({ lineItemId, reason }) => {
-			await queryClient.cancelQueries({ queryKey });
-			const previous = queryClient.getQueryData<QuoteComparisonType>(queryKey);
-			queryClient.setQueryData<QuoteComparisonType>(queryKey, (old) => {
-				if (!old) return old;
-				return {
-					...old,
-					lineItems: old.lineItems.map((l) =>
-						l.id === lineItemId
-							? {
-									...l,
-									awardedStatus: AwardedStatusEnum.NONE,
-									rewardedSupplierId: null,
-									rejectionReason: reason,
-								}
-							: l
-					),
-				};
-			});
-			return { previous };
-		},
-		onSuccess: () => {
-			toast.success('Award rejected');
-		},
-		onError: (error: Error, _vars, context) => {
-			if (context?.previous)
-				queryClient.setQueryData(queryKey, context.previous);
-			toast.error(error.message);
-		},
-		onSettled: () => {
-			queryClient.invalidateQueries({ queryKey });
-			queryClient.invalidateQueries({
-				queryKey: RFQ_QUERY_KEY.byRequisition(requisitionId),
+				queryKey: REQUISITIONS_QUERY_KEY.detail(requisitionId),
 			});
 		},
 	});

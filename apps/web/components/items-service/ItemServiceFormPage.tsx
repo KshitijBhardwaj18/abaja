@@ -9,6 +9,7 @@ import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import { useCreateItemMutation, useUpdateItemMutation } from '@/queries';
 import { ItemServiceForm } from './item-service-form';
 
@@ -41,8 +42,10 @@ export function ItemServiceFormPage({
 	);
 
 	const handleSubmit = (data: CreateItemInput) => {
-		const redirect = () =>
+		const redirect = () => {
+			allowNextNavigation();
 			router.push(isItem ? '/master-data/items' : '/master-data/services');
+		};
 
 		if (mode === 'create') {
 			createMutation.mutate({ data, type: variant }, { onSuccess: redirect });
@@ -66,38 +69,43 @@ export function ItemServiceFormPage({
 	return (
 		<>
 			<PageHeader breadcrumbs={['Master Data', breadcrumbLabel, actionLabel]} />
-			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
-				<FormPageHeader
-					title={mode === 'create' ? `Add new ${label}` : `Edit ${label}`}
-					subtitle={
-						mode === 'create'
-							? `Fill in the details below to create a new ${label}.`
-							: `Update the ${label} details below.`
-					}
-					actions={
-						<LoadingButton
-							onClick={triggerSubmit}
-							isLoading={isSaving}
-							disabled={(isEditMode && !isDirty) || isSaving}
-							className='text-white'
-						>
-							{!isSaving && <Save className='size-4 mr-1.5' />}
-							{isEditMode ? 'Save Changes' : 'Create'}
-						</LoadingButton>
-					}
-				/>
-				{isLoading ? (
-					<div className='flex items-center justify-center py-20'>
-						<GlobalLoading />
-					</div>
-				) : (
-					<ItemServiceForm
-						variant={variant}
-						item={mode === 'edit' ? item : null}
-						onSubmit={handleSubmit}
-						onDirtyChange={handleDirtyChange}
+			<div className='flex-1 min-w-0 overflow-y-auto'>
+				<div className='sticky top-0 z-10 bg-background border-b border-border px-6 pt-4 pb-2'>
+					<FormPageHeader
+						isDirty={isDirty}
+						title={mode === 'create' ? `Add new ${label}` : `Edit ${label}`}
+						subtitle={
+							mode === 'create'
+								? `Fill in the details below to create a new ${label}.`
+								: `Update the ${label} details below.`
+						}
+						actions={
+							<LoadingButton
+								onClick={triggerSubmit}
+								isLoading={isSaving}
+								disabled={(isEditMode && !isDirty) || isSaving}
+								className='text-white'
+							>
+								{!isSaving && <Save className='size-4 mr-1.5' />}
+								{isEditMode ? 'Save Changes' : 'Create'}
+							</LoadingButton>
+						}
 					/>
-				)}
+				</div>
+				<div className='p-6 space-y-6'>
+					{isLoading ? (
+						<div className='flex items-center justify-center py-20'>
+							<GlobalLoading />
+						</div>
+					) : (
+						<ItemServiceForm
+							variant={variant}
+							item={mode === 'edit' ? item : null}
+							onSubmit={handleSubmit}
+							onDirtyChange={handleDirtyChange}
+						/>
+					)}
+				</div>
 			</div>
 		</>
 	);

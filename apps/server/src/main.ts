@@ -13,6 +13,11 @@ async function bootstrap() {
 		bodyParser: false,
 	});
 
+	// Disable ETags on API responses. Otherwise conditional requests return
+	// 304 Not Modified, which the web client's axios treats as an error and
+	// turns into a forced logout (e.g. GET /api/users/me on refresh).
+	app.getHttpAdapter().getInstance().set('etag', false);
+
 	app.use(cookieParser());
 
 	app.enableCors({

@@ -76,7 +76,7 @@ export class InboundEmailConsumer implements OnModuleInit, OnModuleDestroy {
 				);
 
 				for (const message of res.Messages ?? []) {
-					await this.handleMessage(message);
+					await this.handleMessage(message, workerId);
 				}
 			} catch (error: unknown) {
 				if (!this.running) {
@@ -89,7 +89,10 @@ export class InboundEmailConsumer implements OnModuleInit, OnModuleDestroy {
 		}
 	}
 
-	private async handleMessage(message: Message): Promise<void> {
+	private async handleMessage(
+		message: Message,
+		workerId: number
+	): Promise<void> {
 		let inboundEmailId: string | undefined;
 		try {
 			const body = JSON.parse(
@@ -116,16 +119,42 @@ export class InboundEmailConsumer implements OnModuleInit, OnModuleDestroy {
 				return;
 			}
 
+			this.logger.log(
+				`Worker ${workerId} picked up inbound email ${inboundEmailId} from ${email.fromAddress}` +
+					(email.subject ? ` (subject: "${email.subject}")` : '') +
+					(email.hasAttachments ? ' [has attachments]' : '')
+			);
+
 			await this.prisma.inboundEmail.update({
 				where: { id: inboundEmailId },
 				data: { processingStatus: InboundEmailStatus.PROCESSING },
 			});
 
+			this.logger.log(`Worker ${workerId} matching email ${inboundEmailId}`);
 			const result = await this.matcher.match(email);
+			this.logger.log(
+				`Worker ${workerId} matched email ${inboundEmailId}: ` +
+					`${result.rfqSupplierId ? `rfqSupplier=${result.rfqSupplierId}` : 'UNMATCHED'} ` +
+					`[method=${result.method ?? '-'} intent=${result.intent ?? '-'} ` +
+					`confidence=${result.confidence ?? '-'}]`
+			);
 
 			let extraction: ExtractionResult | null = null;
 			if (result.rfqSupplierId && result.intent === EmailIntent.QUOTE) {
+				this.logger.log(
+					`Worker ${workerId} extracting quote info from email ${inboundEmailId} ` +
+						`for rfqSupplier ${result.rfqSupplierId}`
+				);
 				extraction = await this.extractor.extract(email, result.rfqSupplierId);
+				this.logger.log(
+					`Worker ${workerId} extraction ${extraction ? 'completed' : 'produced no result'} ` +
+						`for email ${inboundEmailId}` +
+						(extraction
+							? `: ${extraction.lines.length} line(s), ` +
+								`${extraction.missingFields.length} gap(s), ` +
+								`${extraction.openQuestions.length} question(s)`
+							: '')
+				);
 			}
 
 			const eid = inboundEmailId;
@@ -142,6 +171,10 @@ export class InboundEmailConsumer implements OnModuleInit, OnModuleDestroy {
 				matchedId &&
 				(draftableGaps || draftableQuestion)
 			) {
+				this.logger.log(
+					`Worker ${workerId} drafting reply for email ${inboundEmailId} ` +
+						`(rfqSupplier ${matchedId})`
+				);
 				draft = await this.drafter.build({
 					email,
 					rfqSupplierId: matchedId,
@@ -187,7 +220,7 @@ export class InboundEmailConsumer implements OnModuleInit, OnModuleDestroy {
 			});
 
 			this.logger.log(
-				`Processed ${inboundEmailId} from ${email.fromAddress}: ` +
+				`Worker ${workerId} processed ${inboundEmailId} from ${email.fromAddress}: ` +
 					`${result.rfqSupplierId ? 'MATCHED' : 'UNMATCHED'} ` +
 					`[method=${result.method ?? '-'} intent=${result.intent ?? '-'} ` +
 					`confidence=${result.confidence ?? '-'} tag=${result.actionTag}]` +
@@ -214,7 +247,7 @@ export class InboundEmailConsumer implements OnModuleInit, OnModuleDestroy {
 		} catch (error: unknown) {
 			const detail = error instanceof Error ? error.message : String(error);
 			this.logger.error(
-				`Failed to process inbound email ${inboundEmailId ?? '(unparsable)'}: ${detail}`
+				`Worker ${workerId} failed to process inbound email ${inboundEmailId ?? '(unparsable)'}: ${detail}`
 			);
 			if (inboundEmailId) {
 				await this.prisma.inboundEmail

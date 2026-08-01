@@ -1,18 +1,21 @@
+import { getSessionCookie } from 'better-auth/cookies';
 import { type NextRequest, NextResponse } from 'next/server';
-import { getSession } from './lib/auth-client';
 
 const authRoutes = ['/login'];
 
 export async function proxy(req: NextRequest) {
 	const { nextUrl } = req;
 	const { pathname, origin } = nextUrl;
-	const token = await getSession({
-		fetchOptions: {
-			headers: req.headers,
-		},
-	});
 
-	if (!token.data) {
+	// Optimistic session check: read the session cookie locally rather than
+	// calling the auth API on every request. This middleware runs on every
+	// navigation and every RSC prefetch, so hitting the server here floods
+	// /api/auth/get-session. better-auth recommends getSessionCookie for
+	// middleware; real session validation still happens on the API for every
+	// data request, so a stale/expired cookie is rejected there.
+	const sessionCookie = getSessionCookie(req, { cookiePrefix: 'staff' });
+
+	if (!sessionCookie) {
 		if (authRoutes.includes(pathname)) {
 			return NextResponse.next();
 		}

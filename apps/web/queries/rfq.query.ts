@@ -91,6 +91,36 @@ export const useSendToSuppliersMutation = (requisitionId: string) => {
 			queryClient.invalidateQueries({
 				queryKey: RFQ_QUERY_KEY.suppliers(variables.rfqId),
 			});
+			queryClient.invalidateQueries({
+				queryKey: QUOTE_COMPARISON_QUERY_KEY.byRfq(variables.rfqId),
+			});
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
+export const useSendRemindersMutation = (requisitionId: string) => {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({
+			rfqId,
+			rfqSupplierIds,
+		}: {
+			rfqId: string;
+			rfqSupplierIds: string[];
+		}) => RfqService.sendReminders(rfqId, rfqSupplierIds),
+		onSuccess: (data) => {
+			toast.success(
+				data.remindersSent === 1
+					? 'Reminder recorded for 1 supplier'
+					: `Reminder recorded for ${data.remindersSent} suppliers`
+			);
+			queryClient.invalidateQueries({
+				queryKey: RFQ_QUERY_KEY.byRequisition(requisitionId),
+			});
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -109,15 +139,42 @@ export const useAddDraftSuppliersMutation = (requisitionId: string) => {
 			rfqId: string;
 			supplierIds: string[];
 		}) => RfqService.addDraftSuppliers(rfqId, supplierIds),
-		onSuccess: (_, { supplierIds }) => {
+		onSuccess: (_, { rfqId, supplierIds }) => {
 			queryClient.invalidateQueries({
 				queryKey: RFQ_QUERY_KEY.byRequisition(requisitionId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: RFQ_QUERY_KEY.suppliers(rfqId),
 			});
 			toast.success(
 				supplierIds.length === 1
 					? '1 supplier added'
 					: `${supplierIds.length} suppliers added`
 			);
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
+export const useRemoveDraftSupplierMutation = (
+	requisitionId: string,
+	rfqId: string
+) => {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: (rfqSupplierId: string) =>
+			RfqService.removeDraftSupplier(rfqSupplierId),
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: RFQ_QUERY_KEY.byRequisition(requisitionId),
+			});
+			queryClient.invalidateQueries({
+				queryKey: RFQ_QUERY_KEY.suppliers(rfqId),
+			});
+			toast.success('Supplier removed');
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -164,3 +221,76 @@ export const useLogQuoteMutation = (
 
 export const useEditQuoteMutation = (requisitionId: string, rfqId?: string) =>
 	useLogQuoteMutation(requisitionId, 'edit', rfqId);
+
+// Item-level added cost rows (Freight, Packing, etc.) - shared across every
+// supplier comparing on that line, so a change here refetches the whole
+// comparison rather than one supplier's quote.
+function useInvalidateAddedCosts(requisitionId: string, rfqId: string) {
+	const queryClient = useQueryClient();
+	return () => {
+		queryClient.invalidateQueries({
+			queryKey: RFQ_QUERY_KEY.byRequisition(requisitionId),
+		});
+		queryClient.invalidateQueries({
+			queryKey: QUOTE_COMPARISON_QUERY_KEY.byRfq(rfqId),
+		});
+	};
+}
+
+export const useAddLineItemAddedCostMutation = (
+	requisitionId: string,
+	rfqId: string
+) => {
+	const invalidate = useInvalidateAddedCosts(requisitionId, rfqId);
+
+	return useMutation({
+		mutationFn: ({
+			lineItemId,
+			label,
+		}: {
+			lineItemId: string;
+			label: string;
+		}) => RfqService.addLineItemAddedCost(lineItemId, label),
+		onSuccess: () => invalidate(),
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
+export const useRenameLineItemAddedCostMutation = (
+	requisitionId: string,
+	rfqId: string
+) => {
+	const invalidate = useInvalidateAddedCosts(requisitionId, rfqId);
+
+	return useMutation({
+		mutationFn: ({
+			addedCostId,
+			label,
+		}: {
+			addedCostId: string;
+			label: string;
+		}) => RfqService.renameLineItemAddedCost(addedCostId, label),
+		onSuccess: () => invalidate(),
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
+export const useDeleteLineItemAddedCostMutation = (
+	requisitionId: string,
+	rfqId: string
+) => {
+	const invalidate = useInvalidateAddedCosts(requisitionId, rfqId);
+
+	return useMutation({
+		mutationFn: ({ addedCostId }: { addedCostId: string }) =>
+			RfqService.deleteLineItemAddedCost(addedCostId),
+		onSuccess: () => invalidate(),
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};

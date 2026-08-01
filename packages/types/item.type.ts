@@ -7,22 +7,26 @@ import { PaginatedRequestType } from './pagination.type';
 export type UploadItemsInput = z.infer<typeof UploadItemsSchema>;
 
 export interface RawItemRow {
+	Code?: string;
 	Name?: string;
 	'Category Code'?: string;
 	UOM?: string;
 	'HS Code'?: string;
 	Description?: string;
 	Status?: string;
+	Sites?: string;
 	[key: string]: string | number | null | undefined;
 }
 
 export interface ParsedItemRow {
+	code?: string;
 	name: string;
 	categoryCode: string;
 	uom?: string;
 	hsCode?: string;
 	description?: string;
 	isActive: boolean;
+	siteCodes?: string[];
 }
 
 export interface ParsedItemsOutput {

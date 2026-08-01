@@ -57,25 +57,30 @@ export class ItemsImportService {
 		type: ItemTypeValue,
 		categoryId: string
 	): Promise<'created' | 'updated'> {
-		const existing = await tx.item.findFirst({
-			where: { type, name: row.name, categoryId },
-		});
-
-		if (existing) {
-			await tx.item.update({
-				where: { id: existing.id },
-				data: {
-					uom: row.uom,
-					hsCode: row.hsCode,
-					description: row.description,
-					isActive: row.isActive,
-				},
+		if (row.code) {
+			const existingByCode = await tx.item.findFirst({
+				where: { type, code: row.code },
 			});
-			return 'updated';
+
+			if (existingByCode) {
+				await tx.item.update({
+					where: { id: existingByCode.id },
+					data: {
+						name: row.name,
+						uom: row.uom,
+						hsCode: row.hsCode,
+						description: row.description,
+						isActive: row.isActive,
+						categoryId,
+					},
+				});
+				await this.linkSites(tx, existingByCode.id, row.siteCodes);
+				return 'updated';
+			}
 		}
 
-		const code = await this.itemsService.generateCode(type, tx);
-		await tx.item.create({
+		const code = row.code ?? (await this.itemsService.generateCode(type, tx));
+		const item = await tx.item.create({
 			data: {
 				type,
 				name: row.name,
@@ -88,6 +93,34 @@ export class ItemsImportService {
 				status: ItemStatus.PENDING_APPROVAL,
 			},
 		});
+		await this.linkSites(tx, item.id, row.siteCodes);
 		return 'created';
+	}
+
+	private async linkSites(
+		tx: Parameters<Parameters<PrismaService['$transaction']>[0]>[0],
+		itemId: string,
+		siteCodes?: string[]
+	) {
+		if (!siteCodes || siteCodes.length === 0) return;
+
+		const sites = await tx.organisationSite.findMany({
+			where: { code: { in: siteCodes } },
+			select: { id: true, code: true },
+		});
+
+		if (sites.length === 0) return;
+
+		const foundCodes = new Set(sites.map((s) => s.code));
+		for (const code of siteCodes) {
+			if (!foundCodes.has(code)) {
+				this.logger.warn(`Site with code '${code}' not found, skipping`);
+			}
+		}
+
+		await tx.itemSite.createMany({
+			data: sites.map((site) => ({ itemId, siteId: site.id })),
+			skipDuplicates: true,
+		});
 	}
 }

@@ -11,14 +11,26 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from '@repo/ui/components/dropdown-menu';
-import { hasAnyPermission } from '@repo/utils';
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@repo/ui/components/tooltip';
+import { formatDate, hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Copy, MoreVertical, XCircle } from 'lucide-react';
-import { REQUISITION_STATUS_CONFIG } from './requisition-status-config';
+import { formatDistanceToNowStrict } from 'date-fns';
+import { Copy, MoreVertical, Pin, PinOff, XCircle } from 'lucide-react';
+import { StatusPill } from '@/components/shared/status-pill';
+import {
+	REQUISITION_BADGE_CONFIG,
+	REQUISITION_STATUS_CONFIG,
+} from './requisition-status-config';
 
 interface RequestsColumnsOptions {
 	onWithdraw: (id: string) => void;
 	onDuplicate: (id: string) => void;
+	isPinned: (id: string) => boolean;
+	onTogglePin: (id: string) => void;
 }
 
 export function getRequestsColumns(
@@ -37,7 +49,7 @@ export function getRequestsColumns(
 	const columns: ColumnDef<RequisitionType>[] = [
 		{
 			id: 'select',
-			size: 30,
+			size: 48,
 			header: ({ table }) => (
 				<Checkbox
 					checked={table.getIsAllPageRowsSelected()}
@@ -46,11 +58,16 @@ export function getRequestsColumns(
 				/>
 			),
 			cell: ({ row }) => (
-				<Checkbox
-					checked={row.getIsSelected()}
-					onCheckedChange={(value) => row.toggleSelected(!!value)}
-					aria-label='Select row'
-				/>
+				<span className='flex items-center gap-1.5'>
+					{options.isPinned(row.original.id) && (
+						<Pin className='size-3.5 shrink-0 fill-primary text-primary' />
+					)}
+					<Checkbox
+						checked={row.getIsSelected()}
+						onCheckedChange={(value) => row.toggleSelected(!!value)}
+						aria-label='Select row'
+					/>
+				</span>
 			),
 			enableSorting: false,
 			enableHiding: false,
@@ -71,7 +88,7 @@ export function getRequestsColumns(
 			size: 70,
 			cell: ({ row }) => (
 				<span className='text-[13px] text-muted-foreground uppercase'>
-					{row.original.organisation?.code ?? '—'}
+					{row.original.organisation?.code ?? '-'}
 				</span>
 			),
 		},
@@ -87,7 +104,7 @@ export function getRequestsColumns(
 							.filter((name): name is string => Boolean(name))
 					)
 				);
-				const text = categories.length > 0 ? categories.join(', ') : '—';
+				const text = categories.length > 0 ? categories.join(', ') : '-';
 				return (
 					<span
 						className='text-[13px] truncate block max-w-[160px]'
@@ -112,7 +129,7 @@ export function getRequestsColumns(
 			size: 120,
 			cell: ({ row }) => (
 				<span className='text-[13px]'>
-					{row.original.procurementHandler?.name ?? '—'}
+					{row.original.procurementHandler?.name ?? '-'}
 				</span>
 			),
 		},
@@ -120,44 +137,67 @@ export function getRequestsColumns(
 			id: 'requested',
 			header: 'Requested',
 			size: 120,
-			cell: ({ row }) => {
-				const d = new Date(row.original.createdAt);
-				return (
-					<span className='text-[13px] text-muted-foreground'>
-						{d.toLocaleDateString('en-GB', {
-							day: '2-digit',
-							month: 'short',
-							year: 'numeric',
-						})}
-					</span>
-				);
-			},
+			cell: ({ row }) => (
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<span className='text-[13px] text-muted-foreground cursor-default border-b border-dashed border-muted-foreground/40'>
+							{formatDistanceToNowStrict(new Date(row.original.createdAt), {
+								addSuffix: true,
+							})}
+						</span>
+					</TooltipTrigger>
+					<TooltipContent side='top'>
+						Requested on {formatDate(row.original.createdAt)}
+					</TooltipContent>
+				</Tooltip>
+			),
+		},
+		{
+			id: 'lastUpdated',
+			header: 'Last updated',
+			size: 120,
+			cell: ({ row }) => (
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<span className='text-[13px] text-muted-foreground cursor-default border-b border-dashed border-muted-foreground/40'>
+							{formatDistanceToNowStrict(new Date(row.original.updatedAt), {
+								addSuffix: true,
+							})}
+						</span>
+					</TooltipTrigger>
+					<TooltipContent side='top'>
+						Last updated on {formatDate(row.original.updatedAt)}
+					</TooltipContent>
+				</Tooltip>
+			),
 		},
 		{
 			accessorKey: 'status',
 			header: 'Status',
 			size: 160,
 			cell: ({ row }) => {
-				const cfg =
-					REQUISITION_STATUS_CONFIG[
-						row.original.status as RequisitionStatusEnum
-					];
+				const status = row.original.status as RequisitionStatusEnum;
+				const cfg = REQUISITION_STATUS_CONFIG[status];
+				const badge = REQUISITION_BADGE_CONFIG[status];
 				return (
-					<span className='flex items-center gap-1.5 text-[13px]'>
-						<span className={`inline-block size-2 rounded-full ${cfg.color}`} />
-						{cfg.label}
-					</span>
+					<StatusPill
+						label={cfg.label}
+						dot={cfg.color}
+						bg={badge?.bg ?? 'bg-muted'}
+						border={badge?.border ?? 'border-border'}
+					/>
 				);
 			},
 		},
 	];
 
-	if (canWithdraw || canCreate) {
-		columns.push({
-			id: 'actions',
-			header: 'Actions',
-			size: 75,
-			cell: ({ row }) => (
+	columns.push({
+		id: 'actions',
+		header: 'Actions',
+		size: 75,
+		cell: ({ row }) => {
+			const pinned = options.isPinned(row.original.id);
+			return (
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						<Button variant='ghost' size='icon' className='size-8'>
@@ -165,6 +205,21 @@ export function getRequestsColumns(
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align='end'>
+						<DropdownMenuItem
+							onClick={() => options.onTogglePin(row.original.id)}
+						>
+							{pinned ? (
+								<>
+									<PinOff className='mr-2 size-4' />
+									Unpin
+								</>
+							) : (
+								<>
+									<Pin className='mr-2 size-4' />
+									Pin
+								</>
+							)}
+						</DropdownMenuItem>
 						{canWithdraw && row.original.status === 'PENDING_FM' && (
 							<DropdownMenuItem
 								onClick={() => options.onWithdraw(row.original.id)}
@@ -184,9 +239,9 @@ export function getRequestsColumns(
 						)}
 					</DropdownMenuContent>
 				</DropdownMenu>
-			),
-		});
-	}
+			);
+		},
+	});
 
 	return columns;
 }

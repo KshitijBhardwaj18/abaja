@@ -1,37 +1,26 @@
 'use client';
 
-import { PAYMENT_TERMS_OPTIONS } from '@repo/constants';
-import { AwardedStatusEnum } from '@repo/enums';
 import type {
+	LogQuoteFormValues,
 	QuoteComparisonLineItemType,
 	QuoteComparisonSupplierType,
 } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
-import { Check, ChevronDown, ChevronUp, Pencil, Trophy } from 'lucide-react';
-import { useMemo } from 'react';
-
-const PAYMENT_TERMS_MAP = Object.fromEntries(
-	PAYMENT_TERMS_OPTIONS.map((o) => [o.value, o.label])
-) as Record<string, string>;
-
-const ROW_HEIGHT = 44;
-const HEADER_HEIGHT = 96;
-const CONFIRM_HEIGHT = 56;
-
-const METRIC_ROWS = [
-	{ key: 'price', label: 'Price / UOM' },
-	{ key: 'subtotal', label: 'Line subtotal' },
-	{ key: 'tax', label: 'Tax · VAT' },
-	{ key: 'leadTime', label: 'Lead time' },
-	{ key: 'total', label: '' },
-	{ key: 'paymentTerms', label: 'Payment terms' },
-	{ key: 'compliance', label: 'Compliance' },
-] as const;
-
-// Must match the total height of data rows + confirm button so "Not requested"
-// cards align with supplier cards. Update if METRIC_ROWS or CONFIRM_HEIGHT changes.
-const NOT_REQUESTED_HEIGHT = METRIC_ROWS.length * ROW_HEIGHT + CONFIRM_HEIGHT;
+import { formatMoney } from '@repo/utils';
+import { ChevronDown, ChevronUp, Trophy } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import type { Control, UseFormReturn } from 'react-hook-form';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import {
+	useAddLineItemAddedCostMutation,
+	useDeleteLineItemAddedCostMutation,
+	useRenameLineItemAddedCostMutation,
+} from '@/queries';
+import { ComparisonLabelColumn } from './ComparisonLabelColumn';
+import {
+	REQUISITION_HEADER_HEIGHT,
+	SupplierComparisonCard,
+} from './SupplierComparisonCard';
 
 interface ItemComparisonSectionProps {
 	item: QuoteComparisonLineItemType;
@@ -44,6 +33,14 @@ interface ItemComparisonSectionProps {
 	onEditSupplier: (supplierId: string) => void;
 	isPending: boolean;
 	isReadOnly?: boolean;
+	editingSupplierId: string | null;
+	editControl: Control<LogQuoteFormValues> | null;
+	editForm: UseFormReturn<LogQuoteFormValues> | null;
+	getLineFormIndex: (rfqLineId: string) => number | undefined;
+	onSaveEdit: () => void;
+	isSavingEdit: boolean;
+	requisitionId: string;
+	rfqId: string;
 }
 
 export function ItemComparisonSection({
@@ -57,7 +54,30 @@ export function ItemComparisonSection({
 	onEditSupplier,
 	isPending,
 	isReadOnly = false,
+	editingSupplierId,
+	editControl,
+	editForm,
+	getLineFormIndex,
+	onSaveEdit,
+	isSavingEdit,
+	requisitionId,
+	rfqId,
 }: ItemComparisonSectionProps) {
+	const addAddedCost = useAddLineItemAddedCostMutation(requisitionId, rfqId);
+	const renameAddedCost = useRenameLineItemAddedCostMutation(
+		requisitionId,
+		rfqId
+	);
+	const deleteAddedCost = useDeleteLineItemAddedCostMutation(
+		requisitionId,
+		rfqId
+	);
+
+	// Lowest price/total are only meaningful within a single currency - mixed
+	// currencies aren't comparable without an FX rate, so byCurrency.size > 1
+	// intentionally leaves lowestSupplierId/lowestTotal null (no badge) rather
+	// than guessing. This is out of scope to "fix" further; it's the correct
+	// intentional behavior for now.
 	const lowestSupplierId = useMemo(() => {
 		const byCurrency = new Map<string, { id: string; price: number }>();
 		for (const supplier of suppliers) {
@@ -80,32 +100,152 @@ export function ItemComparisonSection({
 		let best: { id: string; score: number } | null = null;
 		for (const supplier of suppliers) {
 			const score = fitScores.get(supplier.id) ?? 0;
-			if (!best || score > best.score) best = { id: supplier.id, score };
+			// A score of 0 means no basis for comparison (e.g. no quotes at
+			// all) - don't let the first supplier win "best fit" by default
+			// when every supplier is tied at a meaningless 0.
+			if (score > 0 && (!best || score > best.score)) {
+				best = { id: supplier.id, score };
+			}
 		}
 		return best?.id ?? null;
 	}, [suppliers, fitScores]);
 
-	function getSupplierItem(supplierId: string) {
-		return item.supplierItems.find((si) => si.rfqSupplierId === supplierId);
-	}
+	// Lowest total (price + tax) across suppliers, shown in the collapsed
+	// summary row - same currency-scoping rule as lowestSupplierId, since
+	// totals in different currencies aren't comparable without an FX rate.
+	const lowestTotal = useMemo(() => {
+		const byCurrency = new Map<string, number>();
+		for (const supplier of suppliers) {
+			const si = item.supplierItems.find(
+				(i) => i.rfqSupplierId === supplier.id
+			);
+			if (!si?.unitPrice || si.unitPrice <= 0) continue;
+			const subtotal = si.unitPrice * Number(item.quantity);
+			const total = si.taxPct ? subtotal * (1 + si.taxPct / 100) : subtotal;
+			const currency = supplier.currency ?? 'UNKNOWN';
+			const existing = byCurrency.get(currency);
+			if (existing == null || total < existing) byCurrency.set(currency, total);
+		}
+		if (byCurrency.size === 1) {
+			const [currency, total] = [...byCurrency.entries()][0] as [
+				string,
+				number,
+			];
+			return { currency, total };
+		}
+		return null;
+	}, [item, suppliers]);
 
-	function fmtPrice(value: number | null | undefined, currency: string | null) {
-		if (value == null) return '—';
-		return `${currency ?? ''} ${Number(value).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
-	}
+	// Only suppliers actually requested for this item get a card - suppliers
+	// with nothing to show ("Not requested for this item") are dropped
+	// entirely instead of rendering an empty placeholder card.
+	const requestedSuppliers = useMemo(
+		() =>
+			suppliers.flatMap((supplier) => {
+				const si = item.supplierItems.find(
+					(i) => i.rfqSupplierId === supplier.id
+				);
+				return si ? [{ supplier, si }] : [];
+			}),
+		[suppliers, item.supplierItems]
+	);
 
-	const awardedStatus = item.awardedStatus;
-	const isApproved = awardedStatus === AwardedStatusEnum.APPROVED;
-	// Backend clears rewardedSupplierId + sets awardedStatus=PENDING on reject;
-	// rejectionReason is the only signal that a rejection happened.
+	// Manual drag-to-reorder of the supplier cards - display order only, not
+	// persisted or sent to the backend. Kept as a plain id list rather than
+	// re-deriving from requestedSuppliers on every drag so a reorder doesn't
+	// get wiped out by an unrelated refetch; new/removed suppliers are
+	// reconciled against this list on render instead.
+	const [dragOrder, setDragOrder] = useState<string[] | null>(null);
+	const [draggedSupplierId, setDraggedSupplierId] = useState<string | null>(
+		null
+	);
+
+	const orderedSuppliers = useMemo(() => {
+		if (!dragOrder) return requestedSuppliers;
+		const bySupplierId = new Map(
+			requestedSuppliers.map((rs) => [rs.supplier.id, rs])
+		);
+		const ordered = dragOrder.flatMap((id) => {
+			const rs = bySupplierId.get(id);
+			return rs ? [rs] : [];
+		});
+		const orderedIds = new Set(dragOrder);
+		const newlyAdded = requestedSuppliers.filter(
+			(rs) => !orderedIds.has(rs.supplier.id)
+		);
+		return [...ordered, ...newlyAdded];
+	}, [requestedSuppliers, dragOrder]);
+
+	const handleDrop = useCallback(
+		(targetSupplierId: string) => {
+			setDraggedSupplierId((currentDraggedId) => {
+				if (!currentDraggedId || currentDraggedId === targetSupplierId) {
+					return currentDraggedId;
+				}
+				const currentOrder = orderedSuppliers.map((rs) => rs.supplier.id);
+				const from = currentOrder.indexOf(currentDraggedId);
+				const to = currentOrder.indexOf(targetSupplierId);
+				if (from === -1 || to === -1) return currentDraggedId;
+				const next = [...currentOrder];
+				next.splice(from, 1);
+				next.splice(to, 0, currentDraggedId);
+				setDragOrder(next);
+				return currentDraggedId;
+			});
+		},
+		[orderedSuppliers]
+	);
+
+	// rejectionReason is stale now that confirming awards immediately with no
+	// approval step, but is kept as a signal in case older data still has it.
 	const isRejected = !item.rewardedSupplierId && !!item.rejectionReason;
-	const isPendingApproval =
-		item.rewardedSupplierId !== null &&
-		awardedStatus === AwardedStatusEnum.PENDING;
 
 	const awardedSupplier = item.rewardedSupplierId
 		? suppliers.find((s) => s.id === item.rewardedSupplierId)
 		: null;
+
+	// Cost rows are named once at the item level (shared across every
+	// supplier's card) - block adding another until the last one has a name,
+	// so half-finished rows don't pile up. Also gate on the rename mutation
+	// still being in flight, not just the cached label: the label can look
+	// "empty" for a moment even after blur fires, and a fast round trip could
+	// otherwise let a click through before the row is actually saved.
+	const canAddAnotherCost =
+		!item.isCancelled &&
+		(item.addedCosts.length === 0 ||
+			item.addedCosts[item.addedCosts.length - 1]?.label !== '') &&
+		!renameAddedCost.isPending;
+
+	const handleAddCost = useCallback(() => {
+		if (item.isCancelled) return;
+		addAddedCost.mutate({ lineItemId: item.id, label: '' });
+	}, [addAddedCost, item.id, item.isCancelled]);
+
+	const handleRenameCost = useCallback(
+		(addedCostId: string, label: string) => {
+			if (item.isCancelled) return;
+			renameAddedCost.mutate({ addedCostId, label });
+		},
+		[renameAddedCost, item.isCancelled]
+	);
+
+	const [deleteCostId, setDeleteCostId] = useState<string | null>(null);
+
+	const handleDeleteCost = useCallback(
+		(addedCostId: string) => {
+			if (item.isCancelled) return;
+			setDeleteCostId(addedCostId);
+		},
+		[item.isCancelled]
+	);
+
+	const handleDragStart = useCallback((supplierId: string) => {
+		setDraggedSupplierId(supplierId);
+	}, []);
+
+	const handleDragEnd = useCallback(() => {
+		setDraggedSupplierId(null);
+	}, []);
 
 	return (
 		<Card className='rounded-2xl shadow-none gap-0 py-0 overflow-hidden'>
@@ -116,12 +256,32 @@ export function ItemComparisonSection({
 				onClick={onToggleCollapse}
 			>
 				<div>
-					<p className='text-[11px] font-medium text-muted-foreground uppercase tracking-wide'>
-						Item {itemIndex + 1}
-					</p>
-					<p className='text-sm font-semibold mt-0.5'>{item.itemName}</p>
-					<p className='text-xs text-muted-foreground mt-0.5'>
+					<span className='inline-flex items-center gap-2'>
+						<span className='inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold bg-muted text-muted-foreground uppercase tracking-wide'>
+							Item {itemIndex + 1}
+						</span>
+						<span className='text-sm font-semibold'>{item.itemName}</span>
+						{item.isCancelled && (
+							<span className='inline-flex items-center rounded-full bg-red-100 dark:bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-700 dark:text-red-400'>
+								Cancelled
+							</span>
+						)}
+						{!item.isCancelled && item.isPoLocked && (
+							<span className='inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground'>
+								PO sent
+							</span>
+						)}
+					</span>
+					<p className='text-xs text-muted-foreground mt-1'>
 						{Number(item.quantity).toLocaleString()} {item.uom}
+						{lowestTotal && (
+							<>
+								{' · '}Lowest total{' '}
+								<span className='text-green-600 font-medium'>
+									{formatMoney(lowestTotal.total, lowestTotal.currency)}
+								</span>
+							</>
+						)}
 					</p>
 					{isRejected && (
 						<p className='mt-1 text-xs text-red-600 font-medium'>
@@ -132,325 +292,118 @@ export function ItemComparisonSection({
 				<div className='flex items-center gap-2'>
 					{/* Awarded supplier pill */}
 					{awardedSupplier && !isRejected && (
-						<span
-							className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-								isApproved
-									? 'bg-green-600 text-white'
-									: 'bg-green-600 text-white'
-							}`}
-						>
+						<span className='inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-green-600 text-white'>
 							<Trophy className='size-3' />
 							{awardedSupplier.supplierName}
 						</span>
 					)}
-					{/* Approval status badge */}
-					{isApproved && (
-						<span className='inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-700 border border-green-200'>
-							<Check className='size-3' /> Approved
-						</span>
-					)}
-					{isPendingApproval && (
-						<span className='inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold border border-amber-300 text-amber-700 bg-white'>
-							Awaiting PH
-						</span>
-					)}
-					{isCollapsed ? (
-						<ChevronDown className='size-4 text-muted-foreground shrink-0' />
-					) : (
-						<ChevronUp className='size-4 text-muted-foreground shrink-0' />
-					)}
+					<span className='inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium'>
+						{isCollapsed ? (
+							<>
+								Open
+								<ChevronDown className='size-3.5 text-muted-foreground' />
+							</>
+						) : (
+							<>
+								Close
+								<ChevronUp className='size-3.5 text-muted-foreground' />
+							</>
+						)}
+					</span>
 				</div>
 			</button>
 
 			{/* Comparison body */}
-			{!isCollapsed && item.supplierItems.length === 0 && (
+			{!isCollapsed && requestedSuppliers.length === 0 && (
 				<div className='border-t border-border/60 px-4 py-8 text-center'>
 					<p className='text-sm text-muted-foreground'>
-						No suppliers were sent this item — go to Sourcing & RFQ to assign
+						No suppliers were sent this item - go to Sourcing & RFQ to assign
 						suppliers.
 					</p>
 				</div>
 			)}
-			{!isCollapsed && item.supplierItems.length > 0 && (
-				<div className='border-t border-border/60 overflow-x-auto'>
-					<div
-						className='flex gap-3 p-4'
-						style={{ minWidth: 160 + suppliers.length * 220 }}
-					>
-						{/* ── Label column ── */}
-						<div className='w-40 shrink-0 sticky left-0 z-10 bg-card'>
-							<div style={{ height: HEADER_HEIGHT }} />
-							{METRIC_ROWS.map((row) => (
-								<div
-									key={row.key}
-									className='flex items-center'
-									style={{ height: ROW_HEIGHT }}
-								>
-									{row.key === 'total' ? (
-										<span className='text-xs font-semibold'>
-											Total cost ({suppliers[0]?.currency ?? '—'})
-										</span>
-									) : (
-										<span className='text-xs text-muted-foreground'>
-											{row.label}
-										</span>
-									)}
-								</div>
-							))}
-							<div style={{ height: CONFIRM_HEIGHT }} />
-						</div>
+			{!isCollapsed && requestedSuppliers.length > 0 && (
+				<div className='border-t border-border/60 flex'>
+					{/* ── Label column - lives outside the scrolling region
+					entirely, so it never moves. Not relying on `sticky` here:
+					this table's parent chain crosses several flex containers
+					(Tabs > TabsContent > Card) and `position: sticky` needs an
+					unbroken, correctly-sized ancestor chain to work - one wrong
+					link anywhere upstream (now or in a future refactor) silently
+					breaks it. A structurally separate column can't break that way. ── */}
+					<ComparisonLabelColumn
+						item={item}
+						headerHeight={REQUISITION_HEADER_HEIGHT}
+						currency={suppliers[0]?.currency}
+						onRenameCost={handleRenameCost}
+						onDeleteCost={handleDeleteCost}
+						onAddCost={handleAddCost}
+						isAddingCost={addAddedCost.isPending}
+						canAddAnotherCost={canAddAnotherCost}
+					/>
 
-						{/* ── Supplier cards ── */}
-						{suppliers.map((supplier) => {
-							const si = getSupplierItem(supplier.id);
-							const isNotRequested = si === undefined;
+					<div className='overflow-x-auto min-w-0 flex-1'>
+						<div
+							className='flex gap-3 py-4 pr-4 pl-3'
+							style={{ minWidth: orderedSuppliers.length * 220 }}
+						>
+							{/* ── Supplier cards - only suppliers actually requested for this item ── */}
+							{orderedSuppliers.map(({ supplier, si }) => {
+								const isEditing =
+									editingSupplierId === supplier.id && editControl !== null;
 
-							if (isNotRequested) {
 								return (
-									<Card
+									<SupplierComparisonCard
 										key={supplier.id}
-										className='w-52 shrink-0 rounded-2xl gap-0 py-0 shadow-none flex flex-col border-border'
-									>
-										<div
-											className='px-3 pt-3 pb-2 border-b border-border/40'
-											style={{ height: HEADER_HEIGHT }}
-										>
-											<div className='flex items-start justify-between gap-2'>
-												<p className='text-sm font-semibold leading-tight'>
-													{supplier.supplierName}
-												</p>
-												{supplier.currency && (
-													<span className='text-xs text-muted-foreground shrink-0'>
-														{supplier.currency}
-													</span>
-												)}
-											</div>
-										</div>
-										<div
-											className='flex items-center justify-center px-3'
-											style={{ height: NOT_REQUESTED_HEIGHT }}
-										>
-											<p className='text-xs text-muted-foreground text-center'>
-												Not requested for this item
-											</p>
-										</div>
-									</Card>
+										item={item}
+										supplier={supplier}
+										si={si}
+										isLowest={lowestSupplierId === supplier.id}
+										isBestFit={bestFitSupplierId === supplier.id}
+										isConfirmed={item.rewardedSupplierId === supplier.id}
+										isReadOnly={
+											isReadOnly || item.isCancelled || item.isPoLocked
+										}
+										isPending={isPending}
+										fitScore={fitScores.get(supplier.id) ?? 0}
+										isEditing={isEditing}
+										isEditingDisabled={!isEditing && editingSupplierId !== null}
+										editControl={editControl}
+										editForm={editForm}
+										lineFormIndex={getLineFormIndex(item.id)}
+										onEditToggle={() => onEditSupplier(supplier.id)}
+										onConfirm={onConfirm}
+										onSaveEdit={onSaveEdit}
+										isSavingEdit={isSavingEdit}
+										isDragging={draggedSupplierId === supplier.id}
+										onDragStart={() => handleDragStart(supplier.id)}
+										onDragEnd={handleDragEnd}
+										onDropOnto={() => handleDrop(supplier.id)}
+									/>
 								);
-							}
-
-							const subtotal = si.unitPrice
-								? Number(si.unitPrice) * Number(item.quantity)
-								: null;
-							const taxAmount =
-								subtotal != null && si.taxPct
-									? subtotal * (Number(si.taxPct) / 100)
-									: null;
-							const total =
-								subtotal != null ? subtotal + (taxAmount ?? 0) : null;
-							const isLowest = lowestSupplierId === supplier.id;
-							const isBestFit = bestFitSupplierId === supplier.id;
-							const isConfirmed = item.rewardedSupplierId === supplier.id;
-							const hasQuote = si.unitPrice != null && Number(si.unitPrice) > 0;
-							const fitScore = fitScores.get(supplier.id) ?? 0;
-							const paymentTermsLabel = si.paymentTerms
-								? (PAYMENT_TERMS_MAP[si.paymentTerms] ?? si.paymentTerms)
-								: null;
-
-							return (
-								<Card
-									key={supplier.id}
-									className={`w-52 shrink-0 rounded-2xl gap-0 py-0 shadow-none flex flex-col transition-all ${
-										isConfirmed
-											? 'border-green-500 border-2 bg-green-500/5'
-											: 'border-border'
-									}`}
-								>
-									{/* Card header */}
-									<div
-										className='px-3 pt-3 pb-2 border-b border-border/40'
-										style={{ height: HEADER_HEIGHT }}
-									>
-										<div className='flex items-start justify-between gap-2'>
-											<p className='text-sm font-semibold leading-tight'>
-												{supplier.supplierName}
-											</p>
-											<div className='flex items-center gap-1 shrink-0'>
-												{supplier.currency && (
-													<span className='text-xs text-muted-foreground'>
-														{supplier.currency}
-													</span>
-												)}
-												<button
-													type='button'
-													className='p-0.5 rounded transition-colors text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed'
-													onClick={(e) => {
-														e.stopPropagation();
-														onEditSupplier(supplier.id);
-													}}
-													disabled={isApproved || isReadOnly}
-													title={
-														isReadOnly
-															? 'Quote locked — order placed'
-															: isApproved
-																? 'Award approved — quote locked'
-																: 'Edit quote'
-													}
-												>
-													<Pencil className='size-3' />
-												</button>
-											</div>
-										</div>
-										<div className='flex items-center gap-1.5 mt-2 flex-wrap'>
-											<span
-												className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
-													isConfirmed || isBestFit
-														? 'bg-green-600 text-white'
-														: 'bg-muted text-muted-foreground'
-												}`}
-											>
-												{isConfirmed && <Check className='size-3' />}
-												Fit {fitScore.toFixed(1)}
-											</span>
-											{isLowest && (
-												<span className='inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold bg-muted text-foreground border border-border'>
-													Lowest
-												</span>
-											)}
-										</div>
-									</div>
-
-									{/* Price / UOM */}
-									<div
-										className='px-3 flex items-center border-b border-border/40'
-										style={{ height: ROW_HEIGHT }}
-									>
-										<span
-											className={`text-sm font-medium tabular-nums ${isLowest ? 'text-green-600' : ''}`}
-										>
-											{si.unitPrice
-												? Number(si.unitPrice).toLocaleString(undefined, {
-														minimumFractionDigits: 3,
-														maximumFractionDigits: 3,
-													})
-												: '—'}
-										</span>
-									</div>
-
-									{/* Line subtotal */}
-									<div
-										className='px-3 flex items-center border-b border-border/40'
-										style={{ height: ROW_HEIGHT }}
-									>
-										<span className='text-sm tabular-nums'>
-											{fmtPrice(subtotal, supplier.currency)}
-										</span>
-									</div>
-
-									{/* Tax · VAT */}
-									<div
-										className='px-3 flex items-center border-b border-border/40'
-										style={{ height: ROW_HEIGHT }}
-									>
-										<span className='text-sm tabular-nums text-muted-foreground'>
-											{fmtPrice(taxAmount, supplier.currency)}
-										</span>
-									</div>
-
-									{/* Lead time */}
-									<div
-										className='px-3 flex items-center border-b border-border/40'
-										style={{ height: ROW_HEIGHT }}
-									>
-										<span className='text-sm'>
-											{si.leadTimeDays != null ? `${si.leadTimeDays}d` : '—'}
-										</span>
-									</div>
-
-									{/* Total cost */}
-									<div
-										className='px-3 flex items-center border-b border-border/40 bg-muted/20'
-										style={{ height: ROW_HEIGHT }}
-									>
-										<span
-											className={`text-sm font-bold tabular-nums ${isLowest ? 'text-green-600' : ''}`}
-										>
-											{fmtPrice(total, supplier.currency)}
-										</span>
-									</div>
-
-									{/* Payment terms */}
-									<div
-										className='px-3 flex items-center border-b border-border/40'
-										style={{ height: ROW_HEIGHT }}
-									>
-										<span className='text-xs text-muted-foreground'>
-											{paymentTermsLabel ?? '—'}
-										</span>
-									</div>
-
-									{/* Compliance */}
-									<div
-										className='px-3 flex items-center gap-1 flex-wrap border-b border-border/40'
-										style={{ height: ROW_HEIGHT }}
-									>
-										{supplier.qualifications.length > 0 ? (
-											supplier.qualifications.map((q) => (
-												<span
-													key={q}
-													className='text-[10px] bg-muted rounded px-1.5 py-0.5 font-medium'
-												>
-													{q}
-												</span>
-											))
-										) : (
-											<span className='text-xs text-muted-foreground'>—</span>
-										)}
-									</div>
-
-									{/* Confirm button */}
-									<div
-										className='px-3 flex items-center'
-										style={{ height: CONFIRM_HEIGHT }}
-									>
-										<Button
-											size='sm'
-											variant={isConfirmed ? 'default' : 'outline'}
-											className={`w-full h-8 text-xs ${
-												isConfirmed
-													? 'bg-green-600 hover:bg-green-700 text-white border-green-600'
-													: ''
-											}`}
-											onClick={() =>
-												onConfirm(item.id, isConfirmed ? null : supplier.id)
-											}
-											disabled={
-												isPending ||
-												isApproved ||
-												isReadOnly ||
-												(!isConfirmed && !hasQuote)
-											}
-											title={
-												!isConfirmed && !hasQuote
-													? 'No quote submitted — cannot confirm'
-													: undefined
-											}
-										>
-											{isConfirmed ? (
-												<>
-													<Check className='size-3 mr-1' />
-													Confirmed
-												</>
-											) : (
-												'Confirm'
-											)}
-										</Button>
-									</div>
-								</Card>
-							);
-						})}
+							})}
+						</div>
 					</div>
 				</div>
 			)}
+
+			<ConfirmDialog
+				open={!!deleteCostId}
+				onOpenChange={(open) => !open && setDeleteCostId(null)}
+				title='Delete cost row?'
+				description='This removes the cost row and any amounts entered for it across every supplier. This cannot be undone.'
+				confirmLabel='Delete'
+				confirmVariant='destructive'
+				isPending={deleteAddedCost.isPending}
+				onConfirm={() => {
+					if (deleteCostId) {
+						deleteAddedCost.mutate(
+							{ addedCostId: deleteCostId },
+							{ onSuccess: () => setDeleteCostId(null) }
+						);
+					}
+				}}
+			/>
 		</Card>
 	);
 }

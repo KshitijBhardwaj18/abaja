@@ -9,6 +9,7 @@ import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 import { OrgStatusCell } from './OrgStatusCell';
 
 interface OrganisationsColumnsOptions {
+	onView?: (id: string) => void;
 	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 }
@@ -70,7 +71,7 @@ export function getOrganisationsColumns(
 			accessorKey: 'isoFormNumber',
 			header: 'ISO Form',
 			size: 100,
-			cell: ({ row }) => row.original.isoFormNumber || '—',
+			cell: ({ row }) => row.original.isoFormNumber || '-',
 		},
 		{
 			accessorKey: 'address',
@@ -81,7 +82,7 @@ export function getOrganisationsColumns(
 					className='block max-w-[180px] truncate'
 					title={row.original.address || undefined}
 				>
-					{row.original.address || '—'}
+					{row.original.address || '-'}
 				</span>
 			),
 		},
@@ -96,7 +97,7 @@ export function getOrganisationsColumns(
 						<span
 							className={`inline-block size-2 rounded-full ${required ? 'bg-amber-500' : 'bg-muted-foreground/40'}`}
 						/>
-						<span>{required ? 'Required' : '—'}</span>
+						<span>{required ? 'Required' : '-'}</span>
 					</div>
 				);
 			},
@@ -129,21 +130,20 @@ export function getOrganisationsColumns(
 		});
 	}
 
-	if (canUpdate || canDelete) {
-		columns.push({
-			id: 'actions',
-			header: 'Actions',
-			size: 75,
-			cell: ({ row }) => (
-				<TableActionsMenu
-					onEdit={() => options?.onEdit?.(row.original.id)}
-					canEdit={canUpdate}
-					onDelete={() => options?.onDelete?.(row.original.id)}
-					canDelete={canDelete}
-				/>
-			),
-		});
-	}
+	columns.push({
+		id: 'actions',
+		header: 'Actions',
+		size: 75,
+		cell: ({ row }) => (
+			<TableActionsMenu
+				onView={() => options?.onView?.(row.original.id)}
+				onEdit={() => options?.onEdit?.(row.original.id)}
+				canEdit={canUpdate}
+				onDelete={() => options?.onDelete?.(row.original.id)}
+				canDelete={canDelete}
+			/>
+		),
+	});
 
 	return columns;
 }

@@ -15,7 +15,9 @@ import { Switch } from '@repo/ui/components/switch';
 import { Layers } from 'lucide-react';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { FormSection } from '@/components/shared/form-section';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 
 interface BoxLabelFormProps {
 	onSubmit: (data: BoxLabelFormValues) => void;
@@ -49,13 +51,12 @@ export function BoxLabelForm({
 		onDirtyChange?.(form.formState.isDirty);
 	}, [form.formState.isDirty, onDirtyChange]);
 
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
+
 	return (
 		<Form {...form}>
-			<form
-				id='box-label-form'
-				onSubmit={form.handleSubmit(onSubmit)}
-				className='space-y-6'
-			>
+			<UnsavedChangesGuard when={form.formState.isDirty} />
+			<form id='box-label-form' onSubmit={handleSubmit} className='space-y-6'>
 				<FormSection icon={Layers} title='Box / Label Details'>
 					<div className='grid grid-cols-6 gap-4 items-start'>
 						{/* Code */}

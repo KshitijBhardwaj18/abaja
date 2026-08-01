@@ -25,8 +25,11 @@ import { useForm } from 'react-hook-form';
 import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import RequiredStar from '@/components/general/RequiredStar';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useCreateCurrencyMutation,
 	useUpdateCurrencyMutation,
@@ -69,15 +72,19 @@ export function CurrencyFormPage({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreateCurrencyInput) => {
-		const redirect = () => router.push('/master-data/currencies');
-
+	const onSubmit = (data: CreateCurrencyInput) => {
+		const redirect = () => {
+			allowNextNavigation();
+			router.push('/master-data/currencies');
+		};
 		if (isEditMode && currency) {
 			updateMutation.mutate({ id: currency.id, data }, { onSuccess: redirect });
 		} else {
 			createMutation.mutate(data, { onSuccess: redirect });
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	const triggerSubmit = () => {
 		(
@@ -94,6 +101,7 @@ export function CurrencyFormPage({
 			/>
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={mode === 'create' ? 'Add currency' : 'Edit currency'}
 					subtitle={
 						mode === 'create'
@@ -118,9 +126,10 @@ export function CurrencyFormPage({
 					</div>
 				) : (
 					<Form {...form}>
+						<UnsavedChangesGuard when={form.formState.isDirty} />
 						<form
 							id='currency-form'
-							onSubmit={form.handleSubmit(handleSubmit)}
+							onSubmit={handleSubmit}
 							className='space-y-6'
 						>
 							<Card className='overflow-hidden shadow-none px-0 pt-0'>

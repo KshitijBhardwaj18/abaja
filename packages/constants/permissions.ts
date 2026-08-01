@@ -4,6 +4,12 @@ export const PERMISSIONS = {
 		description: 'All application permissions',
 		isAdminOnly: true,
 	},
+	MASTER_DATA_VIEW_ALL: {
+		value: 'master-data.viewAll',
+		description:
+			'View all master data for dropdowns (organisations, categories, items, suppliers, etc.)',
+		isAdminOnly: false,
+	},
 	USERS_CREATE: {
 		value: 'users.create',
 		description: 'Create a new user',
@@ -560,11 +566,6 @@ export const PERMISSIONS = {
 		description: 'Create RFQ, send to suppliers, and log quotes',
 		isAdminOnly: false,
 	},
-	RFQ_APPROVE: {
-		value: 'rfq.approve',
-		description: 'Approve or reject supplier awards as Purchase Head',
-		isAdminOnly: false,
-	},
 
 	// inbox permissions
 	INBOX_VIEW: {
@@ -639,6 +640,114 @@ export const PERMISSIONS = {
 	SHIPMENTS_EXPORT: {
 		value: 'shipments.export',
 		description: 'Export shipments',
+		isAdminOnly: false,
+	},
+
+	// Cash Purchases
+	CASH_PURCHASES_VIEW: {
+		value: 'cash-purchases.view',
+		description: 'View cash purchases',
+		isAdminOnly: false,
+	},
+	CASH_PURCHASES_CREATE: {
+		value: 'cash-purchases.create',
+		description: 'Create a cash purchase',
+		isAdminOnly: false,
+	},
+	CASH_PURCHASES_UPDATE: {
+		value: 'cash-purchases.update',
+		description: 'Update a cash purchase',
+		isAdminOnly: false,
+	},
+	CASH_PURCHASES_DELETE: {
+		value: 'cash-purchases.delete',
+		description: 'Delete a cash purchase',
+		isAdminOnly: false,
+	},
+	CASH_PURCHASES_EXPORT: {
+		value: 'cash-purchases.export',
+		description: 'Export cash purchases',
+		isAdminOnly: false,
+	},
+
+	// Billing
+	BILLING_VIEW: {
+		value: 'billing.view',
+		description: 'View supplier invoices',
+		isAdminOnly: false,
+	},
+	BILLING_CREATE: {
+		value: 'billing.create',
+		description: 'Create a supplier invoice',
+		isAdminOnly: false,
+	},
+	BILLING_UPDATE: {
+		value: 'billing.update',
+		description: 'Update a supplier invoice',
+		isAdminOnly: false,
+	},
+	BILLING_DELETE: {
+		value: 'billing.delete',
+		description: 'Delete a supplier invoice',
+		isAdminOnly: false,
+	},
+	BILLING_EXPORT: {
+		value: 'billing.export',
+		description: 'Export supplier invoices',
+		isAdminOnly: false,
+	},
+	BILLING_CLOSE: {
+		value: 'billing.close',
+		description: 'Mark a supplier invoice as closed (handler side)',
+		isAdminOnly: false,
+	},
+	BILLING_ACCOUNTS_CLOSE: {
+		value: 'billing.accounts-close',
+		description: 'Mark a supplier invoice as closed (accounts side)',
+		isAdminOnly: false,
+	},
+
+	// Daily Contracts
+	DAILY_CONTRACTS_VIEW: {
+		value: 'daily-contracts.view',
+		description: 'View daily contracts',
+		isAdminOnly: false,
+	},
+	DAILY_CONTRACTS_CREATE: {
+		value: 'daily-contracts.create',
+		description: 'Create a daily contract',
+		isAdminOnly: false,
+	},
+	DAILY_CONTRACTS_UPDATE: {
+		value: 'daily-contracts.update',
+		description: 'Update a daily contract',
+		isAdminOnly: false,
+	},
+	DAILY_CONTRACTS_DELETE: {
+		value: 'daily-contracts.delete',
+		description: 'Delete a daily contract',
+		isAdminOnly: false,
+	},
+	DAILY_CONTRACTS_EXPORT: {
+		value: 'daily-contracts.export',
+		description: 'Export daily contracts',
+		isAdminOnly: false,
+	},
+
+	// Tracking
+	TRACKING_VIEW: {
+		value: 'tracking.view',
+		description: 'View shipment tracking',
+		isAdminOnly: false,
+	},
+	TRACKING_EXPORT: {
+		value: 'tracking.export',
+		description: 'Export shipment tracking',
+		isAdminOnly: false,
+	},
+	TRACKING_DELETE: {
+		value: 'tracking.delete',
+		description: 'Delete shipment tracking',
 		isAdminOnly: false,
 	},
 };

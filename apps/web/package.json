@@ -4,9 +4,9 @@
 	"version": "0.1.0",
 	"private": true,
 	"scripts": {
-		"dev": "heizen-secrets run -- next dev --turbopack --port 3000",
-		"build": "heizen-secrets run --  next build",
-		"start": "heizen-secrets run -- next start --port 3000",
+		"dev": "next dev --turbopack --port 3000",
+		"build": "next build",
+		"start": "next start --port 3000",
 		"lint": "biome check --fix",
 		"typecheck": "tsc --noEmit",
 		"test": "jest",

@@ -16,12 +16,12 @@ const COLUMNS = [
 	{
 		header: 'Organisation Code',
 		tooltip:
-			'Organisation code — must match an existing organisation (required).',
+			'Organisation code - must match an existing organisation (required).',
 		sampleValue: 'OAG',
 	},
 	{
 		header: 'Category Code',
-		tooltip: 'Category code — must match an existing category.',
+		tooltip: 'Category code - must match an existing category.',
 		sampleValue: 'PACK-MAT',
 	},
 	{

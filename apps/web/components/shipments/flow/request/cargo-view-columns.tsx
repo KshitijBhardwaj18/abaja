@@ -4,6 +4,14 @@ import type { ColumnDef } from '@tanstack/react-table';
 export function getCargoViewColumns(): ColumnDef<ShipmentCargoItem>[] {
 	return [
 		{
+			id: 'srNo',
+			header: 'SR No',
+			size: 60,
+			cell: ({ row }) => (
+				<span className='text-muted-foreground'>{row.index + 1}</span>
+			),
+		},
+		{
 			accessorKey: 'description',
 			header: 'Description',
 			size: 300,

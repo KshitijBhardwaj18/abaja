@@ -22,7 +22,7 @@ export const STATUS_DISPLAY: Record<
 		color: 'bg-red-500',
 	},
 	[POStatusEnum.APPROVED]: {
-		label: 'Approved \u2014 ready to send',
+		label: 'Approved - ready to send',
 		color: 'bg-black dark:bg-white',
 	},
 	[POStatusEnum.SENT]: {

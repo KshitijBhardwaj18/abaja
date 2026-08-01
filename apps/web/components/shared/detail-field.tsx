@@ -33,7 +33,7 @@ export function DetailField({
 					{value || '-'}
 				</button>
 			) : (
-				<p className='text-sm font-medium mt-0.5'>{value || '-'}</p>
+				<div className='text-sm font-medium mt-0.5'>{value || '-'}</div>
 			)}
 		</div>
 	);

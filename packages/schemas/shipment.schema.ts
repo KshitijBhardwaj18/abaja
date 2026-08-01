@@ -1,3 +1,4 @@
+import { ModeOfTransportEnum } from '@repo/enums';
 import { z } from 'zod';
 
 export const CargoItemSchema = z.object({
@@ -18,7 +19,7 @@ export const CargoItemSchema = z.object({
 export const CreateFreightRequestSchema = z
 	.object({
 		purchaseOrderId: z.string().min(1, 'Purchase order is required'),
-		modeOfTransport: z.enum(['BY_AIR', 'BY_SEA', 'BY_ROAD', 'BY_COURIER']),
+		modeOfTransport: z.enum(ModeOfTransportEnum),
 		containerTypeId: z.uuid().optional(),
 		loadType: z.string().optional(),
 		serviceLevel: z.string().optional(),
@@ -40,7 +41,7 @@ export const CreateFreightRequestSchema = z
 	.superRefine((data, ctx) => {
 		const mode = data.modeOfTransport;
 
-		if (mode === 'BY_SEA') {
+		if (mode === ModeOfTransportEnum.SEA) {
 			if (!data.containerTypeId) {
 				ctx.addIssue({
 					code: 'custom',
@@ -64,7 +65,7 @@ export const CreateFreightRequestSchema = z
 			}
 		}
 
-		if (mode === 'BY_AIR') {
+		if (mode === ModeOfTransportEnum.AIR) {
 			if (!data.pol) {
 				ctx.addIssue({
 					code: 'custom',
@@ -81,7 +82,7 @@ export const CreateFreightRequestSchema = z
 			}
 		}
 
-		if (mode === 'BY_ROAD') {
+		if (mode === ModeOfTransportEnum.ROAD) {
 			if (!data.loadType) {
 				ctx.addIssue({
 					code: 'custom',
@@ -112,7 +113,7 @@ export const CreateFreightRequestSchema = z
 			}
 		}
 
-		if (mode === 'BY_COURIER') {
+		if (mode === ModeOfTransportEnum.COURIER) {
 			if (!data.serviceLevel) {
 				ctx.addIssue({
 					code: 'custom',

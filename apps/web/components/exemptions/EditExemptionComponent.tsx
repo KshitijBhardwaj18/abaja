@@ -9,6 +9,7 @@ import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useAllCategoriesQuery,
 	useAllOrganisationsQuery,
@@ -53,6 +54,7 @@ export function EditExemptionComponent({ id }: EditExemptionComponentProps) {
 							);
 						}
 					}
+					allowNextNavigation();
 					router.push('/master-data/exemptions');
 				},
 			}
@@ -93,6 +95,7 @@ export function EditExemptionComponent({ id }: EditExemptionComponentProps) {
 			/>
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title='Edit exemption'
 					subtitle='Customs exemption (Form A) held per trader and HS code. Fields marked * are required.'
 					actions={

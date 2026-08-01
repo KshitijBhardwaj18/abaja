@@ -26,7 +26,7 @@ export function OrganisationAssetPicker({
 }: OrganisationAssetPickerProps) {
 	const { data: organisations = [] } = useAllOrganisationsQuery();
 
-	// Only organisations that actually have this asset uploaded show up here —
+	// Only organisations that actually have this asset uploaded show up here -
 	// the list stays in sync automatically as new ones are added in
 	// Organisation master data.
 	const withAsset = useMemo(

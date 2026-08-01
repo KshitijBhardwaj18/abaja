@@ -11,6 +11,11 @@ const NullToUndefined = () =>
 	Transform(({ value }) => (value === null ? undefined : value));
 
 export class SaveFreightQuoteDto {
+	@IsString()
+	@IsOptional()
+	@NullToUndefined()
+	incoterm?: string;
+
 	@IsInt()
 	@IsOptional()
 	@NullToUndefined()
@@ -40,25 +45,5 @@ export class SaveFreightQuoteDto {
 	@IsNumber()
 	@IsOptional()
 	@NullToUndefined()
-	originSubtotal?: number;
-
-	@IsNumber()
-	@IsOptional()
-	@NullToUndefined()
-	freightSubtotal?: number;
-
-	@IsNumber()
-	@IsOptional()
-	@NullToUndefined()
-	destinationSubtotal?: number;
-
-	@IsNumber()
-	@IsOptional()
-	@NullToUndefined()
-	destCustomsDuties?: number;
-
-	@IsNumber()
-	@IsOptional()
-	@NullToUndefined()
-	quotedTotal?: number;
+	landedCost?: number;
 }

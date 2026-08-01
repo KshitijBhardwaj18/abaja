@@ -105,4 +105,23 @@ export class AttachmentsService {
 			data: { documentIds },
 		});
 	}
+
+	static async uploadSupplierInvoicePaymentAttachment(
+		paymentId: string,
+		file: File
+	) {
+		const formData = new FormData();
+		formData.append('file', file);
+		return ApiClient.post<{
+			url: string;
+			meta: { name: string; type: string; size: number };
+		}>(`/api/attachments/supplier-invoice-payment/${paymentId}`, formData);
+	}
+
+	static async deleteSupplierInvoicePaymentAttachment(paymentId: string) {
+		return ApiClient.request<{ message: string }>({
+			method: 'DELETE',
+			url: `/api/attachments/supplier-invoice-payment/${paymentId}`,
+		});
+	}
 }

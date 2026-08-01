@@ -579,7 +579,7 @@ export function EmailDetail({ id }: { id: string }) {
 							try {
 								await discardDraftMutation.mutateAsync();
 							} catch {
-								// discard failed — reopen so the UI stays truthful to the backend
+								// discard failed - reopen so the UI stays truthful to the backend
 								setDraftClosed(false);
 							}
 						}}

@@ -4,19 +4,31 @@ import { Button } from '@repo/ui/components/button';
 import { ArrowLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { useUnsavedChangesConfirm } from '@/hooks/useUnsavedChangesConfirm';
 
 interface FormPageHeaderProps {
 	title: string;
 	subtitle?: string;
 	actions?: ReactNode;
+	// When true, the back button confirms before navigating away - needed
+	// because router.back() isn't caught by UnsavedChangesGuard/
+	// next-navigation-guard (that library only intercepts push/replace).
+	isDirty?: boolean;
 }
 
 export function FormPageHeader({
 	title,
 	subtitle,
 	actions,
+	isDirty,
 }: FormPageHeaderProps) {
 	const router = useRouter();
+	const { confirmLeave, dialog } = useUnsavedChangesConfirm();
+
+	const handleBack = async () => {
+		if (isDirty && !(await confirmLeave())) return;
+		router.back();
+	};
 
 	return (
 		<div className='flex items-start justify-between'>
@@ -25,7 +37,7 @@ export function FormPageHeader({
 					variant='ghost'
 					size='icon'
 					className='mt-0.5 size-8'
-					onClick={() => router.back()}
+					onClick={handleBack}
 				>
 					<ArrowLeft className='size-5' />
 				</Button>
@@ -37,6 +49,7 @@ export function FormPageHeader({
 				</div>
 			</div>
 			{actions}
+			{dialog}
 		</div>
 	);
 }

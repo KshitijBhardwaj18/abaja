@@ -20,14 +20,22 @@ export const UploadOrganisationsSchema = z.object({
 });
 
 export const CreateSiteSchema = z.object({
-	organisationId: StringSchema.min(1, 'Organisation is required'),
+	organisationIds: z
+		.array(StringSchema)
+		.min(1, 'At least one organisation is required'),
 	name: StringSchema.min(1, 'Site name is required'),
+	code: StringSchema.optional(),
 	isActive: z.boolean(),
 });
 
 export const UpdateSiteSchema = z.object({
 	name: StringSchema.min(1, 'Site name is required'),
+	code: StringSchema.optional(),
 	isActive: z.boolean(),
+	organisationIds: z
+		.array(StringSchema)
+		.min(1, 'At least one organisation is required')
+		.optional(),
 });
 
 export const OrganisationSchema = z
@@ -38,6 +46,17 @@ export const OrganisationSchema = z
 		address: StringSchema.optional(),
 		isFMApprovalRequired: z.boolean(),
 		factoryManagerId: StringSchema.optional(),
+
+		vatNumber: StringSchema.optional(),
+		taxNumber: StringSchema.optional(),
+		phone: StringSchema.optional(),
+		email: StringSchema.optional().refine(
+			(val) => !val || z.email().safeParse(val).success,
+			'Invalid email address'
+		),
+		website: StringSchema.optional(),
+		vatSuspensionNo: StringSchema.optional(),
+		customsCode: StringSchema.optional(),
 
 		categoryIds: z.array(StringSchema).optional(),
 		deletedCategoryIds: z.array(StringSchema).optional(),

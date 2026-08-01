@@ -1,5 +1,6 @@
 export * from './audit-log.enum';
 export * from './awarded-status.enum';
+export * from './billing.enum';
 export * from './designation.enum';
 export * from './document.enum';
 export * from './item.enum';

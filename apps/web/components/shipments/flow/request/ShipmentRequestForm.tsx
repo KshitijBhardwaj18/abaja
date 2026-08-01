@@ -13,6 +13,8 @@ import { ClipboardList, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import LoadingButton from '@/components/general/LoadingButton';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import { useUpdateShipmentMutation } from '@/queries';
 import { AddressesSection } from '../../create-update/sections/AddressesSection';
 import { CargoSection } from '../../create-update/sections/CargoSection';
@@ -42,7 +44,7 @@ export function ShipmentRequestForm({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreateFreightRequestInput) => {
+	const onSubmit = (data: CreateFreightRequestInput) => {
 		updateMutation.mutate(
 			{ id: shipment.id, data },
 			{
@@ -54,6 +56,8 @@ export function ShipmentRequestForm({
 		);
 	};
 
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
+
 	const triggerSubmit = () => {
 		(
 			document.getElementById('shipment-request-form') as HTMLFormElement
@@ -62,6 +66,7 @@ export function ShipmentRequestForm({
 
 	return (
 		<div className='space-y-4 pt-4'>
+			<UnsavedChangesGuard when={isDirty} />
 			<Card className='flex-row items-center justify-between shadow-none p-4'>
 				<div className='flex items-center gap-2'>
 					<ClipboardList className='size-5 text-muted-foreground' />
@@ -89,7 +94,7 @@ export function ShipmentRequestForm({
 			<Form {...form}>
 				<form
 					id='shipment-request-form'
-					onSubmit={form.handleSubmit(handleSubmit)}
+					onSubmit={handleSubmit}
 					className='space-y-4'
 				>
 					<ModeCommoditySection form={form} />

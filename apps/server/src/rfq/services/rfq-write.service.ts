@@ -4,14 +4,22 @@ import {
 	Logger,
 	NotFoundException,
 } from '@nestjs/common';
-import { type Prisma, RfqSupplierStatus, SupplierStatus } from '@repo/db';
-import { RequisitionStatusEnum } from '@repo/enums';
+import {
+	AuditLogCategory,
+	type Prisma,
+	RfqSupplierStatus,
+	SupplierStatus,
+} from '@repo/db';
+import { RequisitionStatusEnum, RfqAuditActivity } from '@repo/enums';
 import { rfqInvitationSubject, rfqInvitationTemplate } from '@repo/mail';
+import type { AuditFieldChange } from '@repo/types';
 import { formatDate } from '@repo/utils';
+import { AuditEmitter } from 'src/audit-logs/audit-emitter.service';
 import { OutlookService } from 'src/outlook/outlook.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { CreateRfqDto } from '../dto/create-rfq.dto';
 import type { LogQuoteDto } from '../dto/log-quote.dto';
+import type { SendRemindersDto } from '../dto/send-reminders.dto';
 import type { SendRfqDto } from '../dto/send-rfq.dto';
 import type { UpdateRfqDueDateDto } from '../dto/update-rfq-due-date.dto';
 
@@ -27,8 +35,26 @@ export class RfqWriteService {
 
 	constructor(
 		private readonly prisma: PrismaService,
-		private readonly outlook: OutlookService
+		private readonly outlook: OutlookService,
+		private readonly auditEmitter: AuditEmitter
 	) {}
+
+	private emitAudit(params: {
+		requestId: string;
+		actorId: string;
+		activity: RfqAuditActivity;
+		changes?: AuditFieldChange[];
+		description?: string;
+	}) {
+		this.auditEmitter.emit({
+			entity: AuditLogCategory.REQUEST,
+			activity: params.activity,
+			requestId: params.requestId,
+			performedByUserId: params.actorId,
+			meta: params.changes,
+			description: params.description,
+		});
+	}
 
 	private async generateRfqNumber(
 		tx: Prisma.TransactionClient,
@@ -58,8 +84,15 @@ export class RfqWriteService {
 			include: {
 				organisation: { select: { id: true, code: true } },
 				lines: {
-					where: { status: { not: 'CANCELLED' }, poline: null },
-					select: { id: true, categoryId: true },
+					where: {
+						status: { not: 'CANCELLED' },
+						// A cancelled PO's line item stays as history - it must not
+						// block this line from being eligible for a new RFQ.
+						polines: {
+							none: { purchaseOrder: { status: { not: 'CANCELLED' } } },
+						},
+					},
+					select: { id: true, categoryId: true, itemName: true },
 					orderBy: { createdAt: 'asc' },
 				},
 			},
@@ -82,8 +115,9 @@ export class RfqWriteService {
 		}
 
 		const orgCode = requisition.organisation?.code ?? 'GEN';
+		let wasCreated = false;
 
-		return this.prisma.$transaction(async (tx) => {
+		const rfq = await this.prisma.$transaction(async (tx) => {
 			// Idempotent check inside transaction to prevent duplicate creation under concurrency
 			const existing = await tx.rfq.findUnique({
 				where: { requisitionId: dto.requisitionId },
@@ -92,6 +126,7 @@ export class RfqWriteService {
 			if (existing) {
 				return existing;
 			}
+			wasCreated = true;
 
 			const rfqNumber = await this.generateRfqNumber(tx, orgCode);
 
@@ -149,22 +184,56 @@ export class RfqWriteService {
 
 			return rfq;
 		});
+
+		if (wasCreated) {
+			const lineItemNames = requisition.lines.map((line) => line.itemName);
+			this.emitAudit({
+				requestId: dto.requisitionId,
+				actorId: userId,
+				activity: RfqAuditActivity.RFQ_CREATED,
+				changes: [
+					{ field: 'rfqNumber', from: null, to: rfq.rfqNumber },
+					{ field: 'lines', from: null, to: lineItemNames.join(', ') },
+				],
+				description: `RFQ ${rfq.rfqNumber} created for ${lineItemNames.join(', ')}`,
+			});
+		}
+
+		return rfq;
 	}
 
 	/**
 	 * Update the due date on an RFQ.
 	 */
-	async updateDueDate(id: string, dto: UpdateRfqDueDateDto) {
+	async updateDueDate(id: string, dto: UpdateRfqDueDateDto, userId: string) {
 		const rfq = await this.prisma.rfq.findFirst({ where: { id } });
 
 		if (!rfq) {
 			throw new NotFoundException('RFQ not found');
 		}
 
-		return this.prisma.rfq.update({
+		const updated = await this.prisma.rfq.update({
 			where: { id },
 			data: { rfqDueDate: new Date(dto.rfqDueDate) },
 		});
+
+		this.emitAudit({
+			requestId: rfq.requisitionId,
+			actorId: userId,
+			activity: RfqAuditActivity.RFQ_DUE_DATE_UPDATED,
+			changes: [
+				{
+					field: 'rfqDueDate',
+					from: rfq.rfqDueDate
+						? rfq.rfqDueDate.toISOString().split('T')[0]
+						: null,
+					to: dto.rfqDueDate,
+				},
+			],
+			description: `RFQ ${rfq.rfqNumber} due date updated`,
+		});
+
+		return updated;
 	}
 
 	/**
@@ -172,11 +241,12 @@ export class RfqWriteService {
 	 * Each assignment is a (lineItemId, supplierId) pair — a supplier only
 	 * receives the lines they were explicitly assigned to.
 	 */
-	async sendToSuppliers(id: string, dto: SendRfqDto) {
+	async sendToSuppliers(id: string, dto: SendRfqDto, userId: string) {
 		const rfq = await this.prisma.rfq.findFirst({
 			where: { id },
 			include: { lineItems: { select: { id: true } } },
 		});
+		// rfq includes rfqNumber/requisitionId/rfqDueDate by default (no select clause above)
 
 		if (!rfq) {
 			throw new NotFoundException('RFQ not found');
@@ -286,6 +356,25 @@ export class RfqWriteService {
 			return toEmail;
 		});
 
+		if (suppliersToEmail.length > 0) {
+			await this.prisma.requisition.updateMany({
+				where: {
+					id: rfq.requisitionId,
+					status: RequisitionStatusEnum.SOURCING,
+				},
+				data: { status: RequisitionStatusEnum.COMPARISON },
+			});
+
+			// Never record supplier names/emails in the audit trail - not even
+			// for Purchase Head/handler viewers - only the count.
+			this.emitAudit({
+				requestId: rfq.requisitionId,
+				actorId: userId,
+				activity: RfqAuditActivity.RFQ_SENT_TO_SUPPLIERS,
+				description: `RFQ ${rfq.rfqNumber} sent to ${suppliersToEmail.length} supplier(s)`,
+			});
+		}
+
 		await this.sendRfqInvitations(rfq, suppliersToEmail);
 	}
 
@@ -369,7 +458,11 @@ export class RfqWriteService {
 	/**
 	 * Manually add multiple suppliers to the RFQ as DRAFT in one call.
 	 */
-	async addDraftSuppliers(rfqId: string, supplierIds: string[]) {
+	async addDraftSuppliers(
+		rfqId: string,
+		supplierIds: string[],
+		userId: string
+	) {
 		const rfq = await this.prisma.rfq.findUnique({
 			where: { id: rfqId },
 			include: { lineItems: { select: { id: true } } },
@@ -396,23 +489,86 @@ export class RfqWriteService {
 			})),
 			skipDuplicates: true,
 		});
+
+		// Never record supplier names/emails in the audit trail - only the count.
+		this.emitAudit({
+			requestId: rfq.requisitionId,
+			actorId: userId,
+			activity: RfqAuditActivity.RFQ_SUPPLIER_ADDED,
+			description: `${activeSuppliers.length} supplier(s) added to RFQ ${rfq.rfqNumber}`,
+		});
 	}
 
 	/**
-	 * Log a quote from a supplier. Sets selectionStatus → RESPONDED and
-	 * saves unit prices for each quoted line item.
+	 * Remove a supplier from the RFQ. Only allowed while still DRAFT (never
+	 * sent, no quotes) - deleting the row at that point is safe since there's
+	 * no rfqSupplierItems/quote data to lose, and it makes them immediately
+	 * re-addable via addDraftSuppliers (skipDuplicates relies on the row not
+	 * existing).
 	 */
-	async logQuote(rfqId: string, rfqSupplierId: string, dto: LogQuoteDto) {
-		const rfqSupplier = await this.prisma.rfqSupplier.findFirst({
-			where: { id: rfqSupplierId, rfqId },
-			include: { rfq: { select: { requisitionId: true } } },
+	async removeDraftSupplier(rfqSupplierId: string, userId: string) {
+		const rfqSupplier = await this.prisma.rfqSupplier.findUnique({
+			where: { id: rfqSupplierId },
+			include: {
+				rfq: { select: { requisitionId: true, rfqNumber: true } },
+			},
 		});
 
 		if (!rfqSupplier) {
 			throw new NotFoundException('Supplier not found on this RFQ');
 		}
 
-		if (rfqSupplier.selectionStatus !== RfqSupplierStatus.INVITED) {
+		if (rfqSupplier.selectionStatus !== RfqSupplierStatus.DRAFT) {
+			throw new BadRequestException(
+				'Only suppliers with DRAFT status can be removed'
+			);
+		}
+
+		await this.prisma.rfqSupplier.delete({
+			where: { id: rfqSupplierId },
+		});
+
+		this.emitAudit({
+			requestId: rfqSupplier.rfq.requisitionId,
+			actorId: userId,
+			activity: RfqAuditActivity.RFQ_SUPPLIER_REMOVED,
+			description: `A supplier was removed from RFQ ${rfqSupplier.rfq.rfqNumber}`,
+		});
+	}
+
+	/**
+	 * Log a quote from a supplier. Sets selectionStatus → RESPONDED and
+	 * saves unit prices for each quoted line item.
+	 */
+	async logQuote(
+		rfqId: string,
+		rfqSupplierId: string,
+		dto: LogQuoteDto,
+		userId: string
+	) {
+		const rfqSupplier = await this.prisma.rfqSupplier.findFirst({
+			where: { id: rfqSupplierId, rfqId },
+			include: {
+				rfq: { select: { requisitionId: true, rfqNumber: true } },
+				supplier: { select: { name: true } },
+			},
+		});
+
+		if (!rfqSupplier) {
+			throw new NotFoundException('Supplier not found on this RFQ');
+		}
+
+		// RESPONDED is allowed alongside INVITED: a supplier can be globally
+		// RESPONDED from a different item on this shared RFQ while still
+		// having a fresh, unquoted item that was just sent to them - that's
+		// not "already answered", it's new work awaiting a quote.
+		// QUOTE_DRAFTED is the AI-extracted draft; Edit → Save here promotes
+		// it to RESPONDED.
+		if (
+			rfqSupplier.selectionStatus !== RfqSupplierStatus.INVITED &&
+			rfqSupplier.selectionStatus !== RfqSupplierStatus.RESPONDED &&
+			rfqSupplier.selectionStatus !== RfqSupplierStatus.QUOTE_DRAFTED
+		) {
 			throw new BadRequestException(
 				'Quote can only be logged for suppliers who have been sent the RFQ'
 			);
@@ -431,87 +587,303 @@ export class RfqWriteService {
 			);
 		}
 
-		return this.prisma.$transaction(async (tx) => {
-			// Upsert unit prices per line
-			await Promise.all(
-				dto.lines.map((line) =>
-					tx.rfqSupplierItem.upsert({
-						where: {
-							rfqSupplierId_rfqLineId: {
+		// A line whose PO has already been sent is locked - the quote that
+		// produced the award shouldn't change under an already-sent PO. A
+		// cancelled PO doesn't count; that line is back up for grabs.
+		const lockedLine = await this.prisma.pOLineItem.findFirst({
+			where: {
+				rfqLineId: { in: dto.lines.map((l) => l.rfqLineId) },
+				purchaseOrder: { status: { in: ['SENT', 'ACKNOWLEDGED'] } },
+			},
+			select: { id: true },
+		});
+		if (lockedLine) {
+			throw new BadRequestException(
+				'A purchase order has already been sent for one of these items - the quote can no longer be edited'
+			);
+		}
+
+		// Snapshot each line's prior state before upserting, so we can tell a
+		// first-time quote apart from an edit and, for edits, report what changed.
+		const priorItems = await this.prisma.rfqSupplierItem.findMany({
+			where: {
+				rfqSupplierId,
+				rfqLineId: { in: dto.lines.map((l) => l.rfqLineId) },
+			},
+			select: { rfqLineId: true, unitPrice: true },
+		});
+		const priorByLineId = new Map(
+			priorItems.map((i) => [i.rfqLineId, i.unitPrice])
+		);
+
+		const lineNames = await this.prisma.rfqLineItem.findMany({
+			where: { id: { in: dto.lines.map((l) => l.rfqLineId) } },
+			select: { id: true, item: { select: { itemName: true } } },
+		});
+		const lineNameById = new Map(lineNames.map((l) => [l.id, l.item.itemName]));
+
+		const quoteChanges: AuditFieldChange[] = [];
+		let hasNewQuote = false;
+		let hasUpdatedQuote = false;
+
+		return this.prisma
+			.$transaction(async (tx) => {
+				// Upsert unit prices per line, then replace this supplier's amounts
+				// against each already-existing (item-level) added cost - the label
+				// itself is created/renamed separately via the added-cost endpoints,
+				// not here. Delete-and-recreate the amounts, same approach as PO
+				// additional charges (po.service.ts), since it's a small list.
+				await Promise.all(
+					dto.lines.map(async (line) => {
+						const priorPrice = priorByLineId.get(line.rfqLineId);
+						const itemName = lineNameById.get(line.rfqLineId) ?? line.rfqLineId;
+
+						if (priorPrice === undefined) {
+							hasNewQuote = true;
+							quoteChanges.push({
+								field: `line.${line.rfqLineId}.unitPrice`,
+								from: null,
+								to: `${itemName}: ${line.unitPrice}`,
+							});
+						} else if (Number(priorPrice) !== line.unitPrice) {
+							hasUpdatedQuote = true;
+							quoteChanges.push({
+								field: `line.${line.rfqLineId}.unitPrice`,
+								from: `${itemName}: ${Number(priorPrice)}`,
+								to: `${itemName}: ${line.unitPrice}`,
+							});
+						}
+
+						const supplierItem = await tx.rfqSupplierItem.upsert({
+							where: {
+								rfqSupplierId_rfqLineId: {
+									rfqSupplierId,
+									rfqLineId: line.rfqLineId,
+								},
+							},
+							create: {
 								rfqSupplierId,
 								rfqLineId: line.rfqLineId,
+								unitPrice: line.unitPrice,
+								taxPct: line.taxPct,
+								leadTimeDays: line.leadTimeDays,
+								paymentTerms: line.paymentTerms,
+							},
+							update: {
+								unitPrice: line.unitPrice,
+								taxPct: line.taxPct,
+								leadTimeDays: line.leadTimeDays,
+								paymentTerms: line.paymentTerms,
+							},
+						});
+
+						await tx.rfqSupplierItemAddedCostAmount.deleteMany({
+							where: { rfqSupplierItemId: supplierItem.id },
+						});
+						if (line.addedCostAmounts?.length) {
+							await tx.rfqSupplierItemAddedCostAmount.createMany({
+								data: line.addedCostAmounts.map((c) => ({
+									rfqSupplierItemId: supplierItem.id,
+									addedCostId: c.addedCostId,
+									amount: c.amount,
+								})),
+							});
+						}
+					})
+				);
+
+				// Compute quoted total from all lines (unitPrice × quantity)
+				const allItems = await tx.rfqSupplierItem.findMany({
+					where: { rfqSupplierId },
+					select: {
+						unitPrice: true,
+						rfqLine: {
+							select: {
+								item: { select: { quantity: true } },
 							},
 						},
-						create: {
-							rfqSupplierId,
-							rfqLineId: line.rfqLineId,
-							unitPrice: line.unitPrice,
-							taxPct: line.taxPct,
-							leadTimeDays: line.leadTimeDays,
-							paymentTerms: line.paymentTerms,
-						},
-						update: {
-							unitPrice: line.unitPrice,
-							taxPct: line.taxPct,
-							leadTimeDays: line.leadTimeDays,
-							paymentTerms: line.paymentTerms,
-						},
-					})
-				)
-			);
+					},
+				});
 
-			// Compute quoted total from all lines (unitPrice × quantity)
-			const allItems = await tx.rfqSupplierItem.findMany({
-				where: { rfqSupplierId },
-				select: {
-					unitPrice: true,
-					rfqLine: {
-						select: {
-							item: { select: { quantity: true } },
-						},
+				const quotedTotal = allItems.reduce(
+					(sum, item) =>
+						sum +
+						Number(item.unitPrice) * Number(item.rfqLine?.item?.quantity ?? 1),
+					0
+				);
+
+				const updated = await tx.rfqSupplier.update({
+					where: { id: rfqSupplierId },
+					data: {
+						selectionStatus: RfqSupplierStatus.RESPONDED,
+						currency: dto.currency,
+						quoteValidUntil: new Date(dto.quoteValidUntil),
+						discountPct: dto.discountPct,
+						rateToOmanRial: dto.rateToOmanRial,
+						qualifications: dto.qualifications ?? [],
+						remarks: dto.remarks,
+						quotedTotal,
+						respondedAt: new Date(),
+					},
+					include: {
+						supplier: { select: { id: true, name: true, email: true } },
+						rfqSupplierItems: true,
+					},
+				});
+
+				return updated;
+			})
+			.then((updated) => {
+				// Never record the supplier's name/email in the audit trail.
+				if (hasNewQuote) {
+					this.emitAudit({
+						requestId: rfqSupplier.rfq.requisitionId,
+						actorId: userId,
+						activity: RfqAuditActivity.QUOTE_SUBMITTED,
+						changes: quoteChanges,
+						description: `Quote submitted on RFQ ${rfqSupplier.rfq.rfqNumber}`,
+					});
+				}
+				if (hasUpdatedQuote) {
+					this.emitAudit({
+						requestId: rfqSupplier.rfq.requisitionId,
+						actorId: userId,
+						activity: RfqAuditActivity.QUOTE_UPDATED,
+						changes: quoteChanges,
+						description: `Quote updated on RFQ ${rfqSupplier.rfq.rfqNumber}`,
+					});
+				}
+				return updated;
+			});
+	}
+
+	/**
+	 * Stamp `lastReminderSentAt` for the given RfqSuppliers on this RFQ.
+	 * This does NOT send a real email yet - reminders go out for real once
+	 * they're wired through the Inbox/outbound-email pipeline. For now this
+	 * just records that a reminder was actioned.
+	 */
+	async sendReminders(rfqId: string, dto: SendRemindersDto, userId: string) {
+		const rfq = await this.prisma.rfq.findUnique({
+			where: { id: rfqId },
+			select: { requisitionId: true, rfqNumber: true },
+		});
+		if (!rfq) throw new NotFoundException('RFQ not found');
+
+		const { count } = await this.prisma.rfqSupplier.updateMany({
+			where: { id: { in: dto.rfqSupplierIds }, rfqId },
+			data: { lastReminderSentAt: new Date() },
+		});
+
+		if (count > 0) {
+			this.emitAudit({
+				requestId: rfq.requisitionId,
+				actorId: userId,
+				activity: RfqAuditActivity.RFQ_REMINDER_SENT,
+				description: `Reminder sent to ${count} supplier(s) on RFQ ${rfq.rfqNumber}`,
+			});
+		}
+
+		return { remindersSent: count };
+	}
+
+	// ─── Item-level added costs (Freight, Packing, etc.) ──────────────
+	// The label is shared across every supplier comparing on this line -
+	// created once here, independent of any single supplier's quote-edit
+	// session. Each supplier then fills in their own amount via logQuote.
+
+	async addLineItemAddedCost(rfqLineId: string, label: string, userId: string) {
+		const lineItem = await this.prisma.rfqLineItem.findUnique({
+			where: { id: rfqLineId },
+			include: {
+				rfq: { select: { requisitionId: true, rfqNumber: true } },
+				item: { select: { itemName: true } },
+			},
+		});
+		if (!lineItem) throw new NotFoundException('RFQ line item not found');
+
+		const last = await this.prisma.rfqLineItemAddedCost.findFirst({
+			where: { rfqLineId },
+			orderBy: { srNo: 'desc' },
+		});
+
+		const created = await this.prisma.rfqLineItemAddedCost.create({
+			data: {
+				rfqLineId,
+				srNo: (last?.srNo ?? 0) + 1,
+				label,
+			},
+		});
+
+		this.emitAudit({
+			requestId: lineItem.rfq.requisitionId,
+			actorId: userId,
+			activity: RfqAuditActivity.ADDED_COST_CREATED,
+			changes: [{ field: 'label', from: null, to: label }],
+			description: `Added cost "${label}" created for ${lineItem.item.itemName} on RFQ ${lineItem.rfq.rfqNumber}`,
+		});
+
+		return created;
+	}
+
+	async renameLineItemAddedCost(
+		addedCostId: string,
+		label: string,
+		userId: string
+	) {
+		const addedCost = await this.prisma.rfqLineItemAddedCost.findUnique({
+			where: { id: addedCostId },
+			include: {
+				rfqLine: {
+					select: {
+						rfq: { select: { requisitionId: true, rfqNumber: true } },
+						item: { select: { itemName: true } },
 					},
 				},
-			});
+			},
+		});
+		if (!addedCost) throw new NotFoundException('Added cost not found');
 
-			const quotedTotal = allItems.reduce(
-				(sum, item) =>
-					sum +
-					Number(item.unitPrice) * Number(item.rfqLine?.item?.quantity ?? 1),
-				0
-			);
+		const updated = await this.prisma.rfqLineItemAddedCost.update({
+			where: { id: addedCostId },
+			data: { label },
+		});
 
-			const updated = await tx.rfqSupplier.update({
-				where: { id: rfqSupplierId },
-				data: {
-					selectionStatus: RfqSupplierStatus.RESPONDED,
-					currency: dto.currency,
-					quoteValidUntil: new Date(dto.quoteValidUntil),
-					discountPct: dto.discountPct,
-					qualifications: dto.qualifications ?? [],
-					remarks: dto.remarks,
-					quotedTotal,
-					respondedAt: new Date(),
+		this.emitAudit({
+			requestId: addedCost.rfqLine.rfq.requisitionId,
+			actorId: userId,
+			activity: RfqAuditActivity.ADDED_COST_RENAMED,
+			changes: [{ field: 'label', from: addedCost.label, to: label }],
+			description: `Added cost renamed from "${addedCost.label}" to "${label}" on RFQ ${addedCost.rfqLine.rfq.rfqNumber}`,
+		});
+
+		return updated;
+	}
+
+	async deleteLineItemAddedCost(addedCostId: string, userId: string) {
+		const addedCost = await this.prisma.rfqLineItemAddedCost.findUnique({
+			where: { id: addedCostId },
+			include: {
+				rfqLine: {
+					select: {
+						rfq: { select: { requisitionId: true, rfqNumber: true } },
+						item: { select: { itemName: true } },
+					},
 				},
-				include: {
-					supplier: { select: { id: true, name: true, email: true } },
-					rfqSupplierItems: true,
-				},
-			});
+			},
+		});
+		if (!addedCost) throw new NotFoundException('Added cost not found');
 
-			// Flip SOURCING → COMPARISON on first quote logged
-			const requisitionId = rfqSupplier.rfq.requisitionId;
-			const requisition = await tx.requisition.findUnique({
-				where: { id: requisitionId },
-				select: { status: true },
-			});
-			if (requisition?.status === RequisitionStatusEnum.SOURCING) {
-				await tx.requisition.update({
-					where: { id: requisitionId },
-					data: { status: RequisitionStatusEnum.COMPARISON },
-				});
-			}
+		await this.prisma.rfqLineItemAddedCost.delete({
+			where: { id: addedCostId },
+		});
 
-			return updated;
+		this.emitAudit({
+			requestId: addedCost.rfqLine.rfq.requisitionId,
+			actorId: userId,
+			activity: RfqAuditActivity.ADDED_COST_DELETED,
+			changes: [{ field: 'label', from: addedCost.label, to: null }],
+			description: `Added cost "${addedCost.label}" deleted from RFQ ${addedCost.rfqLine.rfq.rfqNumber}`,
 		});
 	}
 }

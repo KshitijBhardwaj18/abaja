@@ -4,11 +4,10 @@ import {
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AuditLogCategory, Prisma } from '@repo/db';
 import { SupplierOnboardingAuditActivity } from '@repo/enums';
 import type { AuditFieldChange } from '@repo/types';
-import { AuditEvents } from 'src/audit-logs/audit-logs.events';
+import { AuditEmitter } from 'src/audit-logs/audit-emitter.service';
 import { AuditLogsService } from 'src/audit-logs/audit-logs.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type {
@@ -100,7 +99,7 @@ export class SupplierOnboardingService {
 	constructor(
 		private readonly prisma: PrismaService,
 		private readonly auditLogs: AuditLogsService,
-		private readonly eventEmitter: EventEmitter2
+		private readonly auditEmitter: AuditEmitter
 	) {}
 
 	async getOnboarding(supplierId: string) {
@@ -388,7 +387,7 @@ export class SupplierOnboardingService {
 		changes?: AuditFieldChange[];
 		description?: string | null;
 	}) {
-		this.eventEmitter.emit(AuditEvents.LOG, {
+		this.auditEmitter.emit({
 			entity: AuditLogCategory.SUPPLIER,
 			activity: params.activity,
 			supplierId: params.supplierId,

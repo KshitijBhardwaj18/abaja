@@ -1,11 +1,18 @@
 'use client';
 
+import type { FreightPoType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { FileText } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import GlobalLoading from '@/app/loading';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { LockedPlaceholder } from '@/components/shared/locked-placeholder';
-import { useFreightPosQuery, useShipmentSummaryQuery } from '@/queries';
+import {
+	useDeleteFreightPoMutation,
+	useFreightPosQuery,
+	useShipmentSummaryQuery,
+} from '@/queries';
 import { CreateFreightPoModal } from './CreateFreightPoModal';
 import { FreightPoCard } from './FreightPoCard';
 import { FreightPoDetails } from './FreightPoDetails';
@@ -17,11 +24,38 @@ interface ShipmentFreightPoTabProps {
 export function ShipmentFreightPoTab({
 	shipmentId,
 }: ShipmentFreightPoTabProps) {
-	const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
+	// Kept in the URL (not local state) because the parent Tabs component
+	// unmounts this whole tab's content when the user switches tabs - a
+	// plain useState here would silently reset to null on every remount.
+	const router = useRouter();
+	const searchParams = useSearchParams();
+	const selectedPoId = searchParams.get('poId');
+	const setSelectedPoId = (poId: string | null) => {
+		const params = new URLSearchParams(searchParams.toString());
+		if (poId) {
+			params.set('poId', poId);
+		} else {
+			params.delete('poId');
+		}
+		router.replace(`?${params.toString()}`, { scroll: false });
+	};
 	const [createOpen, setCreateOpen] = useState(false);
+	const [poPendingRemoval, setPoPendingRemoval] =
+		useState<FreightPoType | null>(null);
 
 	const { data: summary } = useShipmentSummaryQuery(shipmentId);
 	const { data, isLoading } = useFreightPosQuery(shipmentId);
+	const deletePoMutation = useDeleteFreightPoMutation(shipmentId);
+
+	const confirmRemovePo = () => {
+		if (!poPendingRemoval) return;
+		deletePoMutation.mutate(poPendingRemoval.id, {
+			onSuccess: () => {
+				if (selectedPoId === poPendingRemoval.id) setSelectedPoId(null);
+				setPoPendingRemoval(null);
+			},
+		});
+	};
 
 	const hasAwardedSupplier = !!summary?.awardedSupplierId;
 
@@ -38,9 +72,9 @@ export function ShipmentFreightPoTab({
 
 	if (isLoading) return <GlobalLoading />;
 
-	const purchaseOrders = (data?.pos ?? []).filter(
-		(po) => po.status !== 'CANCELLED'
-	);
+	// Cancelled POs stay visible as read-only history, same as the goods PO
+	// list - only their cargo items become eligible for a fresh PO.
+	const purchaseOrders = data?.pos ?? [];
 	const cargoItems = data?.cargoItems ?? [];
 	const effectiveSelectedPoId = selectedPoId;
 	const hasPos = purchaseOrders.length > 0;
@@ -76,8 +110,9 @@ export function ShipmentFreightPoTab({
 							po={po}
 							isSelected={effectiveSelectedPoId === po.id}
 							onSelect={() =>
-								setSelectedPoId((prev) => (prev === po.id ? null : po.id))
+								setSelectedPoId(effectiveSelectedPoId === po.id ? null : po.id)
 							}
+							onRemove={() => setPoPendingRemoval(po)}
 						/>
 					))}
 				</div>
@@ -104,7 +139,11 @@ export function ShipmentFreightPoTab({
 			)}
 
 			{effectiveSelectedPoId && (
-				<FreightPoDetails poId={effectiveSelectedPoId} />
+				<FreightPoDetails
+					poId={effectiveSelectedPoId}
+					freightRequestId={shipmentId}
+					onCancelled={() => setSelectedPoId(null)}
+				/>
 			)}
 
 			{createOpen && (
@@ -117,6 +156,17 @@ export function ShipmentFreightPoTab({
 					onSuccess={() => setSelectedPoId(null)}
 				/>
 			)}
+
+			<ConfirmDialog
+				open={!!poPendingRemoval}
+				onOpenChange={(open) => !open && setPoPendingRemoval(null)}
+				title='Remove purchase order?'
+				description={`${poPendingRemoval?.poNumber ?? 'This PO'} will be permanently removed. This cannot be undone.`}
+				confirmLabel='Remove'
+				confirmVariant='destructive'
+				isPending={deletePoMutation.isPending}
+				onConfirm={confirmRemovePo}
+			/>
 		</div>
 	);
 }

@@ -18,22 +18,4 @@ export class QuoteComparisonService {
 			data
 		);
 	}
-
-	static async approveAward(rfqId: string, lineItemId: string): Promise<void> {
-		return ApiClient.patch<void>(
-			`/api/quote-comparison/rfq/${rfqId}/line-items/${lineItemId}/approve`,
-			{}
-		);
-	}
-
-	static async rejectAward(
-		rfqId: string,
-		lineItemId: string,
-		reason: string
-	): Promise<void> {
-		return ApiClient.patch<void>(
-			`/api/quote-comparison/rfq/${rfqId}/line-items/${lineItemId}/reject`,
-			{ reason }
-		);
-	}
 }

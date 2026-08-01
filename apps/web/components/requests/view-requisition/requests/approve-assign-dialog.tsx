@@ -63,11 +63,6 @@ export function ApproveAssignDialog({
 		[users]
 	);
 
-	const lineHandlerOptions = useMemo(
-		() => [{ value: '', label: 'Default handler' }, ...handlerOptions],
-		[handlerOptions]
-	);
-
 	const activeLines = lines.filter((l) => l.status !== 'CANCELLED');
 
 	const getLineRow = (lineId: string): LineRowState =>
@@ -131,7 +126,7 @@ export function ApproveAssignDialog({
 						<p className='text-sm font-semibold'>{requisitionNumber}</p>
 						<p className='text-sm text-muted-foreground mt-0.5'>
 							Set a default handler and purchase type for the whole requisition,
-							then override per item — items can go to different handlers and be
+							then override per item - items can go to different handlers and be
 							tagged Local or Import individually.
 						</p>
 					</div>
@@ -177,8 +172,8 @@ export function ApproveAssignDialog({
 											</div>
 											<div className='flex items-center gap-2'>
 												<SearchableSelect
-													options={lineHandlerOptions}
-													value={row.handlerId}
+													options={handlerOptions}
+													value={row.handlerId || handlerId}
 													onChange={(val) => setLineHandler(line.id, val)}
 													placeholder='Default handler'
 													searchPlaceholder='Search...'

@@ -9,7 +9,7 @@ const MainLayout = ({ children }: { children: React.ReactNode }) => {
 			<SidebarProvider>
 				<AppSidebar />
 				<SidebarInset>
-					<div className='flex h-dvh min-w-0 flex-col overflow-y-auto'>
+					<div className='flex h-dvh min-w-0 flex-col overflow-y-auto overflow-x-hidden'>
 						{children}
 					</div>
 				</SidebarInset>

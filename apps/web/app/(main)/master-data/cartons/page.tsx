@@ -6,7 +6,7 @@ import RoleWrapper from '@/components/RoleWrapper';
 export const metadata: Metadata = {
 	title: 'Carton - Al Bahja',
 	description:
-		'Corrugated carton specifications — board, flute, print and dimensions.',
+		'Corrugated carton specifications - board, flute, print and dimensions.',
 };
 
 export default function CartonsPage() {

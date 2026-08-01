@@ -2,25 +2,28 @@ import { PERMISSIONS } from '@repo/constants';
 import type { AuthContextType } from '@repo/types';
 import { hasAnyPermission } from '@repo/utils';
 import {
-	BadgeDollarSignIcon,
+	Anchor,
+	BadgeDollarSign,
 	Banknote,
 	Box,
 	Boxes,
 	Building2,
+	CalendarClock,
+	ClipboardList,
+	Coins,
 	Container,
 	FileBadge,
-	FileCheck,
 	FileText,
-	GaugeCircle,
-	Globe,
 	Inbox,
-	LayoutTemplate,
+	LayoutDashboard,
 	type LucideIcon,
 	Package,
 	Plane,
+	Receipt,
 	Ruler,
 	ScrollText,
-	Tag,
+	Ship,
+	Tags,
 	Truck,
 	Users,
 	Wrench,
@@ -45,7 +48,7 @@ const APP_ROUTES = (
 
 	const userRoutes: NavGroup[] = [
 		{
-			items: [{ title: 'Dashboard', url: '/dashboard', icon: GaugeCircle }],
+			items: [{ title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard }],
 		},
 		{
 			label: 'Procurement',
@@ -53,7 +56,7 @@ const APP_ROUTES = (
 				{
 					title: 'Requests',
 					url: '/requests',
-					icon: ScrollText,
+					icon: ClipboardList,
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.REQUESTS_VIEW.value
@@ -66,6 +69,42 @@ const APP_ROUTES = (
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.INBOX_VIEW.value
+					),
+				},
+				{
+					title: 'Cash Purchases',
+					url: '/cash-purchases',
+					icon: Banknote,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.CASH_PURCHASES_VIEW.value
+					),
+				},
+				{
+					title: 'Daily Contracts',
+					url: '/daily-contracts',
+					icon: CalendarClock,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.DAILY_CONTRACTS_VIEW.value
+					),
+				},
+				{
+					title: 'Shipments',
+					url: '/shipments',
+					icon: Ship,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.SHIPMENTS_VIEW.value
+					),
+				},
+				{
+					title: 'Billing',
+					url: '/billing',
+					icon: BadgeDollarSign,
+					isHidden: !hasAnyPermission(
+						permissions,
+						PERMISSIONS.BILLING_VIEW.value
 					),
 				},
 			],
@@ -103,7 +142,7 @@ const APP_ROUTES = (
 				{
 					title: 'Box / Label',
 					url: '/master-data/box-labels',
-					icon: LayoutTemplate,
+					icon: Boxes,
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.BOX_LABELS_VIEW.value
@@ -146,7 +185,7 @@ const APP_ROUTES = (
 					),
 				},
 				{
-					title: 'Organisations',
+					title: 'Organisations & Sites',
 					url: '/master-data/organisations',
 					icon: Building2,
 					isHidden: !hasAnyPermission(
@@ -157,7 +196,7 @@ const APP_ROUTES = (
 				{
 					title: 'Categories',
 					url: '/master-data/categories',
-					icon: Tag,
+					icon: Tags,
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.CATEGORIES_VIEW.value
@@ -172,7 +211,7 @@ const APP_ROUTES = (
 				{
 					title: 'Currencies',
 					url: '/master-data/currencies',
-					icon: Banknote,
+					icon: Coins,
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.CURRENCY_VIEW.value
@@ -181,7 +220,7 @@ const APP_ROUTES = (
 				{
 					title: 'Payment Terms',
 					url: '/master-data/payment-terms',
-					icon: BadgeDollarSignIcon,
+					icon: Receipt,
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.PAY_TERMS_VIEW.value
@@ -190,7 +229,7 @@ const APP_ROUTES = (
 				{
 					title: 'Permits',
 					url: '/master-data/permits',
-					icon: FileCheck,
+					icon: ScrollText,
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.PERMITS_VIEW.value
@@ -208,7 +247,7 @@ const APP_ROUTES = (
 				{
 					title: 'Ports and Airports',
 					url: '/master-data/ports-and-airports',
-					icon: Globe,
+					icon: Anchor,
 					isHidden: !hasAnyPermission(
 						permissions,
 						PERMISSIONS.PORTS_AND_AIRPORTS_VIEW.value

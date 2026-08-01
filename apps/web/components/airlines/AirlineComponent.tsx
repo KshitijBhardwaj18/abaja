@@ -75,8 +75,8 @@ export function AirlineComponent() {
 			<PageHeader breadcrumbs={['Master Data', 'Airlines']} />
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
 				<SectionHeader
-					title='Airline'
-					description='Carriers used for air freight — IATA code, name and country.'
+					title='Airlines'
+					description='Carriers used for air freight - IATA code, name and country.'
 					actions={
 						<>
 							<RoleWrapper permissions={[PERMISSIONS.AIRLINES_IMPORT.value]}>

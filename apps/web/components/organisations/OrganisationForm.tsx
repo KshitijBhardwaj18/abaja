@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import LoadingButton from '@/components/general/LoadingButton';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import { useAllCategoriesQuery } from '@/queries';
 
 interface OrganisationFormProps {
@@ -86,12 +87,11 @@ export function OrganisationForm({
 		});
 	};
 
+	const handleSubmit = useSubmitWithErrorFocus(form, handleFormSubmit);
+
 	return (
 		<Form {...form}>
-			<form
-				onSubmit={form.handleSubmit(handleFormSubmit)}
-				className='space-y-6'
-			>
+			<form onSubmit={handleSubmit} className='space-y-6'>
 				<FormField
 					control={form.control}
 					name='name'
@@ -121,7 +121,6 @@ export function OrganisationForm({
 										}
 										placeholder='e.g. OAI'
 										className='uppercase'
-										disabled={isEditMode}
 									/>
 								</FormControl>
 								<FormMessage />

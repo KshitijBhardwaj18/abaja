@@ -33,7 +33,7 @@ export function QuantityInput({
 				type='number'
 				min={0}
 				value={value}
-				onChange={(e) => onValueChange(Number(e.target.value))}
+				onChange={(e) => onValueChange(e.target.valueAsNumber)}
 				placeholder={placeholder}
 				disabled={disabled}
 				className='rounded-r-none border-r-0 text-right'

@@ -49,7 +49,7 @@ export function getUomColumns(
 		},
 		{
 			accessorKey: 'uom',
-			header: 'Code',
+			header: 'UOM',
 			size: 120,
 			cell: ({ row }) => (
 				<span className='font-mono text-sm'>{row.original.uom}</span>
@@ -57,14 +57,19 @@ export function getUomColumns(
 		},
 		{
 			accessorKey: 'uomDesc',
-			header: 'Name',
+			header: 'UOM Desc.',
 			cell: ({ row }) => (
 				<span className='font-medium'>{row.original.uomDesc}</span>
 			),
 		},
 		{
+			accessorKey: 'uomClass',
+			header: 'UOM Class',
+			cell: ({ row }) => row.original.uomClass || '-',
+		},
+		{
 			accessorKey: 'uomClassDesc',
-			header: 'Class',
+			header: 'UOM Class Desc.',
 			cell: ({ row }) => row.original.uomClassDesc || '-',
 		},
 	];

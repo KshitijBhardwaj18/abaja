@@ -1,5 +1,6 @@
 import { formatDateTime } from '@repo/utils';
 import { getDecisionDisplay } from '@/components/shared/approval-decision-config';
+import { StatusPill } from '@/components/shared/status-pill';
 
 interface ApprovalRowProps {
 	stepLabel: string;
@@ -43,10 +44,13 @@ export function ApprovalRow({
 					</p>
 				)}
 			</div>
-			<div className='flex items-center gap-1.5 shrink-0'>
-				<span className={`inline-block size-2 rounded-full ${display.color}`} />
-				<span className='text-sm'>{display.label}</span>
-			</div>
+			<StatusPill
+				label={display.label}
+				dot={display.color}
+				bg={display.bg}
+				border={display.border}
+				className='shrink-0'
+			/>
 		</div>
 	);
 }

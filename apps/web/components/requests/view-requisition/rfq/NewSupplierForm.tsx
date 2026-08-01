@@ -12,6 +12,7 @@ import { UserPlus, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import LoadingButton from '@/components/general/LoadingButton';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import { useAllCategoriesQuery, useCreateSupplierMutation } from '@/queries';
 
 const TYPE_OPTIONS = SUPPLIER_TYPE_OPTIONS.map((t) => ({
@@ -56,7 +57,7 @@ export function NewSupplierForm({
 		[]
 	);
 
-	const handleSubmit = form.handleSubmit((values) => {
+	const handleSubmit = useSubmitWithErrorFocus(form, (values) => {
 		createMutation.mutate(values, {
 			onSuccess: (supplier) => {
 				onCreated(supplier.id);

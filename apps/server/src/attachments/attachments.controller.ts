@@ -19,6 +19,7 @@ import {
 	ApiTags,
 } from '@nestjs/swagger';
 import { PERMISSIONS } from '@repo/constants';
+import { Session, UserSession } from '@thallesp/nestjs-better-auth';
 import { RequirePermissions } from 'src/common/decorators/permissions.decorator';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { DeleteRequisitionAttachmentsDto } from './dto/requisition-attachment.dto';
@@ -208,6 +209,45 @@ export class AttachmentsController {
 		return this.attachmentsService.deleteImportDocumentAttachments({
 			documentId: exemptionId,
 			attachmentIds,
+		});
+	}
+
+	@Post('supplier-invoice-payment/:paymentId')
+	@ApiOperation({ summary: 'Upload a supplier invoice payment attachment' })
+	@RequirePermissions(PERMISSIONS.BILLING_UPDATE)
+	@UseInterceptors(FileInterceptor('file'))
+	@ApiConsumes('multipart/form-data')
+	async uploadSupplierInvoicePaymentAttachment(
+		@Session() session: UserSession,
+		@Param('paymentId', ParseUUIDPipe) paymentId: string,
+		@UploadedFile() file: Express.Multer.File
+	) {
+		if (!file) {
+			throw new BadRequestException('No file uploaded');
+		}
+
+		const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+		if (file.size > MAX_FILE_SIZE) {
+			throw new BadRequestException('File exceeds the 10MB size limit');
+		}
+
+		return this.attachmentsService.uploadSupplierInvoicePaymentAttachment({
+			paymentId,
+			file,
+			actorId: session.user.id,
+		});
+	}
+
+	@Delete('supplier-invoice-payment/:paymentId')
+	@ApiOperation({ summary: 'Delete a supplier invoice payment attachment' })
+	@RequirePermissions(PERMISSIONS.BILLING_UPDATE)
+	async deleteSupplierInvoicePaymentAttachment(
+		@Session() session: UserSession,
+		@Param('paymentId', ParseUUIDPipe) paymentId: string
+	) {
+		return this.attachmentsService.deleteSupplierInvoicePaymentAttachment({
+			paymentId,
+			actorId: session.user.id,
 		});
 	}
 }

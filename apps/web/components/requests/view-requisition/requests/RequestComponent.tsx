@@ -3,7 +3,8 @@
 import type { ReassignLineInput, RequisitionType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
-import { Route } from 'lucide-react';
+import { formatDate } from '@repo/utils';
+import { Download, Route } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { PaginatedTable } from '@/components/paginated-table';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -14,6 +15,7 @@ import {
 	useReassignHandlersMutation,
 	useReturnLineItemMutation,
 } from '@/queries';
+import { downloadCsvFromRows } from '@/utils/csv-template';
 import { ApprovalActionBar } from './approval-action-bar';
 import { ApprovalRow } from './approval-row';
 import { getLineItemsColumns } from './line-items-columns';
@@ -28,10 +30,8 @@ interface RequestComponentProps {
 export function RequestComponent({ requisition }: RequestComponentProps) {
 	const user = useAuth();
 	const lines = requisition.lines ?? [];
-	const { hasActions, canReassignHandlers } = getRequisitionPermissions(
-		requisition,
-		user.id
-	);
+	const { canReassignHandlers, canViewApprovalNotes } =
+		getRequisitionPermissions(requisition, user.id);
 
 	const approveLine = useApproveLineItemMutation();
 	const returnLine = useReturnLineItemMutation();
@@ -78,6 +78,19 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 		[reassignHandlers, requisition.id]
 	);
 
+	const handleExportCsv = () => {
+		const headers = ['Description', 'Type', 'Qty', 'UOM', 'Need by', 'Status'];
+		const rows = requisition.lines.map((line) => [
+			line.itemName,
+			line.purchaseType ?? '',
+			String(line.quantity),
+			line.uom,
+			formatDate(line.needByDate) ?? '',
+			line.status,
+		]);
+		downloadCsvFromRows(headers, rows, `${requisition.requisitionNumber}.csv`);
+	};
+
 	const columns = useMemo(
 		() =>
 			getLineItemsColumns({
@@ -94,6 +107,23 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 		<div className='space-y-4 mt-3'>
 			<ApprovalActionBar requisition={requisition} />
 
+			<div className='flex items-center justify-end gap-2'>
+				<Button variant='outline' size='sm' onClick={handleExportCsv}>
+					<Download className='size-4 mr-1.5' />
+					Export
+				</Button>
+				{canReassignHandlers && (
+					<Button
+						variant='outline'
+						size='sm'
+						onClick={() => setReassignOpen(true)}
+					>
+						<Route className='size-4 mr-1.5' />
+						Reassign handlers
+					</Button>
+				)}
+			</div>
+
 			<PaginatedTable
 				data={lines}
 				columns={columns}
@@ -103,31 +133,15 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 				pageSize={lines.length || 10}
 				onPageChange={() => {}}
 				emptyMessage='No line items.'
-				stickyLastColumn={hasActions}
-				toolbar={
-					<div className='px-4 py-3 border-b border-border/60 flex items-center justify-between'>
-						<h2 className='text-sm font-semibold'>
-							Line items ({lines.length})
-						</h2>
-						{canReassignHandlers && (
-							<Button
-								variant='outline'
-								size='sm'
-								onClick={() => setReassignOpen(true)}
-							>
-								<Route className='size-4 mr-1.5' />
-								Reassign handlers
-							</Button>
-						)}
-					</div>
-				}
+				stickyLastColumn
+				hidePagination
 			/>
 
 			<Card className='rounded-2xl p-4 gap-0 shadow-none'>
 				<h2 className='text-sm font-semibold mb-1'>Approval ladder</h2>
 				<div className='divide-y divide-border/60'>
 					{/* FM step relevance is based on this requisition's own history
-						(a decision was recorded, or it's currently awaiting FM) — not
+						(a decision was recorded, or it's currently awaiting FM) - not
 						the organisation's current toggle, since that can change after
 						the requisition was raised and shouldn't rewrite its past. */}
 					{(!!requisition.factoryManagerDecision ||
@@ -137,7 +151,11 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 							name={requisition.factoryManager?.name}
 							organisation={requisition.organisation?.name}
 							decision={requisition.factoryManagerDecision}
-							comments={requisition.factoryManagerComments}
+							comments={
+								canViewApprovalNotes
+									? requisition.factoryManagerComments
+									: undefined
+							}
 							actionAt={requisition.factoryManagerActionAt}
 							skipped={!requisition.factoryManager}
 						/>
@@ -147,7 +165,11 @@ export function RequestComponent({ requisition }: RequestComponentProps) {
 						name={requisition.purchaseHead?.name}
 						organisation={requisition.organisation?.name}
 						decision={requisition.purchaseHeadDecision}
-						comments={requisition.purchaseHeadComments}
+						comments={
+							canViewApprovalNotes
+								? requisition.purchaseHeadComments
+								: undefined
+						}
 						actionAt={requisition.purchaseHeadActionAt}
 					/>
 				</div>

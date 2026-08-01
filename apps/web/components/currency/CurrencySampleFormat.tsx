@@ -9,11 +9,6 @@ const COLUMNS = [
 		sampleValue: 'OMR',
 	},
 	{
-		header: 'Numeric ISO Currency Code',
-		tooltip: 'Numeric ISO code for the currency (optional).',
-		sampleValue: '512',
-	},
-	{
 		header: 'Currency Name',
 		tooltip: 'Name of the currency (required).',
 		sampleValue: 'Omani Rial',

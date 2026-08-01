@@ -22,6 +22,9 @@ export type AuditLogEvent = {
 	requestId?: string;
 	supplierId?: string;
 	freightRequestId?: string;
+	cashPurchaseId?: string;
+	dailyContractId?: string;
+	billingInvoiceId?: string;
 	performedByUserId: string;
 	description?: string | null;
 	meta?: AuditFieldChange[] | Record<string, unknown>;

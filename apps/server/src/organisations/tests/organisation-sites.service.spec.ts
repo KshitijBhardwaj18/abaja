@@ -7,8 +7,13 @@ import { OrganisationSitesService } from '../services/organisation-sites.service
 describe('OrganisationSitesService', () => {
 	let service: OrganisationSitesService;
 
+	const mockUser = {
+		findUnique: jest.fn(),
+	};
+
 	const mockOrganisation = {
 		findUnique: jest.fn(),
+		findMany: jest.fn(),
 	};
 
 	const mockOrganisationSite = {
@@ -20,9 +25,18 @@ describe('OrganisationSitesService', () => {
 		count: jest.fn(),
 	};
 
+	const mockSiteOrganisation = {
+		deleteMany: jest.fn(),
+		createMany: jest.fn(),
+		upsert: jest.fn(),
+	};
+
 	const mockPrisma = {
+		user: mockUser,
 		organisation: mockOrganisation,
 		organisationSite: mockOrganisationSite,
+		siteOrganisation: mockSiteOrganisation,
+		$transaction: jest.fn((cb) => cb(mockPrisma)),
 	};
 
 	beforeEach(async () => {
@@ -42,65 +56,64 @@ describe('OrganisationSitesService', () => {
 	});
 
 	describe('generateCodeFromName', () => {
-		it('generates orgCode-nameInitials', () => {
-			expect(
-				service.generateCodeFromName('OAI', 'Main Distribution Center')
-			).toBe('OAI-MDC');
-		});
-
-		it('generates single letter for single word', () => {
-			expect(service.generateCodeFromName('OAI', 'Warehouse')).toBe('OAI-W');
-		});
-
-		it('handles extra whitespace', () => {
-			expect(service.generateCodeFromName('OAI', '  North  West  Hub  ')).toBe(
-				'OAI-NWH'
+		it('generates initials from name', () => {
+			expect(service.generateCodeFromName('Main Distribution Center')).toBe(
+				'MDC'
 			);
 		});
 
-		it('returns S for empty name', () => {
-			expect(service.generateCodeFromName('OAI', '   ')).toBe('OAI-S');
+		it('generates single letter for single word', () => {
+			expect(service.generateCodeFromName('Warehouse')).toBe('W');
+		});
+
+		it('handles extra whitespace', () => {
+			expect(service.generateCodeFromName('  North  West  Hub  ')).toBe('NWH');
+		});
+
+		it('returns SITE for empty name', () => {
+			expect(service.generateCodeFromName('   ')).toBe('SITE');
 		});
 	});
 
 	describe('generateUniqueCode', () => {
 		it('returns base code when unique', async () => {
-			mockOrganisation.findUnique.mockResolvedValue({ code: 'OAI' });
 			mockOrganisationSite.findUnique.mockResolvedValue(null);
 
-			const code = await service.generateUniqueCode('org-1', 'Main Hub');
+			const code = await service.generateUniqueCode('Main Hub');
 
-			expect(code).toBe('OAI-MH');
+			expect(code).toBe('MH');
 		});
 
 		it('appends suffix when base code exists', async () => {
-			mockOrganisation.findUnique.mockResolvedValue({ code: 'OAI' });
 			mockOrganisationSite.findUnique
-				.mockResolvedValueOnce({ id: '1' }) // OAI-MH exists
-				.mockResolvedValueOnce(null); // OAI-MH1 is free
+				.mockResolvedValueOnce({ id: '1' }) // MH exists
+				.mockResolvedValueOnce(null); // MH1 is free
 
-			const code = await service.generateUniqueCode('org-1', 'Main Hub');
+			const code = await service.generateUniqueCode('Main Hub');
 
-			expect(code).toBe('OAI-MH1');
+			expect(code).toBe('MH1');
 		});
 
 		it('increments suffix until unique', async () => {
-			mockOrganisation.findUnique.mockResolvedValue({ code: 'OAI' });
 			mockOrganisationSite.findUnique
-				.mockResolvedValueOnce({ id: '1' }) // OAI-MH exists
-				.mockResolvedValueOnce({ id: '2' }) // OAI-MH1 exists
-				.mockResolvedValueOnce({ id: '3' }) // OAI-MH2 exists
-				.mockResolvedValueOnce(null); // OAI-MH3 is free
+				.mockResolvedValueOnce({ id: '1' }) // MH exists
+				.mockResolvedValueOnce({ id: '2' }) // MH1 exists
+				.mockResolvedValueOnce({ id: '3' }) // MH2 exists
+				.mockResolvedValueOnce(null); // MH3 is free
 
-			const code = await service.generateUniqueCode('org-1', 'Main Hub');
+			const code = await service.generateUniqueCode('Main Hub');
 
-			expect(code).toBe('OAI-MH3');
+			expect(code).toBe('MH3');
 		});
 	});
 
 	describe('getSiteById', () => {
 		it('returns site when found', async () => {
-			const site = { id: 's1', name: 'Site A', organisation: { id: 'org-1' } };
+			const site = {
+				id: 's1',
+				name: 'Site A',
+				organisations: [{ organisation: { id: 'org-1' } }],
+			};
 			mockOrganisationSite.findUnique.mockResolvedValue(site);
 
 			const result = await service.getSiteById('s1');
@@ -132,11 +145,26 @@ describe('OrganisationSitesService', () => {
 	});
 
 	describe('getSites', () => {
+		beforeEach(() => {
+			mockUser.findUnique.mockResolvedValue({
+				id: 'user-id',
+				designation: null,
+			});
+		});
+
+		it('throws NotFoundException when user not found', async () => {
+			mockUser.findUnique.mockResolvedValue(null);
+
+			await expect(
+				service.getSites({ page: 1, limit: 20 }, 'user-id')
+			).rejects.toThrow(NotFoundException);
+		});
+
 		it('returns paginated results', async () => {
 			mockOrganisationSite.findMany.mockResolvedValue([]);
 			mockOrganisationSite.count.mockResolvedValue(0);
 
-			const result = await service.getSites({ page: 1, limit: 20 });
+			const result = await service.getSites({ page: 1, limit: 20 }, 'user-id');
 
 			expect(result).toEqual({
 				data: [],
@@ -146,20 +174,23 @@ describe('OrganisationSitesService', () => {
 			});
 		});
 
-		it('filters by organisationId', async () => {
+		it('filters by organisationId via the join relation', async () => {
 			mockOrganisationSite.findMany.mockResolvedValue([]);
 			mockOrganisationSite.count.mockResolvedValue(0);
 
-			await service.getSites({
-				page: 1,
-				limit: 20,
-				organisationId: 'org-1',
-			});
+			await service.getSites(
+				{
+					page: 1,
+					limit: 20,
+					organisationId: 'org-1',
+				},
+				'user-id'
+			);
 
 			expect(mockOrganisationSite.findMany).toHaveBeenCalledWith(
 				expect.objectContaining({
 					where: expect.objectContaining({
-						organisationId: 'org-1',
+						AND: [{ organisations: { some: { organisationId: 'org-1' } } }],
 					}),
 				})
 			);
@@ -169,11 +200,14 @@ describe('OrganisationSitesService', () => {
 			mockOrganisationSite.findMany.mockResolvedValue([]);
 			mockOrganisationSite.count.mockResolvedValue(0);
 
-			await service.getSites({
-				page: 1,
-				limit: 20,
-				search: 'main',
-			});
+			await service.getSites(
+				{
+					page: 1,
+					limit: 20,
+					search: 'main',
+				},
+				'user-id'
+			);
 
 			expect(mockOrganisationSite.findMany).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -191,10 +225,13 @@ describe('OrganisationSitesService', () => {
 			mockOrganisationSite.findMany.mockResolvedValue([]);
 			mockOrganisationSite.count.mockResolvedValue(0);
 
-			const result = await service.getSites({
-				page: Number.NaN,
-				limit: Number.NaN,
-			});
+			const result = await service.getSites(
+				{
+					page: Number.NaN,
+					limit: Number.NaN,
+				},
+				'user-id'
+			);
 
 			expect(result.page).toBe(1);
 			expect(result.limit).toBe(20);
@@ -202,46 +239,48 @@ describe('OrganisationSitesService', () => {
 	});
 
 	describe('createSite', () => {
-		it('creates a site with generated code', async () => {
-			mockOrganisation.findUnique.mockResolvedValue({
-				id: 'org-1',
-				code: 'OAI',
-			});
+		it('creates a site linked to multiple organisations with a generated code', async () => {
+			mockOrganisation.findMany.mockResolvedValue([
+				{ id: 'org-1' },
+				{ id: 'org-2' },
+			]);
 			mockOrganisationSite.findUnique.mockResolvedValue(null);
 			mockOrganisationSite.create.mockResolvedValue({
 				id: 's1',
 				name: 'Main Hub',
-				code: 'OAI-MH',
+				code: 'MH',
 			});
 
 			const result = await service.createSite({
-				organisationId: 'org-1',
+				organisationIds: ['org-1', 'org-2'],
 				name: 'Main Hub',
 			});
 
 			expect(result).toEqual({ message: 'Site created successfully' });
 			expect(mockOrganisationSite.create).toHaveBeenCalledWith({
 				data: {
-					organisationId: 'org-1',
 					name: 'Main Hub',
-					code: 'OAI-MH',
+					code: 'MH',
 					isActive: true,
+					organisations: {
+						create: [{ organisationId: 'org-1' }, { organisationId: 'org-2' }],
+					},
 				},
 			});
 		});
 
-		it('throws NotFoundException when organisation not found', async () => {
-			mockOrganisation.findUnique.mockResolvedValue(null);
+		it('throws NotFoundException when an organisation is not found', async () => {
+			mockOrganisation.findMany.mockResolvedValue([]);
 
 			await expect(
-				service.createSite({ organisationId: 'nonexistent', name: 'Site A' })
+				service.createSite({ organisationIds: ['nonexistent'], name: 'Site A' })
 			).rejects.toThrow(NotFoundException);
 		});
 	});
 
 	describe('updateSite', () => {
 		it('updates site name', async () => {
-			const site = { id: 's1', organisationId: 'org-1', name: 'Old Name' };
+			const site = { id: 's1', name: 'Old Name' };
 			mockOrganisationSite.findUnique.mockResolvedValue(site);
 			mockOrganisationSite.update.mockResolvedValue({
 				...site,
@@ -254,6 +293,23 @@ describe('OrganisationSitesService', () => {
 			expect(mockOrganisationSite.update).toHaveBeenCalledWith({
 				where: { id: 's1' },
 				data: { name: 'New Name' },
+			});
+			expect(mockSiteOrganisation.deleteMany).not.toHaveBeenCalled();
+		});
+
+		it('replaces organisation links when organisationIds provided', async () => {
+			const site = { id: 's1', name: 'Site A' };
+			mockOrganisationSite.findUnique.mockResolvedValue(site);
+			mockOrganisation.findMany.mockResolvedValue([{ id: 'org-2' }]);
+			mockOrganisationSite.update.mockResolvedValue(site);
+
+			await service.updateSite('s1', { organisationIds: ['org-2'] });
+
+			expect(mockSiteOrganisation.deleteMany).toHaveBeenCalledWith({
+				where: { siteId: 's1' },
+			});
+			expect(mockSiteOrganisation.createMany).toHaveBeenCalledWith({
+				data: [{ siteId: 's1', organisationId: 'org-2' }],
 			});
 		});
 

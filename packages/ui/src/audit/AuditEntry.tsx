@@ -34,9 +34,9 @@ export function AuditEntry({ entry, config }: AuditEntryProps) {
 					</p>
 				)}
 				<AuditChangeLines entry={entry} config={config} />
-				<p className='text-muted-foreground mt-0.5 text-xs'>
+				<p className='text-foreground/60 mt-1 text-xs font-medium'>
 					{entry.user?.name ?? 'System'} ·{' '}
-					{formatDateTime(entry.createdAt) ?? '—'}
+					{formatDateTime(entry.createdAt) ?? '-'}
 				</p>
 			</div>
 		</li>

@@ -36,6 +36,13 @@ export function CategoriesTable({
 	const router = useRouter();
 	const user = useAuth();
 
+	const handleView = useCallback(
+		(id: string) => {
+			router.push(`/master-data/categories/view/${id}`);
+		},
+		[router]
+	);
+
 	const handleEdit = useCallback(
 		(id: string) => {
 			router.push(`/master-data/categories/edit/${id}`);
@@ -44,8 +51,13 @@ export function CategoriesTable({
 	);
 
 	const columns = useMemo(
-		() => getCategoriesColumns(user, { onEdit: handleEdit, onDelete }),
-		[user, handleEdit, onDelete]
+		() =>
+			getCategoriesColumns(user, {
+				onView: handleView,
+				onEdit: handleEdit,
+				onDelete,
+			}),
+		[user, handleView, handleEdit, onDelete]
 	);
 
 	return (
@@ -59,7 +71,7 @@ export function CategoriesTable({
 			onPageChange={onPageChange}
 			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No categories found.'
-			onRowClick={(row) => handleEdit(row.id)}
+			onRowClick={(row) => handleView(row.id)}
 			rowSelection={rowSelection}
 			onRowSelectionChange={onRowSelectionChange}
 			getRowId={(row) => row.id}

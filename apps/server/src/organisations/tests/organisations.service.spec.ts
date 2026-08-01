@@ -65,7 +65,7 @@ describe('OrganisationsService', () => {
 				.mockResolvedValueOnce(25)
 				.mockResolvedValueOnce(20);
 
-			const result = await service.getStats();
+			const result = await service.getStats('user-id');
 
 			expect(result).toEqual({
 				totalOrganisations: 10,
@@ -92,7 +92,10 @@ describe('OrganisationsService', () => {
 			mockOrganisation.findMany.mockResolvedValue([]);
 			mockOrganisation.count.mockResolvedValue(0);
 
-			const result = await service.getOrganisations({ page: 1, limit: 20 });
+			const result = await service.getOrganisations(
+				{ page: 1, limit: 20 },
+				'user-id'
+			);
 
 			expect(result).toEqual({
 				data: [],
@@ -106,7 +109,10 @@ describe('OrganisationsService', () => {
 			mockOrganisation.findMany.mockResolvedValue([]);
 			mockOrganisation.count.mockResolvedValue(0);
 
-			await service.getOrganisations({ page: 1, limit: 20, search: 'oman' });
+			await service.getOrganisations(
+				{ page: 1, limit: 20, search: 'oman' },
+				'user-id'
+			);
 
 			expect(mockOrganisation.findMany).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -123,11 +129,14 @@ describe('OrganisationsService', () => {
 			mockOrganisation.findMany.mockResolvedValue([]);
 			mockOrganisation.count.mockResolvedValue(0);
 
-			await service.getOrganisations({
-				page: 1,
-				limit: 20,
-				categoryId: 'cat-1',
-			});
+			await service.getOrganisations(
+				{
+					page: 1,
+					limit: 20,
+					categoryId: 'cat-1',
+				},
+				'user-id'
+			);
 
 			expect(mockOrganisation.findMany).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -142,11 +151,14 @@ describe('OrganisationsService', () => {
 			mockOrganisation.findMany.mockResolvedValue([]);
 			mockOrganisation.count.mockResolvedValue(0);
 
-			await service.getOrganisations({
-				page: 1,
-				limit: 20,
-				isFMApprovalRequired: true,
-			} as any);
+			await service.getOrganisations(
+				{
+					page: 1,
+					limit: 20,
+					isFMApprovalRequired: true,
+				} as any,
+				'user-id'
+			);
 
 			expect(mockOrganisation.findMany).toHaveBeenCalledWith(
 				expect.objectContaining({
@@ -161,10 +173,13 @@ describe('OrganisationsService', () => {
 			mockOrganisation.findMany.mockResolvedValue([]);
 			mockOrganisation.count.mockResolvedValue(0);
 
-			const result = await service.getOrganisations({
-				page: Number.NaN,
-				limit: Number.NaN,
-			});
+			const result = await service.getOrganisations(
+				{
+					page: Number.NaN,
+					limit: Number.NaN,
+				},
+				'user-id'
+			);
 
 			expect(result.page).toBe(1);
 			expect(result.limit).toBe(20);

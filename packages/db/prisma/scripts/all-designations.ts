@@ -67,6 +67,13 @@ const DESIGNATIONS: DesignationConfig[] = [
 			'Record vendor bills, run the 3-way match, raise and track invoices, payment tracking',
 		permissions: [],
 	},
+	{
+		name: 'OPERATIONS',
+		label: 'Operations',
+		level: 'L6',
+		description: 'Track freight purchase orders, create tracking numbers',
+		permissions: [],
+	},
 ];
 
 export async function seedDesignations(prisma: PrismaClient): Promise<void> {

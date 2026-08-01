@@ -36,6 +36,13 @@ export function SitesTable({
 	const router = useRouter();
 	const user = useAuth();
 
+	const handleView = useCallback(
+		(id: string) => {
+			router.push(`/master-data/organisations/sites/view/${id}`);
+		},
+		[router]
+	);
+
 	const handleEdit = useCallback(
 		(id: string) => {
 			router.push(`/master-data/organisations/sites/edit/${id}`);
@@ -44,8 +51,13 @@ export function SitesTable({
 	);
 
 	const columns = useMemo(
-		() => getSitesColumns(user, { onEdit: handleEdit, onDelete }),
-		[user, handleEdit, onDelete]
+		() =>
+			getSitesColumns(user, {
+				onView: handleView,
+				onEdit: handleEdit,
+				onDelete,
+			}),
+		[user, handleView, handleEdit, onDelete]
 	);
 
 	return (
@@ -60,7 +72,7 @@ export function SitesTable({
 			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No sites found.'
 			rowSelection={rowSelection}
-			onRowClick={(row) => handleEdit(row.id)}
+			onRowClick={(row) => handleView(row.id)}
 			onRowSelectionChange={onRowSelectionChange}
 			getRowId={(row) => row.id}
 		/>

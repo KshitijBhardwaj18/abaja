@@ -1,6 +1,19 @@
-import type { POLineItem, PurchaseOrder } from '@repo/db';
+import type {
+	POAdditionalCharge,
+	POLineItem,
+	PurchaseOrder,
+	SupplierAddress,
+} from '@repo/db';
 import type { PurchaseOrderSchema } from '@repo/schemas';
 import type { z } from 'zod';
+
+// Derived from the real SupplierAddress model (not hand-duplicated) so it
+// can't silently drift if the schema changes - only the fields actually
+// needed to build the free-text `toSupplierAddress` block on a PO.
+export type MinimalSupplierAddress = Pick<
+	SupplierAddress,
+	'addressLine1' | 'addressLine2' | 'city' | 'state' | 'postalCode' | 'country'
+> | null;
 
 export interface PoSupplierItem {
 	rfqLineId: string;
@@ -38,9 +51,10 @@ export interface LetterheadOrganisation {
 
 export type PurchaseOrderType = PurchaseOrder & {
 	polines: (POLineItem & {
-		requisitionLine: { uom: string };
+		requisitionLine?: { uom: string; purchaseType: string | null } | null;
 		importDocumentId?: string | null;
 	})[];
+	additionalCharges: POAdditionalCharge[];
 	requisition?: {
 		organisation: LetterheadOrganisation | null;
 	} | null;
@@ -49,6 +63,7 @@ export type PurchaseOrderType = PurchaseOrder & {
 	stampOrganisation?: LetterheadOrganisation | null;
 	poCreatedBy?: { id: string; name: string } | null;
 	poApprovedBy?: { id: string; name: string } | null;
+	masterSupplier?: { id: string; name: string; code: string } | null;
 };
 
 export type CreatePurchaseOrderInput = z.infer<typeof PurchaseOrderSchema>;

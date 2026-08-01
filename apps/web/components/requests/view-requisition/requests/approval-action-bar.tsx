@@ -36,6 +36,12 @@ export function ApprovalActionBar({ requisition }: ApprovalActionBarProps) {
 
 	if (!isFMAssigned && !isPHAssigned) return null;
 
+	const allLinesApproved =
+		requisition.lines.length > 0 &&
+		requisition.lines.every((l) =>
+			isFM ? !!l.fmApprovedAt : !!l.phApprovedAt
+		);
+
 	const isBusy =
 		approveMutation.isPending ||
 		rejectMutation.isPending ||
@@ -74,7 +80,7 @@ export function ApprovalActionBar({ requisition }: ApprovalActionBarProps) {
 
 	const title = isFM
 		? 'Factory Manager review'
-		: 'Purchase Head \u2014 final approval';
+		: 'Purchase Head - final approval';
 
 	const subtitle = isFM
 		? 'Approve to route to the Purchase Head, or return for revision.'
@@ -114,16 +120,18 @@ export function ApprovalActionBar({ requisition }: ApprovalActionBarProps) {
 							Approve & assign
 						</Button>
 					)}
-					<Button
-						variant='outline'
-						size='sm'
-						disabled={isBusy}
-						onClick={() => setShowReturnDialog(true)}
-					>
-						<Undo2 className='size-4 mr-1.5' />
-						Return
-					</Button>
-					{isPH && (
+					{!allLinesApproved && (
+						<Button
+							variant='outline'
+							size='sm'
+							disabled={isBusy}
+							onClick={() => setShowReturnDialog(true)}
+						>
+							<Undo2 className='size-4 mr-1.5' />
+							Return
+						</Button>
+					)}
+					{isPH && !allLinesApproved && (
 						<Button
 							variant='destructive'
 							size='sm'

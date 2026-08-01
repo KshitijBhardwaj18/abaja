@@ -201,12 +201,6 @@ export function SupportingFilesField({
 					})}
 				</div>
 			)}
-
-			<p className='text-[11px] text-muted-foreground'>
-				{hasFiles
-					? `Max ${MAX_FILES_PER_ITEM} files, ${MAX_FILE_SIZE_MB}MB each.`
-					: `Optional — PDF / image: spec, drawing, sample photo. Max ${MAX_FILES_PER_ITEM} files, ${MAX_FILE_SIZE_MB}MB each.`}
-			</p>
 		</FormItem>
 	);
 }

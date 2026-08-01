@@ -47,6 +47,12 @@ export class RfqService {
 		);
 	}
 
+	static async removeDraftSupplier(rfqSupplierId: string) {
+		return await ApiClient.delete<{ message: string }>(
+			`/api/rfq/draft-suppliers/${rfqSupplierId}`
+		);
+	}
+
 	static async logQuote(
 		rfqId: string,
 		rfqSupplierId: string,
@@ -55,6 +61,33 @@ export class RfqService {
 		return await ApiClient.post<{ message: string }>(
 			`/api/rfq/${rfqId}/suppliers/${rfqSupplierId}/quote`,
 			data
+		);
+	}
+
+	static async addLineItemAddedCost(lineItemId: string, label: string) {
+		return await ApiClient.post<{ id: string }>(
+			`/api/rfq/line-items/${lineItemId}/added-costs`,
+			{ label }
+		);
+	}
+
+	static async renameLineItemAddedCost(addedCostId: string, label: string) {
+		return await ApiClient.patch<{ id: string }>(
+			`/api/rfq/line-items/added-costs/${addedCostId}`,
+			{ label }
+		);
+	}
+
+	static async deleteLineItemAddedCost(addedCostId: string) {
+		return await ApiClient.delete<{ message: string }>(
+			`/api/rfq/line-items/added-costs/${addedCostId}`
+		);
+	}
+
+	static async sendReminders(rfqId: string, rfqSupplierIds: string[]) {
+		return await ApiClient.post<{ remindersSent: number }>(
+			`/api/rfq/${rfqId}/reminders`,
+			{ rfqSupplierIds }
 		);
 	}
 }

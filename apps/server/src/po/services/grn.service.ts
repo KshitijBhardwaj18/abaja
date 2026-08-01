@@ -3,19 +3,29 @@ import {
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
-import { GrnReason, Prisma } from '@repo/db';
+import { AuditLogCategory, GrnReason, Prisma } from '@repo/db';
+import { PoAuditActivity } from '@repo/enums';
+import { AuditEmitter } from 'src/audit-logs/audit-emitter.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateGrnDto } from '../dto/create-grn.dto';
+import { PoService } from './po.service';
 
 @Injectable()
 export class GrnService {
-	constructor(private readonly prisma: PrismaService) {}
+	constructor(
+		private readonly prisma: PrismaService,
+		private readonly auditEmitter: AuditEmitter,
+		private readonly poService: PoService
+	) {}
 
 	async createGrn(poId: string, userId: string, dto: CreateGrnDto) {
+		await this.poService.verifyCanManagePo(poId, userId);
+
 		const po = await this.prisma.purchaseOrder.findUnique({
 			where: { id: poId },
 			include: { polines: true },
 		});
+		// po.requisitionId and po.poNumber are scalar fields present by default
 
 		if (!po) throw new NotFoundException('Purchase order not found');
 
@@ -75,6 +85,15 @@ export class GrnService {
 			);
 
 			return created;
+		});
+
+		this.auditEmitter.emit({
+			entity: AuditLogCategory.REQUEST,
+			activity: PoAuditActivity.GRN_CREATED,
+			requestId: po.requisitionId,
+			performedByUserId: userId,
+			meta: [{ field: 'grnNumber', from: null, to: grn.grnNumber }],
+			description: `GRN ${grn.grnNumber} recorded for PO ${po.poNumber}`,
 		});
 
 		return grn;

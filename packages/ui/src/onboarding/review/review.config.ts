@@ -8,9 +8,9 @@ export const CONTACT_LABEL: Record<ContactData['type'], string> = {
 };
 
 export const show = (value: string | number | null | undefined) => {
-	if (value === null || value === undefined) return '—';
+	if (value === null || value === undefined) return '-';
 	const text = String(value).trim();
-	return text === '' ? '—' : text;
+	return text === '' ? '-' : text;
 };
 
 export const formatAddress = (address: AddressData) =>

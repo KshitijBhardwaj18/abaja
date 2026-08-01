@@ -1,18 +1,18 @@
-import type { FreightRequestSupplier, Supplier } from '@repo/db';
-import type { FreightQuoteSchema } from '@repo/schemas';
-import type { z } from 'zod';
+import type {
+	FreightQuoteField as DbFreightQuoteField,
+	FreightRequestItem,
+	FreightRequestSupplier,
+	Supplier,
+} from '@repo/db';
 
 export type FreightRfqSupplierType = FreightRequestSupplier & {
 	supplier: Pick<Supplier, 'id' | 'name' | 'email' | 'code' | 'country'>;
 };
 
-export type FreightRfqCargoItemType = {
-	id: string;
-	description: string;
-	quantity: number;
-	uom: string | null;
-	packages: number | null;
-	grossWeightKg: number | null;
+export type FreightRfqCargoItemType = Pick<
+	FreightRequestItem,
+	'id' | 'description' | 'quantity' | 'uom' | 'packages' | 'grossWeightKg'
+> & {
 	hsCode: string | null;
 	poLineItem?: { hsCode: string | null };
 };
@@ -27,27 +27,49 @@ export type FreightRfqDetailType = {
 	freightRequestSuppliers: FreightRfqSupplierType[];
 };
 
-export type FreightQuoteInput = z.infer<typeof FreightQuoteSchema>;
+export type FreightQuoteField = Pick<
+	DbFreightQuoteField,
+	'id' | 'name' | 'fieldType' | 'sortOrder'
+>;
 
-export type SaveFreightQuotePayload = FreightQuoteInput;
-
-export type FreightQuoteComparisonSupplier = {
-	id: string;
+export type FreightQuoteComparisonSupplier = Pick<
+	FreightRequestSupplier,
+	| 'id'
+	| 'incoterm'
+	| 'transitDays'
+	| 'rateValidUntil'
+	| 'paymentTerms'
+	| 'certifications'
+	| 'currency'
+> & {
 	supplier: Pick<Supplier, 'id' | 'name'>;
-	transitDays: number | null;
-	rateValidUntil: string | null;
-	paymentTerms: string | null;
-	certifications: string[];
-	currency: string | null;
-	originSubtotal: number | null;
-	freightSubtotal: number | null;
-	destinationSubtotal: number | null;
-	quotedTotal: number | null;
-	destCustomsDuties: number | null;
+	totalAddedCost: number | null;
+	landedCost: number | null;
+	fieldValues: Record<string, number | null>;
 };
 
 export type FreightQuoteComparisonType = {
 	id: string;
 	awardedSupplierId: string | null;
+	quoteFields: FreightQuoteField[];
 	suppliers: FreightQuoteComparisonSupplier[];
+};
+
+export type FreightQuoteFieldValue = {
+	fieldId: string;
+	numericValue: number | null;
+};
+
+export type SaveFieldValuesPayload = {
+	values: FreightQuoteFieldValue[];
+	incoterm?: string | null;
+	transitDays?: number | null;
+	rateValidUntil?: string | null;
+	paymentTerms?: string | null;
+	certifications?: string[];
+	currency?: string | null;
+};
+
+export type SupplierSaveData = Omit<SaveFieldValuesPayload, 'values'> & {
+	fieldValues: FreightQuoteFieldValue[];
 };

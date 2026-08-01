@@ -52,7 +52,7 @@ export class AirlinesController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all airlines' })
-	@RequirePermissions(PERMISSIONS.AIRLINES_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllAirlines() {
 		return this.airlinesService.getAllAirlines();
 	}

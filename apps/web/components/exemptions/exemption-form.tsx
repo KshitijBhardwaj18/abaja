@@ -18,9 +18,11 @@ import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { DatePicker } from '@/components/general/DatePicker';
 import SearchableSelect from '@/components/general/SearchableSelect';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { FileUploadSection } from '@/components/shared/file-upload-section';
 import { FormSection } from '@/components/shared/form-section';
 import { QuantityInput } from '@/components/shared/quantity-input';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import {
 	useAllCategoriesQuery,
 	useAllOrganisationsQuery,
@@ -95,15 +97,54 @@ export function ExemptionForm({
 		onDirtyChange?.(form.formState.isDirty);
 	}, [form.formState.isDirty, onDirtyChange]);
 
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
+
 	return (
 		<Form {...form}>
-			<form
-				id='exemption-form'
-				onSubmit={form.handleSubmit(onSubmit)}
-				className='space-y-6'
-			>
+			<UnsavedChangesGuard when={form.formState.isDirty} />
+			<form id='exemption-form' onSubmit={handleSubmit} className='space-y-6'>
 				<FormSection icon={FileText} title='Exemption details'>
 					<div className='grid grid-cols-6 gap-4 items-start'>
+						<FormField
+							control={form.control}
+							name='exemptionNumber'
+							render={({ field }) => (
+								<FormItem className='col-span-2'>
+									<FormLabel>
+										Exemption number <span className='text-destructive'>*</span>
+									</FormLabel>
+									<FormControl>
+										<Input
+											{...field}
+											value={field.value ?? ''}
+											placeholder='e.g. EXM170626103261'
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+
+						<FormField
+							control={form.control}
+							name='hsCode'
+							render={({ field }) => (
+								<FormItem className='col-span-2'>
+									<FormLabel>
+										HS code <span className='text-destructive'>*</span>
+									</FormLabel>
+									<FormControl>
+										<Input
+											{...field}
+											placeholder='e.g. 8414.10.0099'
+											className='font-mono'
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+
 						<FormField
 							control={form.control}
 							name='organisationId'
@@ -154,46 +195,6 @@ export function ExemptionForm({
 
 						<FormField
 							control={form.control}
-							name='hsCode'
-							render={({ field }) => (
-								<FormItem className='col-span-2'>
-									<FormLabel>
-										HS code <span className='text-destructive'>*</span>
-									</FormLabel>
-									<FormControl>
-										<Input
-											{...field}
-											placeholder='e.g. 8414.10.0099'
-											className='font-mono'
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name='exemptionNumber'
-							render={({ field }) => (
-								<FormItem className='col-span-2'>
-									<FormLabel>
-										Exemption number <span className='text-destructive'>*</span>
-									</FormLabel>
-									<FormControl>
-										<Input
-											{...field}
-											value={field.value ?? ''}
-											placeholder='e.g. EXM170626103261'
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
 							name='itemDescription'
 							render={({ field }) => (
 								<FormItem className='col-span-4'>
@@ -235,7 +236,7 @@ export function ExemptionForm({
 							control={form.control}
 							name='originalQty'
 							render={({ field }) => (
-								<FormItem className='col-span-3'>
+								<FormItem className='col-span-2'>
 									<FormLabel>
 										Original quantity{' '}
 										<span className='text-destructive'>*</span>
@@ -245,9 +246,10 @@ export function ExemptionForm({
 											value={field.value ?? 0}
 											onValueChange={field.onChange}
 											uom={form.watch('originalUom') ?? ''}
-											onUomChange={(v) =>
-												form.setValue('originalUom', v, { shouldDirty: true })
-											}
+											onUomChange={(v) => {
+												form.setValue('originalUom', v, { shouldDirty: true });
+												form.setValue('availableUom', v, { shouldDirty: true });
+											}}
 											uomOptions={uomOptions}
 										/>
 									</FormControl>
@@ -260,7 +262,7 @@ export function ExemptionForm({
 							control={form.control}
 							name='availableQty'
 							render={({ field }) => (
-								<FormItem className='col-span-3'>
+								<FormItem className='col-span-2'>
 									<FormLabel>
 										Available quantity{' '}
 										<span className='text-destructive'>*</span>
@@ -270,9 +272,10 @@ export function ExemptionForm({
 											value={field.value ?? 0}
 											onValueChange={field.onChange}
 											uom={form.watch('availableUom') ?? ''}
-											onUomChange={(v) =>
-												form.setValue('availableUom', v, { shouldDirty: true })
-											}
+											onUomChange={(v) => {
+												form.setValue('availableUom', v, { shouldDirty: true });
+												form.setValue('originalUom', v, { shouldDirty: true });
+											}}
 											uomOptions={uomOptions}
 										/>
 									</FormControl>

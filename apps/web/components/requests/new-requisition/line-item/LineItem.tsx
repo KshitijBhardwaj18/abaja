@@ -13,10 +13,12 @@ import {
 } from '@repo/ui/components/form';
 import { Input } from '@repo/ui/components/input';
 import { X } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
-import { type UseFormReturn, useWatch } from 'react-hook-form';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { type UseFormReturn, useController, useWatch } from 'react-hook-form';
 import { DatePicker } from '@/components/general/DatePicker';
 import SearchableSelect from '@/components/general/SearchableSelect';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { QuantityInput } from '@/components/shared/quantity-input';
 import {
 	useAllItemsQuery,
 	useAllOrganisationsQuery,
@@ -48,6 +50,10 @@ export const LineItem = ({
 	const isItems = lineType === ItemTypeEnum.ITEM;
 
 	const { data: uoms = [] } = useAllUomsQuery();
+	const uomOptions = useMemo(
+		() => uoms.map((u) => ({ value: u.uom, label: `${u.uom} · ${u.uomDesc}` })),
+		[uoms]
+	);
 	const { data: masterItems = [] } = useAllItemsQuery({
 		type: isItems ? ItemTypeEnum.ITEM : ItemTypeEnum.SERVICE,
 		unapproved: true,
@@ -59,9 +65,13 @@ export const LineItem = ({
 	const categoryId = useWatch({ control, name: `lines.${index}.category` });
 	const siteId = useWatch({ control, name: `lines.${index}.siteProductFor` });
 	const itemId = useWatch({ control, name: `lines.${index}.itemId` });
+	const lineUom = useWatch({ control, name: `lines.${index}.uom` });
+	const {
+		fieldState: { error: uomError },
+	} = useController({ control, name: `lines.${index}.uom` });
 
 	const selectedOrg = organisations.find((o) => o.id === departmentId);
-	const sites = selectedOrg?.organisationSites ?? [];
+	const sites = (selectedOrg?.siteLinks ?? []).map((link) => link.site);
 	const categories = (selectedOrg?.categories ?? []).map((c) => c.category);
 
 	const prevDepartmentId = useRef(departmentId);
@@ -83,6 +93,19 @@ export const LineItem = ({
 		}
 	}, [categoryId, siteId, index, setValue]);
 
+	// Clear stale carton/box spec data on category change - otherwise leftover
+	// values from a previous category (whose showCartonSpec/showBoxSpec may
+	// have differed) get silently submitted even though the fields are no
+	// longer shown for the newly selected category.
+	const prevCategoryId = useRef(categoryId);
+	useEffect(() => {
+		if (prevCategoryId.current !== categoryId) {
+			prevCategoryId.current = categoryId;
+			setValue(`lines.${index}.cartonSpec`, undefined);
+			setValue(`lines.${index}.boxSpec`, undefined);
+		}
+	}, [categoryId, index, setValue]);
+
 	const filteredItems = masterItems.filter((item) => {
 		if (categoryId && item.categoryId !== categoryId) return false;
 		if (siteId && !item.itemSites.some((is) => is.site.id === siteId))
@@ -100,7 +123,7 @@ export const LineItem = ({
 	const itemLabel = itemId
 		? (filteredItems.find((item) => item.id === itemId)?.name ?? itemId)
 		: '';
-	const title = itemLabel || (isItems ? 'New item' : 'New service');
+	const numberedTitle = `${isItems ? 'Item' : 'Service'} ${index + 1}`;
 
 	const categoryOptions = useMemo(() => {
 		return categories.map((cat) => ({
@@ -113,23 +136,49 @@ export const LineItem = ({
 	const showCartonSpec = selectedCategory?.showCartonSpec ?? false;
 	const showBoxSpec = selectedCategory?.showBoxSpec ?? false;
 
+	const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+
 	return (
 		<div className='p-3'>
 			<div className='border border-dashed rounded-lg p-4 space-y-4'>
-				<div className='flex items-center justify-between'>
-					<p className='text-xs font-medium text-muted-foreground'>{title}</p>
+				<div className='flex items-center justify-between pb-3 border-b'>
+					<div className='flex items-center gap-2'>
+						<span className='flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold'>
+							{index + 1}
+						</span>
+						<p className='text-sm font-semibold'>{numberedTitle}</p>
+						{itemLabel && (
+							<span className='text-xs text-muted-foreground'>
+								· {itemLabel}
+							</span>
+						)}
+					</div>
 					{canRemove && (
 						<Button
 							type='button'
 							variant='ghost'
 							size='icon'
-							onClick={onRemove}
+							onClick={() => setConfirmRemoveOpen(true)}
 							className='h-6 w-6 text-muted-foreground hover:text-destructive'
 						>
 							<X className='h-4 w-4' />
 						</Button>
 					)}
 				</div>
+
+				<ConfirmDialog
+					open={confirmRemoveOpen}
+					onOpenChange={setConfirmRemoveOpen}
+					title={`Remove ${isItems ? 'item' : 'service'}?`}
+					description={`Are you sure you want to remove this ${isItems ? 'item' : 'service'}? Any details you've entered for it will be lost.`}
+					confirmLabel='Remove'
+					confirmVariant='destructive'
+					isPending={false}
+					onConfirm={() => {
+						setConfirmRemoveOpen(false);
+						onRemove();
+					}}
+				/>
 
 				<div className='grid grid-cols-2 gap-4 items-start'>
 					<FormField
@@ -237,11 +286,6 @@ export const LineItem = ({
 										}
 									/>
 								</FormControl>
-								<p className='text-[11px] text-muted-foreground'>
-									{isItems
-										? 'Pick from the master, or type a new item name to add it for approval.'
-										: 'Pick from the master, or type a new service name.'}
-								</p>
 								<FormMessage />
 							</FormItem>
 						)}
@@ -264,9 +308,6 @@ export const LineItem = ({
 										buttonClassName='bg-background hover:bg-background'
 									/>
 								</FormControl>
-								<p className='text-[11px] text-muted-foreground'>
-									When it&apos;s needed.
-								</p>
 								<FormMessage />
 							</FormItem>
 						)}
@@ -282,57 +323,29 @@ export const LineItem = ({
 									<span className='text-destructive'>*</span>
 								</FormLabel>
 								<FormControl>
-									<Input
-										type='number'
-										min='1'
-										className='bg-background'
-										name={field.name}
-										ref={field.ref}
-										onBlur={field.onBlur}
+									<QuantityInput
 										value={
 											Number.isNaN(field.value) || field.value == null
 												? ''
 												: field.value
 										}
-										onChange={(e) => field.onChange(e.target.valueAsNumber)}
+										onValueChange={field.onChange}
+										uom={lineUom ?? ''}
+										onUomChange={(v) =>
+											setValue(`lines.${index}.uom`, v, {
+												shouldDirty: true,
+												shouldValidate: true,
+											})
+										}
+										uomOptions={uomOptions}
 									/>
 								</FormControl>
-								<p className='text-[11px] text-muted-foreground'>
-									{isItems
-										? 'How many you need.'
-										: 'How much of the service (hours, visits, units).'}
-								</p>
 								<FormMessage />
-							</FormItem>
-						)}
-					/>
-
-					<FormField
-						control={control}
-						name={`lines.${index}.uom`}
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>
-									UOM <span className='text-destructive'>*</span>
-								</FormLabel>
-								<FormControl>
-									<SearchableSelect
-										options={uoms.map((uom) => ({
-											value: uom.uom,
-											label: `${uom.uom} · ${uom.uomDesc}`,
-										}))}
-										value={field.value}
-										onChange={field.onChange}
-										placeholder='Select UOM'
-										searchPlaceholder='Search UOMs...'
-										emptyMessage='No UOMs found.'
-										className='w-full bg-background'
-									/>
-								</FormControl>
-								<p className='text-[11px] text-muted-foreground'>
-									Unit of measure.
-								</p>
-								<FormMessage />
+								{uomError && (
+									<p className='text-[13px] text-destructive'>
+										{uomError.message}
+									</p>
+								)}
 							</FormItem>
 						)}
 					/>
@@ -345,30 +358,23 @@ export const LineItem = ({
 								<FormItem>
 									<FormLabel>Available stock</FormLabel>
 									<FormControl>
-										<Input
-											type='number'
-											min='0'
-											className='bg-background'
-											name={field.name}
-											ref={field.ref}
-											onBlur={field.onBlur}
+										<QuantityInput
 											value={
-												Number.isNaN(field.value) || field.value == null
+												field.value == null || Number.isNaN(field.value)
 													? ''
 													: field.value
 											}
-											onChange={(e) =>
-												field.onChange(
-													e.target.value === ''
-														? undefined
-														: e.target.valueAsNumber
-												)
+											onValueChange={field.onChange}
+											uom={lineUom ?? ''}
+											onUomChange={(v) =>
+												setValue(`lines.${index}.uom`, v, {
+													shouldDirty: true,
+													shouldValidate: true,
+												})
 											}
+											uomOptions={uomOptions}
 										/>
 									</FormControl>
-									<p className='text-[11px] text-muted-foreground'>
-										On-hand quantity, if known.
-									</p>
 									<FormMessage />
 								</FormItem>
 							)}

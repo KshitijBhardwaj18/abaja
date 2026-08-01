@@ -5,6 +5,7 @@ import type { PurchaseOrderType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
 import { formatCurrency } from '@repo/utils';
+import { X } from 'lucide-react';
 import { STATUS_DISPLAY } from './po-status-config';
 
 interface FinalVendorCardProps {
@@ -84,7 +85,7 @@ export function FinalVendorCard({
 			{/* Divider */}
 			<div className='border-t border-border' />
 
-			{/* Items — scrollable if more than 2 */}
+			{/* Items - scrollable if more than 2 */}
 			{po.polines.length > 0 && (
 				<div className='flex flex-col max-h-[130px] overflow-y-auto min-h-0 scrollbar-hide'>
 					{po.polines.map((line) => (
@@ -98,17 +99,25 @@ export function FinalVendorCard({
 				<div>
 					<p className='text-xs text-muted-foreground'>Subtotal</p>
 					<p className='text-sm font-semibold'>
-						{subtotal > 0 ? formatCurrency(subtotal, currency) : '—'}
+						{subtotal > 0 ? formatCurrency(subtotal, currency) : '-'}
 					</p>
 				</div>
 				<Button
+					variant='outline'
 					size='sm'
 					onClick={(e) => {
 						e.stopPropagation();
 						onViewManage?.();
 					}}
 				>
-					View / manage
+					{isSelected ? (
+						<>
+							<X className='size-3.5 mr-1' />
+							Close
+						</>
+					) : (
+						'Open'
+					)}
 				</Button>
 			</div>
 		</Card>

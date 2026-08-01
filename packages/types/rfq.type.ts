@@ -8,20 +8,39 @@ import type {
 
 export type { RfqSupplierStatus };
 
+// A cost row's name (e.g. "Freight") lives on the line item, shared across
+// every supplier comparing on it - only the amount is per supplier.
+export type AddedCostLabelType = {
+	id: string;
+	srNo: number;
+	label: string;
+};
+
+export type AddedCostAmountType = {
+	addedCostId: string;
+	amount: number;
+};
+
 export type RfqSupplierItemType = Omit<
 	RfqSupplierItem,
 	'unitPrice' | 'taxPct'
 > & {
 	unitPrice: number | null;
 	taxPct: number | null;
+	addedCostAmounts: AddedCostAmountType[];
 };
 
 export type RfqSupplierType = Omit<
 	RfqSupplier,
-	'quotedTotal' | 'discountPct' | 'qualifications' | 'rfqSupplierItems'
+	| 'quotedTotal'
+	| 'discountPct'
+	| 'rateToOmanRial'
+	| 'qualifications'
+	| 'rfqSupplierItems'
 > & {
 	quotedTotal: number | null;
 	discountPct: number | null;
+	rateToOmanRial: number | null;
 	qualifications: string[];
 	supplier: { id: string; name: string; email: string };
 	rfqSupplierItems: RfqSupplierItemType[];
@@ -34,9 +53,11 @@ export type RfqLineItemType = RfqLineItem & {
 		quantity: number;
 		uom: string;
 		needByDate: string;
+		status: string;
 		category?: { id: string; name: string } | null;
 		site?: { id: string; name: string } | null;
 	};
+	addedCosts: AddedCostLabelType[];
 	rfqSupplierItems: RfqSupplierItemType[];
 };
 

@@ -38,8 +38,11 @@ import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import RequiredStar from '@/components/general/RequiredStar';
 import SearchableSelect from '@/components/general/SearchableSelect';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useCreatePortAndAirportMutation,
 	useUpdatePortAndAirportMutation,
@@ -89,15 +92,19 @@ export function PortAndAirportFormPage({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreatePortAndAirportInput) => {
-		const redirect = () => router.push('/master-data/ports-and-airports');
-
+	const onSubmit = (data: CreatePortAndAirportInput) => {
+		const redirect = () => {
+			allowNextNavigation();
+			router.push('/master-data/ports-and-airports');
+		};
 		if (isEditMode && item) {
 			updateMutation.mutate({ id: item.id, data }, { onSuccess: redirect });
 		} else {
 			createMutation.mutate(data, { onSuccess: redirect });
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	const triggerSubmit = () => {
 		(
@@ -114,6 +121,7 @@ export function PortAndAirportFormPage({
 			/>
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={mode === 'create' ? 'Add location' : 'Edit location'}
 					subtitle={
 						mode === 'create'
@@ -138,9 +146,10 @@ export function PortAndAirportFormPage({
 					</div>
 				) : (
 					<Form {...form}>
+						<UnsavedChangesGuard when={form.formState.isDirty} />
 						<form
 							id='port-airport-form'
-							onSubmit={form.handleSubmit(handleSubmit)}
+							onSubmit={handleSubmit}
 							className='space-y-6'
 						>
 							<Card className='overflow-hidden shadow-none px-0 pt-0'>
@@ -202,7 +211,6 @@ export function PortAndAirportFormPage({
 															}
 															placeholder='e.g. OMMCT'
 															className='uppercase'
-															disabled={isEditMode}
 														/>
 													</FormControl>
 													<FormMessage />

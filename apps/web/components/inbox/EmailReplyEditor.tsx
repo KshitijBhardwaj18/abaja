@@ -130,7 +130,7 @@ export function EmailReplyEditor({
 					<span>Agent drafted this reply</span>
 				</div>
 			)}
-			{/* Recipient row — one line, styled like the design */}
+			{/* Recipient row - one line, styled like the design */}
 			<div className='flex items-center gap-2 border-b px-4 py-2.5 text-sm'>
 				<CornerUpLeft className='size-4 shrink-0 text-muted-foreground' />
 				<span className='shrink-0 text-foreground'>{toPrefix}</span>

@@ -2,10 +2,12 @@ import { PartialType } from '@nestjs/swagger';
 import {
 	IsArray,
 	IsBoolean,
+	IsEmail,
 	IsNotEmpty,
 	IsOptional,
 	IsString,
 } from 'class-validator';
+import { EmptyToUndefined } from 'src/common/decorators/empty-to-undefined.decorator';
 import { Trim } from 'src/common/decorators/trim.decorator';
 
 export class CreateOrganisationDto {
@@ -36,6 +38,42 @@ export class CreateOrganisationDto {
 	@IsString()
 	@IsOptional()
 	factoryManagerId?: string;
+
+	@IsString()
+	@IsOptional()
+	@Trim()
+	vatNumber?: string;
+
+	@IsString()
+	@IsOptional()
+	@Trim()
+	taxNumber?: string;
+
+	@IsString()
+	@IsOptional()
+	@Trim()
+	phone?: string;
+
+	@EmptyToUndefined()
+	@IsEmail()
+	@IsOptional()
+	@Trim()
+	email?: string;
+
+	@IsString()
+	@IsOptional()
+	@Trim()
+	website?: string;
+
+	@IsString()
+	@IsOptional()
+	@Trim()
+	vatSuspensionNo?: string;
+
+	@IsString()
+	@IsOptional()
+	@Trim()
+	customsCode?: string;
 
 	@IsArray()
 	@IsString({ each: true })

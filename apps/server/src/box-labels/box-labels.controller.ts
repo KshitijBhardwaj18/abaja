@@ -73,7 +73,7 @@ export class BoxLabelsController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all box/labels (no pagination)' })
-	@RequirePermissions(PERMISSIONS.BOX_LABELS_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllBoxLabels() {
 		return this.service.getAllBoxLabels();
 	}

@@ -13,6 +13,7 @@ export const SUPPLIERS_IMPORT_HEADERS = [
 	'Email',
 	'Types',
 	'Country',
+	'Categories',
 ] as const;
 
 export const SUPPLIER_TYPE_OPTIONS = [

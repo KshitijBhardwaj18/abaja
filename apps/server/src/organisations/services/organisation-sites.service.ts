@@ -4,6 +4,7 @@ import {
 	NotFoundException,
 } from '@nestjs/common';
 import type { Prisma } from '@repo/db';
+import { DesignationNameEnum } from '@repo/enums';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type {
 	CreateOrganisationSiteDto,
@@ -12,7 +13,11 @@ import type {
 import type { OrganisationSitesQueryDto } from '../dto/organisation-sites-query.dto';
 
 const SITE_INCLUDE = {
-	organisation: { select: { id: true, name: true, code: true } },
+	organisations: {
+		include: {
+			organisation: { select: { id: true, name: true, code: true } },
+		},
+	},
 } satisfies Prisma.OrganisationSiteInclude;
 
 @Injectable()
@@ -36,7 +41,17 @@ export class OrganisationSitesService {
 		});
 	}
 
-	async getSites(query: OrganisationSitesQueryDto) {
+	async getSites(query: OrganisationSitesQueryDto, userId: string) {
+		const user = await this.prisma.user.findUnique({
+			where: { id: userId },
+			include: {
+				designation: true,
+			},
+		});
+		if (!user) {
+			throw new NotFoundException(`User with id '${userId}' not found`);
+		}
+
 		const page = Math.max(1, Number.isFinite(query.page) ? query.page : 1);
 		const pageSize = Math.min(
 			100,
@@ -44,10 +59,36 @@ export class OrganisationSitesService {
 		);
 		const skip = (page - 1) * pageSize;
 
-		const where: Prisma.OrganisationSiteWhereInput = {};
-		if (query.organisationId) {
-			where.organisationId = query.organisationId;
+		const andConditions: Prisma.OrganisationSiteWhereInput[] = [];
+
+		if (user.designation?.name === DesignationNameEnum.REQUESTER) {
+			andConditions.push({
+				organisations: {
+					some: {
+						organisation: { userOrganisations: { some: { userId } } },
+					},
+				},
+			});
 		}
+
+		if (user.designation?.name === DesignationNameEnum.FACTORY_MANAGER) {
+			andConditions.push({
+				organisations: {
+					some: { organisation: { factoryManagerId: userId } },
+				},
+			});
+		}
+
+		if (query.organisationId) {
+			andConditions.push({
+				organisations: { some: { organisationId: query.organisationId } },
+			});
+		}
+
+		const where: Prisma.OrganisationSiteWhereInput = andConditions.length
+			? { AND: andConditions }
+			: {};
+
 		if (query.search) {
 			where.OR = [
 				{ name: { contains: query.search, mode: 'insensitive' } },
@@ -70,17 +111,35 @@ export class OrganisationSitesService {
 	}
 
 	async createSite(dto: CreateOrganisationSiteDto) {
-		await this.ensureOrganisationExists(dto.organisationId);
+		const organisationIds = [...new Set(dto.organisationIds)];
+		await this.ensureOrganisationsExist(organisationIds);
+
+		const linkData = organisationIds.map((organisationId) => ({
+			organisationId,
+		}));
+
+		if (dto.code) {
+			await this.assertCodeAvailable(dto.code);
+			await this.prisma.organisationSite.create({
+				data: {
+					name: dto.name,
+					code: dto.code,
+					isActive: dto.isActive ?? true,
+					organisations: { create: linkData },
+				},
+			});
+			return { message: 'Site created successfully' };
+		}
 
 		for (let attempt = 0; attempt < 3; attempt++) {
-			const code = await this.generateUniqueCode(dto.organisationId, dto.name);
+			const code = await this.generateUniqueCode(dto.name);
 			try {
 				await this.prisma.organisationSite.create({
 					data: {
-						organisationId: dto.organisationId,
 						name: dto.name,
 						code,
 						isActive: dto.isActive ?? true,
+						organisations: { create: linkData },
 					},
 				});
 				return { message: 'Site created successfully' };
@@ -99,14 +158,56 @@ export class OrganisationSitesService {
 			throw new NotFoundException(`Site with id '${siteId}' not found`);
 		}
 
-		await this.prisma.organisationSite.update({
-			where: { id: siteId },
-			data: {
-				...(dto.name !== undefined && { name: dto.name }),
-				...(dto.isActive !== undefined && { isActive: dto.isActive }),
-			},
+		let code: string | undefined;
+		if (dto.code === '' || dto.code === null) {
+			// User cleared the field — regenerate a fresh code instead of leaving
+			// the site without one.
+			code = await this.generateUniqueCode(dto.name ?? site.name);
+		} else if (dto.code && dto.code !== site.code) {
+			await this.assertCodeAvailable(dto.code, siteId);
+			code = dto.code;
+		}
+
+		const organisationIds = dto.organisationIds
+			? [...new Set(dto.organisationIds)]
+			: undefined;
+		if (organisationIds) {
+			await this.ensureOrganisationsExist(organisationIds);
+		}
+
+		await this.prisma.$transaction(async (tx) => {
+			await tx.organisationSite.update({
+				where: { id: siteId },
+				data: {
+					...(dto.name !== undefined && { name: dto.name }),
+					...(dto.isActive !== undefined && { isActive: dto.isActive }),
+					...(code !== undefined && { code }),
+				},
+			});
+
+			if (organisationIds) {
+				await tx.siteOrganisation.deleteMany({ where: { siteId } });
+				await tx.siteOrganisation.createMany({
+					data: organisationIds.map((organisationId) => ({
+						siteId,
+						organisationId,
+					})),
+				});
+			}
 		});
 		return { message: 'Site updated successfully' };
+	}
+
+	private async assertCodeAvailable(code: string, excludeId?: string) {
+		const existing = await this.prisma.organisationSite.findUnique({
+			where: { code },
+			select: { id: true },
+		});
+		if (existing && existing.id !== excludeId) {
+			throw new BadRequestException(
+				`A site with code '${code}' already exists`
+			);
+		}
 	}
 
 	async toggleActive(siteId: string) {
@@ -140,22 +241,14 @@ export class OrganisationSitesService {
 		return { message: 'Site deleted successfully' };
 	}
 
-	generateCodeFromName(orgCode: string, name: string): string {
+	generateCodeFromName(name: string): string {
 		const words = name.trim().split(/\s+/);
 		const nameCode = words.map((word) => word.charAt(0).toUpperCase()).join('');
-		return `${orgCode}-${nameCode || 'S'}`;
+		return nameCode || 'SITE';
 	}
 
-	async generateUniqueCode(
-		organisationId: string,
-		name: string
-	): Promise<string> {
-		const org = await this.prisma.organisation.findUnique({
-			where: { id: organisationId },
-			select: { code: true },
-		});
-		const orgCode = org?.code ?? '';
-		const baseCode = this.generateCodeFromName(orgCode, name);
+	async generateUniqueCode(name: string): Promise<string> {
+		const baseCode = this.generateCodeFromName(name);
 
 		const existing = await this.prisma.organisationSite.findUnique({
 			where: { code: baseCode },
@@ -178,13 +271,17 @@ export class OrganisationSitesService {
 		}
 	}
 
-	private async ensureOrganisationExists(organisationId: string) {
-		const org = await this.prisma.organisation.findUnique({
-			where: { id: organisationId },
+	private async ensureOrganisationsExist(organisationIds: string[]) {
+		const uniqueIds = [...new Set(organisationIds)];
+		const orgs = await this.prisma.organisation.findMany({
+			where: { id: { in: uniqueIds } },
+			select: { id: true },
 		});
-		if (!org) {
+		const foundIds = new Set(orgs.map((o) => o.id));
+		const invalid = uniqueIds.filter((id) => !foundIds.has(id));
+		if (invalid.length) {
 			throw new NotFoundException(
-				`Organisation with id '${organisationId}' not found`
+				`Organisation(s) not found: ${invalid.join(', ')}`
 			);
 		}
 	}

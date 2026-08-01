@@ -24,3 +24,12 @@ export enum FreightPurchaseOrderStatusEnum {
 	ACKNOWLEDGED = 'ACKNOWLEDGED',
 	CANCELLED = 'CANCELLED',
 }
+
+export enum FreightPoActionEnum {
+	SUBMIT = 'submit',
+	RESUBMIT = 'resubmit',
+	APPROVE = 'approve',
+	RETURN = 'return',
+	SEND = 'send',
+	ACKNOWLEDGE = 'acknowledge',
+}

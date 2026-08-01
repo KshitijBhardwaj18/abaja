@@ -1,3 +1,4 @@
+import { PAYMENT_TERMS_SCORE } from '@repo/constants';
 import type { QuoteComparisonType } from '@repo/types';
 import { useMemo, useState } from 'react';
 
@@ -28,118 +29,126 @@ const DEFAULT_WEIGHTS: IsoWeights = {
 	availability: 5,
 };
 
-// More favourable credit = higher score
-const PAYMENT_TERMS_SCORE: Record<string, number> = {
-	'60_days_net': 100,
-	'60_days_lc': 100,
-	'45_days_net': 80,
-	'30_days_net': 60,
-	against_documents: 50,
-	cash_on_delivery: 40,
-	'50_advance_50_delivery': 30,
-	'100_advance': 20,
-};
-
+// Fit score is computed per (line item, supplier) pair, not once per supplier
+// for the whole RFQ - every other number on a supplier's card (price, lead
+// time, payment terms) is specific to that one item, so the fit badge has to
+// be too, or it silently shows a different item's numbers baked into the
+// score. Returns Map<lineItemId, Map<supplierId, score>>.
 function computeFitScores(
 	suppliers: QuoteComparisonType['suppliers'],
 	lineItems: QuoteComparisonType['lineItems'],
 	weights: IsoWeights
-): Map<string, number> {
-	const scores = new Map<string, number>();
-	const totalLines = lineItems.length;
+): Map<string, Map<string, number>> {
+	const totalWeight =
+		weights.price +
+		weights.quality +
+		weights.delivery +
+		weights.responsiveness +
+		weights.paymentTerms +
+		weights.availability;
 
-	const lineMinPrices = new Map<string, Map<string, number>>();
+	// Responsiveness/availability reflect how reliably a supplier quotes
+	// across the whole RFQ, not a single line - that's an RFQ-wide trait
+	// computed once per supplier and reused on every item's card.
+	const totalLines = lineItems.length;
+	const responsivenessBySupplier = new Map<string, number>();
+	for (const supplier of suppliers) {
+		const quotedLines = lineItems.filter((line) =>
+			line.supplierItems.some(
+				(si) =>
+					si.rfqSupplierId === supplier.id &&
+					si.unitPrice != null &&
+					si.unitPrice > 0
+			)
+		).length;
+		responsivenessBySupplier.set(
+			supplier.id,
+			totalLines > 0 ? (quotedLines / totalLines) * 100 : 0
+		);
+	}
+
+	const result = new Map<string, Map<string, number>>();
+
 	for (const line of lineItems) {
-		const byCurrency = new Map<string, number>();
+		// Per-line minimums, scoped by currency since prices/lead times in
+		// different currencies (or just different units) aren't comparable.
+		const minPriceByCurrency = new Map<string, number>();
+		const minLeadTime = Math.min(
+			...line.supplierItems
+				.map((si) => si.leadTimeDays)
+				.filter((d): d is number => d != null && d > 0)
+		);
 		for (const si of line.supplierItems) {
-			if (!si.unitPrice || si.unitPrice <= 0) continue;
-			const supplier = suppliers.find((s) => s.id === si.rfqSupplierId);
-			const currency = supplier?.currency ?? 'UNKNOWN';
-			const existing = byCurrency.get(currency);
+			if (si.unitPrice == null || si.unitPrice <= 0) continue;
+			const currency =
+				suppliers.find((s) => s.id === si.rfqSupplierId)?.currency ?? 'UNKNOWN';
+			const existing = minPriceByCurrency.get(currency);
 			if (existing == null || si.unitPrice < existing) {
-				byCurrency.set(currency, si.unitPrice);
+				minPriceByCurrency.set(currency, si.unitPrice);
 			}
 		}
-		lineMinPrices.set(line.id, byCurrency);
-	}
 
-	const minLeadTime = Math.min(
-		...suppliers.map((s) => s.leadTimeDays ?? Number.POSITIVE_INFINITY)
-	);
+		const supplierScores = new Map<string, number>();
 
-	for (const supplier of suppliers) {
-		let priceScoreSum = 0;
-		let priceScoreCount = 0;
-		for (const line of lineItems) {
+		for (const supplier of suppliers) {
 			const si = line.supplierItems.find(
 				(i) => i.rfqSupplierId === supplier.id
 			);
-			if (!si?.unitPrice || si.unitPrice <= 0) continue;
-			const currency = supplier.currency ?? 'UNKNOWN';
-			const minPrice = lineMinPrices.get(line.id)?.get(currency);
-			if (minPrice == null) continue;
-			priceScoreSum += (minPrice / si.unitPrice) * 100;
-			priceScoreCount++;
+
+			// No basis for a real number = 0, not a neutral default - otherwise
+			// an unquoted card inflates its score from fallback values alone.
+			let priceScore = 0;
+			if (si?.unitPrice != null && si.unitPrice > 0) {
+				const minPrice = minPriceByCurrency.get(supplier.currency ?? 'UNKNOWN');
+				if (minPrice != null) priceScore = (minPrice / si.unitPrice) * 100;
+			}
+
+			const QUALIFICATIONS_FOR_FULL_SCORE = 2;
+			const qualityScore = Math.min(
+				(supplier.qualifications.length / QUALIFICATIONS_FOR_FULL_SCORE) * 100,
+				100
+			);
+
+			let deliveryScore = 0;
+			if (
+				si?.leadTimeDays != null &&
+				si.leadTimeDays > 0 &&
+				minLeadTime < Number.POSITIVE_INFINITY
+			) {
+				deliveryScore = (minLeadTime / si.leadTimeDays) * 100;
+			}
+
+			const paymentTermsScore =
+				si?.paymentTerms != null
+					? (PAYMENT_TERMS_SCORE[si.paymentTerms] ?? 50)
+					: 0;
+
+			const responsivenessScore =
+				responsivenessBySupplier.get(supplier.id) ?? 0;
+			// Availability: whether the supplier can fulfill all lines (same
+			// signal as responsiveness).
+			// TODO: replace with a dedicated stock/availability field when
+			// supplier onboarding adds one.
+			const availabilityScore = responsivenessScore;
+
+			const fitScore =
+				totalWeight > 0
+					? (priceScore * weights.price +
+							qualityScore * weights.quality +
+							deliveryScore * weights.delivery +
+							responsivenessScore * weights.responsiveness +
+							paymentTermsScore * weights.paymentTerms +
+							availabilityScore * weights.availability) /
+						totalWeight
+					: 0;
+
+			supplierScores.set(supplier.id, Math.min(Math.max(fitScore, 0), 100));
 		}
-		const priceScore =
-			priceScoreCount > 0 ? priceScoreSum / priceScoreCount : 50;
 
-		// 2 qualifications = full score; each adds 50 points. Capped at 100.
-		const QUALIFICATIONS_FOR_FULL_SCORE = 2;
-		const qualityScore = Math.min(
-			(supplier.qualifications.length / QUALIFICATIONS_FOR_FULL_SCORE) * 100,
-			100
-		);
-
-		const deliveryScore =
-			supplier.leadTimeDays != null && minLeadTime < Number.POSITIVE_INFINITY
-				? (minLeadTime / supplier.leadTimeDays) * 100
-				: 50;
-
-		const quotedLines = lineItems.filter((line) => {
-			const si = line.supplierItems.find(
-				(i) => i.rfqSupplierId === supplier.id
-			);
-			return si?.unitPrice != null && si.unitPrice > 0;
-		}).length;
-		const responsivenessScore =
-			totalLines > 0 ? (quotedLines / totalLines) * 100 : 0;
-
-		const firstPaymentTerms = lineItems
-			.flatMap((l) => l.supplierItems)
-			.find((si) => si.rfqSupplierId === supplier.id)?.paymentTerms;
-		const paymentTermsScore =
-			firstPaymentTerms != null
-				? (PAYMENT_TERMS_SCORE[firstPaymentTerms] ?? 50)
-				: 50;
-
-		// Availability: whether supplier can fulfill all lines (same signal as responsiveness).
-		// TODO: replace with a dedicated stock/availability field when supplier onboarding adds it.
-		const availabilityScore = responsivenessScore;
-
-		const totalWeight =
-			weights.price +
-			weights.quality +
-			weights.delivery +
-			weights.responsiveness +
-			weights.paymentTerms +
-			weights.availability;
-
-		const fitScore =
-			totalWeight > 0
-				? (priceScore * weights.price +
-						qualityScore * weights.quality +
-						deliveryScore * weights.delivery +
-						responsivenessScore * weights.responsiveness +
-						paymentTermsScore * weights.paymentTerms +
-						availabilityScore * weights.availability) /
-					totalWeight
-				: 0;
-
-		scores.set(supplier.id, Math.min(Math.max(fitScore, 0), 100));
+		result.set(line.id, supplierScores);
 	}
 
-	return scores;
+	return result;
 }
 
 export function useFitScores(
@@ -150,11 +159,11 @@ export function useFitScores(
 
 	const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
 
-	const fitScores = useMemo(() => {
+	const fitScoresByLineItem = useMemo(() => {
 		if (!suppliers?.length || !lineItems.length)
-			return new Map<string, number>();
+			return new Map<string, Map<string, number>>();
 		return computeFitScores(suppliers, lineItems, weights);
 	}, [suppliers, lineItems, weights]);
 
-	return { weights, setWeights, totalWeight, fitScores };
+	return { weights, setWeights, totalWeight, fitScoresByLineItem };
 }

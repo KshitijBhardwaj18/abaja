@@ -6,6 +6,8 @@ import { OrganisationsExportService } from './services/organisations-export.serv
 import { OrganisationsImportService } from './services/organisations-import.service';
 import { OrganisationsParseService } from './services/organisations-parse.service';
 import { SitesExportService } from './services/sites-export.service';
+import { SitesImportService } from './services/sites-import.service';
+import { SitesParseService } from './services/sites-parse.service';
 
 @Module({
 	providers: [
@@ -14,6 +16,8 @@ import { SitesExportService } from './services/sites-export.service';
 		OrganisationsImportService,
 		OrganisationsParseService,
 		SitesExportService,
+		SitesImportService,
+		SitesParseService,
 		OrganisationSitesService,
 	],
 	controllers: [OrganisationsController],

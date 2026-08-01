@@ -5,7 +5,7 @@ import RoleWrapper from '@/components/RoleWrapper';
 
 export const metadata: Metadata = {
 	title: 'Box / Labels - Al Bahja',
-	description: 'Box and label specifications — dimensions, colour and board.',
+	description: 'Box and label specifications - dimensions, colour and board.',
 };
 
 export default function BoxLabelsPage() {

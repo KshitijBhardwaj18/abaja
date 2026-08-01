@@ -11,6 +11,7 @@ import { PermissionType } from '@repo/types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AuthUser } from '../auth';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { getUserWithEffectivePermissions } from '../permissions/resolve-effective-permissions';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -36,34 +37,11 @@ export class PermissionsGuard implements CanActivate {
 			throw new UnauthorizedException('User not authenticated');
 		}
 
-		const dbUser = await this.prisma.user.findUnique({
-			where: {
-				id: user.id,
-			},
-			include: {
-				userRole: {
-					include: {
-						role: true,
-					},
-				},
-				designation: true,
-			},
-		});
+		const { user: dbUser, permissions: effectivePermissions } =
+			await getUserWithEffectivePermissions(this.prisma, user.id);
 
 		if (!dbUser) {
 			throw new UnauthorizedException('User not found');
-		}
-
-		const effectivePermissions = new Set();
-
-		const allPermissions = [
-			...(dbUser.userRole?.role.permissions ?? []),
-			...(dbUser.userRole?.permissions ?? []),
-			...(dbUser.designation?.permissions ?? []),
-		];
-
-		for (const permission of allPermissions) {
-			effectivePermissions.add(permission);
 		}
 
 		// If the user has the ALL permission, they have all permissions

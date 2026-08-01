@@ -14,8 +14,6 @@ interface LoadedImage {
 }
 
 async function loadImage(url: string): Promise<LoadedImage> {
-	// Routed through our own same-origin proxy — S3 assets don't send CORS
-	// headers, so a direct cross-origin fetch() would be blocked.
 	const res = await fetch(`/api/image-proxy?url=${encodeURIComponent(url)}`);
 	if (!res.ok) throw new Error('Failed to load image');
 	const blob = await res.blob();
@@ -66,7 +64,19 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 	const footerOrg = po.footerOrganisation ?? requisitionOrg;
 	const stampOrg = po.stampOrganisation ?? requisitionOrg;
 
-	// ── LOAD ORGANISATION LETTERHEAD (fetched once, drawn on every page) ──
+	const currency = po.currency ?? 'OMR';
+	const subtotal = Number(po.subtotal ?? 0);
+	const discountPct = Number(po.supplierDiscountPercentage ?? 0);
+	const discountAmount = subtotal * (discountPct / 100);
+	const vatAmount = Number(po.vatAmount);
+	const totalAmount = Number(po.totalAmount);
+
+	const transportLabel = po.modeOfTransport
+		? (MODE_OF_TRANSPORT_LABELS[po.modeOfTransport as ModeOfTransportEnum] ??
+			po.modeOfTransport)
+		: '-';
+
+	// ── Load images ──
 	const [headerImage, footerImage, stampImage] = await Promise.all([
 		organisation?.headerUrl
 			? loadImage(organisation.headerUrl).catch(() => null)
@@ -97,7 +107,7 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 	doc.setDrawColor(0);
 	doc.setLineWidth(0.3);
 
-	// ── TITLE ────────────────────────────────────────────────────────
+	// ── Title ──
 	doc.setFontSize(13);
 	doc.setFont('helvetica', 'bold');
 	doc.text('PURCHASE ORDER', pw / 2, y, { align: 'center' });
@@ -108,17 +118,10 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 	doc.setFontSize(9);
 	doc.setFont('helvetica', 'normal');
 
-	const transportLabel = po.modeOfTransport
-		? (MODE_OF_TRANSPORT_LABELS[po.modeOfTransport as ModeOfTransportEnum] ??
-			po.modeOfTransport)
-		: '—';
-
 	const quarter = cw / 4;
+	const half = cw / 2;
 
-	// ── HEADER TABLE ─────────────────────────────────────────────────
-	// One 4-column autoTable so row 1 can show Date / Req No / PO No /
-	// Document Ref side by side, while later rows merge pairs of columns
-	// (colSpan: 2) to form the same two-block layout as before.
+	// ── PO Reference table ──
 	autoTable(doc, {
 		startY: y,
 		theme: 'grid',
@@ -139,44 +142,72 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 		body: [
 			[
 				{
-					content: `DATE\n${formatDate(po.poDate) ?? '—'}`,
+					content: `PO DATE\n${formatDate(po.poDate) ?? '-'}`,
 					styles: { fontStyle: 'bold' },
 				},
 				{
-					content: `REQ. NO.\n${po.requisitionNumber}`,
+					content: `PO NUMBER\n${po.poNumber}`,
 					styles: { fontStyle: 'bold' },
 				},
 				{
-					content: `Purchase Order No\n${po.poNumber}`,
+					content: `REQUISITION NO.\n${po.requisitionNumber}`,
 					styles: { fontStyle: 'bold' },
 				},
 				{
-					content: `Document REF. No.\n${po.isoDocumentRef || '—'}`,
+					content: `CURRENCY\n${currency}`,
 					styles: { fontStyle: 'bold' },
 				},
 			],
 			[
-				{ content: '', colSpan: 2 },
-				{ content: `PO CURRENCY :  ${po.currency ?? '—'}`, colSpan: 2 },
-			],
-			[
-				{ content: `To,\n  ${po.toSupplier ?? '—'}`, colSpan: 2 },
 				{
-					content: `Correspondence Address:\n${po.correspondenceAddress ?? '—'}`,
+					content: `SUBJECT / QUOTATION REF.\n${po.subject || '-'}`,
 					colSpan: 2,
+					styles: { fontStyle: 'bold' },
+				},
+				{
+					content: `DOCUMENT REF. NO.\n${po.isoDocumentRef || '-'}`,
+					colSpan: 2,
+					styles: { fontStyle: 'bold' },
+				},
+			],
+		],
+		margin: { left: m, right: m, top: topStart, bottom: bottomLimit },
+	});
+
+	y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable
+		.finalY;
+
+	// ── Parties & Terms table ──
+	autoTable(doc, {
+		startY: y,
+		theme: 'grid',
+		styles: {
+			fontSize: 9,
+			cellPadding: 2,
+			lineWidth: 0.4,
+			lineColor: [0, 0, 0],
+			textColor: [0, 0, 0],
+		},
+		headStyles: { fillColor: [255, 255, 255] },
+		columnStyles: {
+			0: { cellWidth: half },
+			1: { cellWidth: half },
+		},
+		body: [
+			[
+				{
+					content: `SUPPLIER\n${po.toSupplier ?? '-'}${po.toSupplierAddress ? `\n${po.toSupplierAddress}` : ''}`,
+				},
+				{
+					content: `CORRESPONDENCE ADDRESS\n${po.correspondenceOrgName ? `${po.correspondenceOrgName}\n` : ''}${po.correspondenceAddress ?? '-'}`,
 				},
 			],
 			[
 				{
-					content:
-						po.termsAndConditions.length > 0
-							? `Terms and Conditions\n${po.termsAndConditions.map((t, i) => `${i + 1}. ${t}`).join('\n')}`
-							: 'Terms and Conditions\n—',
-					colSpan: 2,
+					content: `TERMS & CONDITIONS\nPayment Terms: ${po.paymentTerms || '-'}\nIncoterms: ${po.deliveryTerms || '-'}\nInspection: ${po.inspectionTerms || '-'}\nMode of Transport: ${transportLabel}`,
 				},
 				{
-					content: `Payment Terms  :  ${po.paymentTerms || '—'}\nInspection  :  ${po.inspectionTerms || '—'}\n\nDelivery Required :  ${formatDate(po.deliveryRequiredBy) ?? '—'}\nDelivery to  :  ${po.deliveryTo || '—'}\nMode of Transport  :  ${transportLabel}`,
-					colSpan: 2,
+					content: `DELIVERY\nDeliver to: ${po.deliveryTo || '-'}\nRequired by: ${formatDate(po.deliveryRequiredBy) ?? '-'}`,
 				},
 			],
 		],
@@ -189,20 +220,85 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 
 	doc.setFont('helvetica', 'normal');
 	doc.setFontSize(9);
-	doc.text('Dear Sir ,', m, y);
-	y += 5;
 	doc.text(
-		'We here with confirm our order for the supply of following items    -',
+		'Please arrange to supply the under-mentioned items as per the terms & conditions of this order.',
 		m,
 		y
 	);
 	y += 7;
 
-	// ── LINE ITEMS TABLE ─────────────────────────────────────────────
-	const subtotal = Number(po.subtotal);
-	const vatAmount = Number(po.vatAmount);
-	const totalAmount = Number(po.totalAmount);
-	const currency = (po.currency ?? '').toLowerCase();
+	// ── Line items table ──
+	const footerRows: Record<string, unknown>[][] = [];
+
+	if (discountPct > 0) {
+		footerRows.push([
+			{
+				content: `Discount (${discountPct}%)`,
+				colSpan: 4,
+				styles: { halign: 'right' as const },
+			},
+			{
+				content: `-${discountAmount.toFixed(3)}`,
+				styles: { halign: 'right' as const },
+			},
+		]);
+	}
+
+	for (const charge of po.additionalCharges ?? []) {
+		footerRows.push([
+			{
+				content: charge.label,
+				colSpan: 4,
+				styles: { halign: 'right' as const },
+			},
+			{
+				content: Number(charge.amount).toFixed(3),
+				styles: { halign: 'right' as const },
+			},
+		]);
+	}
+
+	if (vatAmount !== 0) {
+		footerRows.push([
+			{
+				content: 'VAT',
+				colSpan: 4,
+				styles: { halign: 'right' as const },
+			},
+			{
+				content: vatAmount.toFixed(3),
+				styles: { halign: 'right' as const },
+			},
+		]);
+	}
+
+	footerRows.push([
+		{
+			content: po.totalAmountWords
+				? `Total (${currency})\n${po.totalAmountWords}`
+				: `Total (${currency})`,
+			colSpan: 4,
+			styles: { halign: 'right' as const, fontStyle: 'bold' as const },
+		},
+		{
+			content: totalAmount.toFixed(3),
+			styles: { halign: 'right' as const, fontStyle: 'bold' as const },
+		},
+	]);
+
+	if (currency !== 'OMR' && po.rateToOmanRial) {
+		footerRows.push([
+			{
+				content: `Total (OMR)\nRate: 1 ${currency} = ${Number(po.rateToOmanRial)} OMR`,
+				colSpan: 4,
+				styles: { halign: 'right' as const, fontStyle: 'bold' as const },
+			},
+			{
+				content: `OMR ${(totalAmount * Number(po.rateToOmanRial)).toFixed(3)}`,
+				styles: { halign: 'right' as const, fontStyle: 'bold' as const },
+			},
+		]);
+	}
 
 	autoTable(doc, {
 		startY: y,
@@ -220,33 +316,19 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 		},
 		head: [
 			[
-				{ content: 'No.', styles: { halign: 'center' } },
+				{ content: 'Sr.', styles: { halign: 'center' } },
 				'Product Description',
 				{ content: 'Qty', styles: { halign: 'center' } },
 				{ content: 'Unit Price', styles: { halign: 'right' } },
-				{
-					content: `Total Amount\n(${currency})`,
-					styles: { halign: 'right' },
-				},
+				{ content: 'Amount', styles: { halign: 'right' } },
 			],
 		],
 		body: [
-			...(po.subject
-				? [
-						[
-							{
-								content: po.subject,
-								colSpan: 5,
-								styles: {
-									fontStyle: 'bold' as const,
-									halign: 'left' as const,
-								},
-							},
-						],
-					]
-				: []),
 			...po.polines.map((line) => [
-				{ content: String(line.srNo), styles: { halign: 'center' as const } },
+				{
+					content: String(line.srNo),
+					styles: { halign: 'center' as const },
+				},
 				line.productName,
 				{
 					content:
@@ -262,38 +344,7 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 					styles: { halign: 'right' as const },
 				},
 			]),
-			[
-				{
-					content: `Total Amount (${currency})`,
-					colSpan: 4,
-					styles: { halign: 'center', fontStyle: 'bold' },
-				},
-				{
-					content: subtotal.toFixed(3),
-					styles: { halign: 'right', fontStyle: 'bold' },
-				},
-			],
-			[
-				{
-					content: 'Add :   VAT',
-					colSpan: 4,
-					styles: { halign: 'center' },
-				},
-				{ content: vatAmount.toFixed(3), styles: { halign: 'right' } },
-			],
-			[
-				{
-					content: po.totalAmountWords
-						? `Net   Amount (${currency})\n${po.totalAmountWords}`
-						: `Net   Amount (${currency})`,
-					colSpan: 4,
-					styles: { halign: 'center', fontStyle: 'bold' },
-				},
-				{
-					content: totalAmount.toFixed(3),
-					styles: { halign: 'right', fontStyle: 'bold' },
-				},
-			],
+			...footerRows,
 		],
 		columnStyles: {
 			0: { cellWidth: 12 },
@@ -309,45 +360,88 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 		.finalY;
 	y += 6;
 
-	// ── NOTE ─────────────────────────────────────────────────────────
+	const maxY = ph - bottomLimit;
+	const lineH = 4;
+
+	function ensureSpace(needed: number) {
+		if (y + needed > maxY) {
+			doc.addPage();
+			y = topStart;
+		}
+	}
+
+	// ── Confirmation note ──
 	if (po.confirmationWriteup) {
-		doc.setFillColor(255, 247, 200);
 		const noteLines = doc.splitTextToSize(
 			po.confirmationWriteup,
 			cw - 6
 		) as string[];
-		const noteHeight = noteLines.length * 4 + 3;
+		const noteHeight = noteLines.length * lineH + 6;
+		ensureSpace(noteHeight);
+		doc.setFillColor(255, 247, 200);
 		doc.rect(m, y - 3, cw, noteHeight, 'F');
 		doc.setFont('helvetica', 'bold');
 		doc.setFontSize(9);
 		for (const line of noteLines) {
 			doc.text(line, m + 2, y);
-			y += 4;
+			y += lineH;
 		}
 		y += 3;
 	}
 
-	// ── DOCUMENTS REQUIRED ───────────────────────────────────────────
+	// ── Documents required ──
 	if (po.documentsRequired.length > 0) {
+		ensureSpace(12);
 		doc.setFont('helvetica', 'bold');
 		doc.setFontSize(9);
-		const dt = 'Documents Required As Follows,';
+		const dt = 'Documents Required';
 		doc.text(dt, m, y);
 		doc.line(m, y + 0.5, m + doc.getTextWidth(dt), y + 0.5);
 		y += 5;
 		doc.setFont('helvetica', 'normal');
 
-		for (const item of po.documentsRequired) {
-			const lines = doc.splitTextToSize(`•   ${item}`, cw - 8) as string[];
+		for (let i = 0; i < po.documentsRequired.length; i++) {
+			const lines = doc.splitTextToSize(
+				`${i + 1}. ${po.documentsRequired[i]}`,
+				cw - 8
+			) as string[];
 			for (const line of lines) {
+				ensureSpace(lineH + 1);
 				doc.text(line, m + 4, y);
-				y += 4;
+				y += lineH;
 			}
 		}
 		y += 3;
 	}
 
-	// ── CLOSING ──────────────────────────────────────────────────────
+	// ── Notes ──
+	if (po.termsAndConditions.length > 0) {
+		ensureSpace(12);
+		doc.setFont('helvetica', 'bold');
+		doc.setFontSize(9);
+		const nt = 'Notes';
+		doc.text(nt, m, y);
+		doc.line(m, y + 0.5, m + doc.getTextWidth(nt), y + 0.5);
+		y += 5;
+		doc.setFont('helvetica', 'normal');
+
+		for (let i = 0; i < po.termsAndConditions.length; i++) {
+			const lines = doc.splitTextToSize(
+				`${i + 1}. ${po.termsAndConditions[i]}`,
+				cw - 8
+			) as string[];
+			for (const line of lines) {
+				ensureSpace(lineH + 1);
+				doc.text(line, m + 4, y);
+				y += lineH;
+			}
+		}
+		y += 3;
+	}
+
+	// ── Closing ──
+	const closingHeight = stamp ? 10 + stamp.height : 18;
+	ensureSpace(closingHeight);
 	doc.setFont('helvetica', 'normal');
 	doc.setFontSize(9);
 	doc.text(
@@ -372,7 +466,7 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 		);
 	}
 
-	// ── LETTERHEAD ON EVERY PAGE ───────────────────────────────────────
+	// ── Letterhead on every page ──
 	const pageCount = doc.getNumberOfPages();
 	for (let i = 1; i <= pageCount; i++) {
 		doc.setPage(i);
@@ -412,6 +506,5 @@ export async function generatePoPdf(po: PurchaseOrderType) {
 		}
 	}
 
-	// ── SAVE ─────────────────────────────────────────────────────────
 	doc.save(`${po.poNumber}.pdf`);
 }

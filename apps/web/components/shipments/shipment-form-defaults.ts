@@ -1,3 +1,4 @@
+import { ModeOfTransportEnum } from '@repo/enums';
 import type {
 	CreateFreightRequestInput,
 	ShipmentWithRelations,
@@ -8,7 +9,8 @@ export const getShipmentFormDefaults = (
 	s?: ShipmentWithRelations | null
 ): CreateFreightRequestInput => ({
 	purchaseOrderId: s?.purchaseOrderId ?? '',
-	modeOfTransport: s?.modeOfTransport ?? 'BY_AIR',
+	modeOfTransport:
+		(s?.modeOfTransport as ModeOfTransportEnum) ?? ModeOfTransportEnum.AIR,
 	containerTypeId: s?.containerTypeId ?? undefined,
 	loadType: s?.loadType ?? undefined,
 	serviceLevel: s?.serviceLevel ?? undefined,

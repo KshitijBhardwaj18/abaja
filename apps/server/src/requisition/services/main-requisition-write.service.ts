@@ -4,7 +4,6 @@ import {
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
 	AuditLogCategory,
 	ItemStatus,
@@ -20,7 +19,7 @@ import {
 } from '@repo/enums';
 import type { AuditFieldChange } from '@repo/types';
 import { getRequisitionStatusLabel } from '@repo/utils';
-import { AuditEvents } from 'src/audit-logs/audit-logs.events';
+import { AuditEmitter } from 'src/audit-logs/audit-emitter.service';
 import { ItemsService } from 'src/items/services/items.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { validate as isUUID } from 'uuid';
@@ -37,7 +36,7 @@ export class MainRequisitionWriteService {
 	constructor(
 		private readonly prisma: PrismaService,
 		private readonly itemsService: ItemsService,
-		private readonly eventEmitter: EventEmitter2
+		private readonly auditEmitter: AuditEmitter
 	) {}
 
 	private async generateRequisitionNumber(
@@ -336,9 +335,6 @@ export class MainRequisitionWriteService {
 			activity: RequisitionAuditActivity.CREATED,
 			changes: [
 				{ field: 'lineType', from: null, to: dto.lineType },
-				...(dto.departmentId
-					? [{ field: 'departmentId', from: null, to: dto.departmentId }]
-					: []),
 				...(dto.remarks
 					? [{ field: 'remarks', from: null, to: dto.remarks }]
 					: []),
@@ -470,6 +466,20 @@ export class MainRequisitionWriteService {
 							}
 						}
 					} else {
+						// A newly added line must carry quantity and needByDate. The update
+						// DTO marks both optional, so reject missing values here instead of
+						// passing undefined to Prisma's non-nullable columns.
+						const { quantity, needByDate } = line;
+						if (quantity === undefined) {
+							throw new BadRequestException(
+								'quantity is required when adding a new line item'
+							);
+						}
+						if (needByDate === undefined) {
+							throw new BadRequestException(
+								'needByDate is required when adding a new line item'
+							);
+						}
 						const resolved = await this.resolveItem(line, lineType, tx);
 						const newLine = await tx.requisitionLineItem.create({
 							data: {
@@ -479,8 +489,8 @@ export class MainRequisitionWriteService {
 								itemDescription: line.itemDescription ?? null,
 								itemCode: line.itemCodeReference ?? null,
 								itemHSCode: line.hsCode ?? null,
-								needByDate: new Date(line.needByDate!),
-								quantity: line.quantity,
+								needByDate: new Date(needByDate),
+								quantity,
 								uom: line.uom ?? '',
 								availableStock: line.availableStock ?? null,
 								remarks: line.remarks ?? null,
@@ -727,7 +737,7 @@ export class MainRequisitionWriteService {
 		activity: RequisitionAuditActivity;
 		changes?: AuditFieldChange[];
 	}) {
-		this.eventEmitter.emit(AuditEvents.LOG, {
+		this.auditEmitter.emit({
 			entity: AuditLogCategory.REQUEST,
 			activity: params.activity,
 			requestId: params.requestId,

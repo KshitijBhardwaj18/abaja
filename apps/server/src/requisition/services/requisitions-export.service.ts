@@ -21,8 +21,8 @@ export class RequisitionsExportService {
 			where.id = { in: query.ids };
 		}
 
-		if (query.status) {
-			where.status = query.status;
+		if (query.status?.length) {
+			where.status = { in: query.status };
 		}
 
 		if (query.search) {

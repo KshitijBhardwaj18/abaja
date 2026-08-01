@@ -1,7 +1,8 @@
 import type {
 	FreightQuoteComparisonType,
+	FreightQuoteField,
 	FreightRfqDetailType,
-	SaveFreightQuotePayload,
+	SaveFieldValuesPayload,
 } from '@repo/types';
 import { ApiClient } from '@/lib/api-client';
 
@@ -32,16 +33,6 @@ export class FreightRfqService {
 		);
 	}
 
-	static async saveQuote(
-		freightRequestSupplierId: string,
-		data: SaveFreightQuotePayload
-	) {
-		return ApiClient.patch(
-			`/api/freight-rfq/forwarder/${freightRequestSupplierId}/quote`,
-			data
-		);
-	}
-
 	static async getQuoteComparison(freightRequestId: string) {
 		return ApiClient.get<FreightQuoteComparisonType>(
 			`/api/freight-rfq/${freightRequestId}/comparison`
@@ -62,6 +53,36 @@ export class FreightRfqService {
 		return ApiClient.post<{ reminded: number }>(
 			`/api/freight-rfq/${freightRequestId}/send-reminder`,
 			{ freightRequestSupplierIds }
+		);
+	}
+
+	static async addQuoteField(freightRequestId: string, name: string) {
+		return ApiClient.post<FreightQuoteField>(
+			`/api/freight-rfq/${freightRequestId}/quote-fields`,
+			{ name }
+		);
+	}
+
+	static async renameQuoteField(fieldId: string, name: string) {
+		return ApiClient.patch<FreightQuoteField>(
+			`/api/freight-rfq/quote-fields/${fieldId}`,
+			{ name }
+		);
+	}
+
+	static async deleteQuoteField(fieldId: string) {
+		return ApiClient.delete<{ deleted: boolean }>(
+			`/api/freight-rfq/quote-fields/${fieldId}`
+		);
+	}
+
+	static async saveFieldValues(
+		freightRequestSupplierId: string,
+		data: SaveFieldValuesPayload
+	) {
+		return ApiClient.patch<{ saved: boolean }>(
+			`/api/freight-rfq/forwarder/${freightRequestSupplierId}/field-values`,
+			data
 		);
 	}
 

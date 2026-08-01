@@ -53,7 +53,7 @@ export function getPoLineItemColumns({
 						<span className='text-xs text-muted-foreground'>HS Code</span>
 						<div className='h-9 w-full rounded-md border border-input bg-muted/50 px-3 flex items-center'>
 							<span className='text-sm text-muted-foreground'>
-								{row.original.hsCode || '—'}
+								{row.original.hsCode || '-'}
 							</span>
 						</div>
 					</div>
@@ -80,7 +80,7 @@ export function getPoLineItemColumns({
 			size: 120,
 			cell: ({ row }) => (
 				<span className='text-muted-foreground'>
-					{row.original.needByDate || '—'}
+					{row.original.needByDate || '-'}
 				</span>
 			),
 		},
@@ -110,7 +110,7 @@ export function getPoLineItemColumns({
 			size: 80,
 			cell: ({ row }) => (
 				<span className='text-muted-foreground text-sm'>
-					{uoms[row.index] || '—'}
+					{uoms[row.index] || '-'}
 				</span>
 			),
 		},

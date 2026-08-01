@@ -76,7 +76,7 @@ export function PaymentTermsComponent() {
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
 				<SectionHeader
 					title='Payment Terms'
-					description='Payment terms selectable on purchase orders — code and description.'
+					description='Payment terms selectable on purchase orders - code and description.'
 					actions={
 						<>
 							<RoleWrapper permissions={[PERMISSIONS.PAY_TERMS_IMPORT.value]}>

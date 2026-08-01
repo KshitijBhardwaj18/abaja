@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuditLogCategory } from '@repo/db';
+import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { AuditLogsService } from './audit-logs.service';
 
@@ -26,6 +27,7 @@ export class AuditLogsController {
 	async getAuditLogs(
 		@Param('category') category: string,
 		@Param('referenceId', ParseUUIDPipe) referenceId: string,
+		@Session() session: UserSession,
 		@Query('cursor') cursor?: string,
 		@Query('limit') limit?: string
 	) {
@@ -46,7 +48,8 @@ export class AuditLogsController {
 		return this.auditLogsService.list(
 			category as AuditLogCategory,
 			referenceId,
-			{ cursor, limit: parsedLimit }
+			{ cursor, limit: parsedLimit },
+			session.user.id
 		);
 	}
 }

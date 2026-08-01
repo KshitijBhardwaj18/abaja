@@ -33,8 +33,11 @@ import { useForm } from 'react-hook-form';
 import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import RequiredStar from '@/components/general/RequiredStar';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import { useCreateUomMutation, useUpdateUomMutation } from '@/queries';
 
 interface UomFormPageProps {
@@ -69,15 +72,19 @@ export function UomFormPage({ mode, uom, isLoading }: UomFormPageProps) {
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreateUomInput) => {
-		const redirect = () => router.push('/master-data/uom');
-
+	const onSubmit = (data: CreateUomInput) => {
+		const redirect = () => {
+			allowNextNavigation();
+			router.push('/master-data/uom');
+		};
 		if (isEditMode && uom) {
 			updateMutation.mutate({ id: uom.id, data }, { onSuccess: redirect });
 		} else {
 			createMutation.mutate(data, { onSuccess: redirect });
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	const handleClassChange = (value: string) => {
 		form.setValue('uomClass', value, { shouldDirty: true });
@@ -100,6 +107,7 @@ export function UomFormPage({ mode, uom, isLoading }: UomFormPageProps) {
 			/>
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={mode === 'create' ? 'Add unit' : 'Edit unit'}
 					subtitle={
 						mode === 'create'
@@ -124,11 +132,8 @@ export function UomFormPage({ mode, uom, isLoading }: UomFormPageProps) {
 					</div>
 				) : (
 					<Form {...form}>
-						<form
-							id='uom-form'
-							onSubmit={form.handleSubmit(handleSubmit)}
-							className='space-y-6'
-						>
+						<UnsavedChangesGuard when={form.formState.isDirty} />
+						<form id='uom-form' onSubmit={handleSubmit} className='space-y-6'>
 							<Card className='overflow-hidden shadow-none px-0 pt-0'>
 								<CardHeader className='border-b border-border bg-muted px-5 py-3!'>
 									<CardTitle className='flex items-center gap-2 text-base'>

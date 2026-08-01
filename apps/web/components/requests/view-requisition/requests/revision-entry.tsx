@@ -1,5 +1,6 @@
 import { formatDateTime } from '@repo/utils';
 import { getDecisionDisplay } from '@/components/shared/approval-decision-config';
+import { StatusPill } from '@/components/shared/status-pill';
 
 interface RevisionEntryProps {
 	name: string;
@@ -23,9 +24,13 @@ export function RevisionEntry({
 					<p className='text-sm font-semibold'>{name}</p>
 					<p className='text-sm mt-1'>{comment}</p>
 					{type && (
-						<p className='text-[11px] uppercase tracking-wide text-muted-foreground mt-2'>
-							{display.label}
-						</p>
+						<StatusPill
+							label={display.label}
+							dot={display.color}
+							bg={display.bg}
+							border={display.border}
+							className='mt-2'
+						/>
 					)}
 				</div>
 				{date && (

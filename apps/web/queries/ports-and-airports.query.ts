@@ -10,7 +10,6 @@ import { PortsAndAirportsService } from '@/services/ports-and-airports.service';
 
 export const PORTS_AIRPORTS_QUERY_KEY = {
 	all: ['ports-and-airports'] as const,
-	allPortsAndAirports: ['ports-and-airports', 'all'] as const,
 	stats: ['ports-and-airports', 'stats'] as const,
 	detail: (id: string) => [...PORTS_AIRPORTS_QUERY_KEY.all, id] as const,
 	list: (params?: PortsAndAirportsQueryParams) =>
@@ -29,13 +28,6 @@ export const usePortsAndAirportsStatsQuery = () => {
 	return useQuery({
 		queryKey: PORTS_AIRPORTS_QUERY_KEY.stats,
 		queryFn: () => PortsAndAirportsService.getStats(),
-	});
-};
-
-export const useAllPortsAndAirportsQuery = () => {
-	return useQuery({
-		queryKey: PORTS_AIRPORTS_QUERY_KEY.allPortsAndAirports,
-		queryFn: () => PortsAndAirportsService.getAll(),
 	});
 };
 

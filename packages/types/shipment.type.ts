@@ -23,8 +23,8 @@ export type CargoItemInput = z.infer<typeof CargoItemSchema>;
 
 export type ShipmentQueryParams = PaginatedRequestType & {
 	search?: string;
-	status?: string;
-	modeOfTransport?: string;
+	status?: string[];
+	modeOfTransport?: string[];
 	ids?: string[];
 };
 
@@ -88,4 +88,5 @@ export type ShipmentSummary = {
 	purchaseOrder: Pick<PurchaseOrder, 'id' | 'poNumber'>;
 	requisition: Pick<Requisition, 'id' | 'requisitionNumber'>;
 	hasFreightPo: boolean;
+	incoterms: string | null;
 };

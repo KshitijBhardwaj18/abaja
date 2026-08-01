@@ -26,8 +26,8 @@ export function ShipmentComponent() {
 	const [page, setPage] = useState(1);
 	const [pageSize, setPageSize] = useState(10);
 	const [search, setSearch] = useState('');
-	const [modeOfTransport, setModeOfTransport] = useState<string | undefined>();
-	const [status, setStatus] = useState<string | undefined>();
+	const [modeOfTransport, setModeOfTransport] = useState<string[]>([]);
+	const [status, setStatus] = useState<string[]>([]);
 	const [deleteId, setDeleteId] = useState<string | null>(null);
 	const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
@@ -38,8 +38,8 @@ export function ShipmentComponent() {
 		page,
 		limit: pageSize,
 		search: querySearch,
-		modeOfTransport,
-		status,
+		modeOfTransport: modeOfTransport.length > 0 ? modeOfTransport : undefined,
+		status: status.length > 0 ? status : undefined,
 	});
 
 	const deleteMutation = useDeleteShipmentMutation();
@@ -77,7 +77,7 @@ export function ShipmentComponent() {
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
 				<SectionHeader
 					title='Shipments'
-					description='Freight RFQs from sourcing through to freight PO — one shipment, every stage.'
+					description='Freight RFQs from sourcing through to freight PO - one shipment, every stage.'
 					actions={
 						<>
 							<RoleWrapper permissions={[PERMISSIONS.SHIPMENTS_EXPORT.value]}>

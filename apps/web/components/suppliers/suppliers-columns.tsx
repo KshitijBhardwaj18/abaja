@@ -23,7 +23,7 @@ import { Progress } from '@repo/ui/components/progress';
 import { cn } from '@repo/ui/lib/utils';
 import { formatDate, hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Eye, Loader2, MoreVertical, Power, PowerOff } from 'lucide-react';
+import { Loader2, MoreVertical, Power, PowerOff } from 'lucide-react';
 
 const COUNTRY_NAME = new Map<string, string>(
 	COUNTRIES.map((c) => [c.code, c.name])
@@ -70,7 +70,7 @@ export function getSuppliersColumns(
 		},
 		{
 			accessorKey: 'code',
-			header: 'Number',
+			header: 'Code',
 			size: 130,
 			cell: ({ row }) => (
 				<span className='font-medium uppercase'>{row.original.code}</span>
@@ -95,7 +95,7 @@ export function getSuppliersColumns(
 			size: 160,
 			cell: ({ row }) => {
 				const types = row.original.types ?? [];
-				if (types.length === 0) return '—';
+				if (types.length === 0) return '-';
 				const text = types.map((t) => TYPE_LABEL.get(t) ?? t).join(', ');
 				return (
 					<span className='block max-w-[160px] truncate' title={text}>
@@ -110,7 +110,7 @@ export function getSuppliersColumns(
 			size: 130,
 			cell: ({ row }) => {
 				const code = row.original.country;
-				if (!code) return '—';
+				if (!code) return '-';
 				return COUNTRY_NAME.get(code) ?? code;
 			},
 		},
@@ -142,7 +142,7 @@ export function getSuppliersColumns(
 			size: 120,
 			cell: ({ row }) => (
 				<span className='text-muted-foreground'>
-					{formatDate(row.original.createdAt) ?? '—'}
+					{formatDate(row.original.createdAt) ?? '-'}
 				</span>
 			),
 		},
@@ -188,10 +188,10 @@ export function getSuppliersColumns(
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align='end'>
-						<DropdownMenuItem onClick={() => options?.onView?.(supplier.id)}>
+						{/* <DropdownMenuItem onClick={() => options?.onView?.(supplier.id)}>
 							<Eye className='mr-2 size-4' />
 							View
-						</DropdownMenuItem>
+						</DropdownMenuItem> */}
 						{canUpdate && (
 							<DropdownMenuItem
 								onClick={() => options?.onToggleStatus?.(supplier)}

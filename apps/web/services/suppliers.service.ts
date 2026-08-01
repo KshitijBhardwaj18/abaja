@@ -12,15 +12,17 @@ export class SuppliersService {
 		return ApiClient.get<SupplierStats>('/api/suppliers/stats');
 	}
 
+	static async getAllSuppliers() {
+		return ApiClient.get<Pick<SupplierType, 'id' | 'name' | 'code'>[]>(
+			'/api/suppliers/all'
+		);
+	}
+
 	static async getSuppliers(params?: Partial<SuppliersQueryParams>) {
 		return await ApiClient.get<PaginatedResponseType<SupplierType[]>>(
 			'/api/suppliers',
 			params as Record<string, unknown>
 		);
-	}
-
-	static async getAllSuppliers() {
-		return await ApiClient.get<SupplierType[]>('/api/suppliers/all');
 	}
 
 	static async createSupplier(data: SupplierInput) {

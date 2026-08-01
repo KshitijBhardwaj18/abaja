@@ -220,7 +220,7 @@ export function getCargoColumns({
 				const vol = computeVolumeCbm(row.original);
 				return (
 					<span className='text-right block text-sm tabular-nums'>
-						{vol !== null ? vol.toFixed(3) : '—'}
+						{vol !== null ? vol.toFixed(3) : '-'}
 					</span>
 				);
 			},
@@ -233,7 +233,7 @@ export function getCargoColumns({
 				const vw = computeVolumeWeight(row.original);
 				return (
 					<span className='text-right block text-sm tabular-nums'>
-						{vw !== null ? vw.toFixed(1) : '—'}
+						{vw !== null ? vw.toFixed(1) : '-'}
 					</span>
 				);
 			},

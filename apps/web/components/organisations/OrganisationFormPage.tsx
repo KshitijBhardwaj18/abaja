@@ -32,8 +32,11 @@ import { useForm } from 'react-hook-form';
 import GlobalLoading from '@/app/loading';
 import RequiredStar from '@/components/general/RequiredStar';
 import SearchableSelect from '@/components/general/SearchableSelect';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useAllCategoriesQuery,
 	useAllUsersQuery,
@@ -89,6 +92,13 @@ export function OrganisationFormPage({
 			address: org?.address ?? undefined,
 			isFMApprovalRequired: org?.isFMApprovalRequired ?? false,
 			factoryManagerId: org?.factoryManagerId ?? undefined,
+			vatNumber: org?.vatNumber ?? undefined,
+			taxNumber: org?.taxNumber ?? undefined,
+			phone: org?.phone ?? undefined,
+			email: org?.email ?? undefined,
+			website: org?.website ?? undefined,
+			vatSuspensionNo: org?.vatSuspensionNo ?? undefined,
+			customsCode: org?.customsCode ?? undefined,
 			categoryIds: org?.categories?.map((c) => c.category.id) ?? [],
 			deletedCategoryIds: [],
 		}),
@@ -112,7 +122,7 @@ export function OrganisationFormPage({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: OrganisationInput) => {
+	const handleFormSubmit = (data: OrganisationInput) => {
 		const deletedCategoryIds = originalCategoryIds.filter(
 			(id) => !(data.categoryIds ?? []).includes(id)
 		);
@@ -126,14 +136,24 @@ export function OrganisationFormPage({
 		if (isEditMode && organisation) {
 			updateMutation.mutate(
 				{ id: organisation.id, data: payload },
-				{ onSuccess: () => router.push('/master-data/organisations') }
+				{
+					onSuccess: () => {
+						allowNextNavigation();
+						router.push('/master-data/organisations');
+					},
+				}
 			);
 		} else {
 			createMutation.mutate(payload, {
-				onSuccess: () => router.push('/master-data/organisations'),
+				onSuccess: () => {
+					allowNextNavigation();
+					router.push('/master-data/organisations');
+				},
 			});
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, handleFormSubmit);
 
 	const triggerSubmit = () => {
 		document
@@ -149,6 +169,7 @@ export function OrganisationFormPage({
 			<PageHeader breadcrumbs={['Master Data', 'Organisations', actionLabel]} />
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={
 						mode === 'create' ? 'Add new organisation' : 'Edit organisation'
 					}
@@ -179,9 +200,10 @@ export function OrganisationFormPage({
 				) : (
 					<>
 						<Form {...form}>
+							<UnsavedChangesGuard when={form.formState.isDirty} />
 							<form
 								id='organisation-form'
-								onSubmit={form.handleSubmit(handleSubmit)}
+								onSubmit={handleSubmit}
 								className='space-y-6'
 							>
 								<Card className='overflow-hidden shadow-none px-0 pt-0'>
@@ -228,7 +250,6 @@ export function OrganisationFormPage({
 																}
 																placeholder='e.g. OAI'
 																className='uppercase'
-																disabled={isEditMode}
 															/>
 														</FormControl>
 														<FormMessage />
@@ -275,20 +296,15 @@ export function OrganisationFormPage({
 
 											<FormField
 												control={form.control}
-												name='factoryManagerId'
+												name='vatNumber'
 												render={({ field }) => (
 													<FormItem>
-														<FormLabel>
-															Factory Manager {isFMEnabled && <RequiredStar />}
-														</FormLabel>
+														<FormLabel>VAT Number</FormLabel>
 														<FormControl>
-															<SearchableSelect
-																options={fmUserOptions}
+															<Input
+																{...field}
 																value={field.value ?? ''}
-																onChange={field.onChange}
-																placeholder='Select factory manager'
-																searchPlaceholder='Search users...'
-																isLoading={isFmUsersLoading}
+																placeholder='e.g. OM1200040791'
 															/>
 														</FormControl>
 														<FormMessage />
@@ -298,22 +314,155 @@ export function OrganisationFormPage({
 
 											<FormField
 												control={form.control}
-												name='isFMApprovalRequired'
+												name='taxNumber'
 												render={({ field }) => (
-													<FormItem className='flex items-center h-full  justify-between'>
-														<div>
-															<FormLabel>Factory Manager approval</FormLabel>
-															<FormDescription>
-																Require FM approval for requisitions from this
-																organisation.
-															</FormDescription>
-														</div>
+													<FormItem>
+														<FormLabel>Tax Number</FormLabel>
 														<FormControl>
-															<Switch
-																checked={field.value}
-																onCheckedChange={field.onChange}
+															<Input
+																{...field}
+																value={field.value ?? ''}
+																placeholder='e.g. 8288134'
 															/>
 														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+
+											<FormField
+												control={form.control}
+												name='vatSuspensionNo'
+												render={({ field }) => (
+													<FormItem>
+														<FormLabel>VAT Suspension No</FormLabel>
+														<FormControl>
+															<Input
+																{...field}
+																value={field.value ?? ''}
+																placeholder='e.g. 13144033'
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+
+											<FormField
+												control={form.control}
+												name='customsCode'
+												render={({ field }) => (
+													<FormItem>
+														<FormLabel>Customs Code</FormLabel>
+														<FormControl>
+															<Input
+																{...field}
+																value={field.value ?? ''}
+																placeholder='e.g. C00002539'
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+
+											<FormField
+												control={form.control}
+												name='phone'
+												render={({ field }) => (
+													<FormItem>
+														<FormLabel>Phone</FormLabel>
+														<FormControl>
+															<Input
+																{...field}
+																value={field.value ?? ''}
+																placeholder='e.g. 24815485/86'
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+
+											<FormField
+												control={form.control}
+												name='email'
+												render={({ field }) => (
+													<FormItem>
+														<FormLabel>Email</FormLabel>
+														<FormControl>
+															<Input
+																{...field}
+																value={field.value ?? ''}
+																placeholder='e.g. purchase@albahja.com'
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+
+											<FormField
+												control={form.control}
+												name='website'
+												render={({ field }) => (
+													<FormItem>
+														<FormLabel>Website</FormLabel>
+														<FormControl>
+															<Input
+																{...field}
+																value={field.value ?? ''}
+																placeholder='e.g. www.albahja.com'
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+
+											{isFMEnabled && (
+												<FormField
+													control={form.control}
+													name='factoryManagerId'
+													render={({ field }) => (
+														<FormItem>
+															<FormLabel>
+																Factory Manager <RequiredStar />
+															</FormLabel>
+															<FormControl>
+																<SearchableSelect
+																	options={fmUserOptions}
+																	value={field.value ?? ''}
+																	onChange={field.onChange}
+																	placeholder='Select factory manager'
+																	searchPlaceholder='Search users...'
+																	isLoading={isFmUsersLoading}
+																/>
+															</FormControl>
+															<FormMessage />
+														</FormItem>
+													)}
+												/>
+											)}
+
+											<FormField
+												control={form.control}
+												name='isFMApprovalRequired'
+												render={({ field }) => (
+													<FormItem>
+														<div className='flex items-start justify-between gap-4'>
+															<FormLabel>Factory Manager approval</FormLabel>
+															<FormControl>
+																<Switch
+																	checked={field.value}
+																	onCheckedChange={field.onChange}
+																/>
+															</FormControl>
+														</div>
+														<FormDescription>
+															Require FM approval for requisitions from this
+															organisation.
+														</FormDescription>
 													</FormItem>
 												)}
 											/>

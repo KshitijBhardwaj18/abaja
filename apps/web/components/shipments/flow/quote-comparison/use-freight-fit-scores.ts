@@ -1,3 +1,4 @@
+import { PAYMENT_TERMS_SCORE } from '@repo/constants';
 import type { FreightQuoteComparisonSupplier } from '@repo/types';
 import { useMemo, useState } from 'react';
 
@@ -28,30 +29,19 @@ const DEFAULT_WEIGHTS: FreightIsoWeights = {
 	availability: 5,
 };
 
-const PAYMENT_TERMS_SCORE: Record<string, number> = {
-	'60_days_net': 100,
-	'60_days_lc': 100,
-	'45_days_net': 80,
-	'30_days_net': 60,
-	against_documents: 50,
-	cash_on_delivery: 40,
-	'50_advance_50_delivery': 30,
-	'100_advance': 20,
-};
-
 function computeFreightFitScores(
 	suppliers: FreightQuoteComparisonSupplier[],
 	weights: FreightIsoWeights
 ): Map<string, number> {
 	const scores = new Map<string, number>();
 	const respondedSuppliers = suppliers.filter(
-		(s) => s.quotedTotal != null && s.quotedTotal > 0
+		(s) => s.landedCost != null && s.landedCost > 0
 	);
 
 	if (respondedSuppliers.length === 0) return scores;
 
 	const minTotal = Math.min(
-		...respondedSuppliers.map((s) => s.quotedTotal ?? Number.POSITIVE_INFINITY)
+		...respondedSuppliers.map((s) => s.landedCost ?? Number.POSITIVE_INFINITY)
 	);
 
 	const minTransit = Math.min(
@@ -59,15 +49,17 @@ function computeFreightFitScores(
 	);
 
 	for (const supplier of suppliers) {
-		const hasQuote = supplier.quotedTotal != null && supplier.quotedTotal > 0;
+		const hasQuote = supplier.landedCost != null && supplier.landedCost > 0;
 
-		const total = supplier.quotedTotal ?? 0;
-		const priceScore = hasQuote && minTotal > 0 ? (minTotal / total) * 100 : 50;
+		// No basis for a real number = 0, not a neutral default - otherwise an
+		// unresponsive supplier's score gets inflated purely from fallbacks.
+		const total = supplier.landedCost ?? 0;
+		const priceScore = hasQuote && minTotal > 0 ? (minTotal / total) * 100 : 0;
 
 		const transitScore =
 			supplier.transitDays != null && minTransit < Number.POSITIVE_INFINITY
 				? (minTransit / supplier.transitDays) * 100
-				: 50;
+				: 0;
 
 		const certCount = supplier.certifications
 			? supplier.certifications.length
@@ -77,7 +69,7 @@ function computeFreightFitScores(
 		const paymentTermsScore =
 			supplier.paymentTerms != null
 				? (PAYMENT_TERMS_SCORE[supplier.paymentTerms] ?? 50)
-				: 50;
+				: 0;
 
 		const responsivenessScore = hasQuote ? 100 : 0;
 

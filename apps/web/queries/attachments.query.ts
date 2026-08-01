@@ -170,3 +170,30 @@ export const useDeleteOrgDocumentMutation = () => {
 		},
 	});
 };
+
+// These two intentionally don't invalidate any query cache - they're used
+// mid-edit on an invoice form still held in local react-hook-form state, not
+// bound to a live query result, so the caller writes the returned url/meta
+// straight into that form state instead.
+export const useUploadPaymentAttachmentMutation = () => {
+	return useMutation({
+		mutationFn: ({ paymentId, file }: { paymentId: string; file: File }) =>
+			AttachmentsService.uploadSupplierInvoicePaymentAttachment(
+				paymentId,
+				file
+			),
+		onError: () => {
+			toast.error('Failed to upload attachment');
+		},
+	});
+};
+
+export const useDeletePaymentAttachmentMutation = () => {
+	return useMutation({
+		mutationFn: ({ paymentId }: { paymentId: string }) =>
+			AttachmentsService.deleteSupplierInvoicePaymentAttachment(paymentId),
+		onError: () => {
+			toast.error('Failed to remove attachment');
+		},
+	});
+};

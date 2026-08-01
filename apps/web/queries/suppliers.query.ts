@@ -21,7 +21,7 @@ export const useSupplierStatsQuery = () => {
 
 export const useAllSuppliersQuery = () => {
 	return useQuery({
-		queryKey: SUPPLIERS_QUERY_KEY.all,
+		queryKey: [...SUPPLIERS_QUERY_KEY.all, 'lookup'] as const,
 		queryFn: () => SuppliersService.getAllSuppliers(),
 	});
 };

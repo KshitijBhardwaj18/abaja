@@ -17,8 +17,6 @@ export const config = {
 	},
 	environment: process.env.NODE_ENV as 'development' | 'production' | 'staging',
 	s3: {
-		accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
-		secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
 		bucketName: process.env.S3_BUCKET_NAME || '',
 		region: process.env.S3_REGION || '',
 	},
@@ -36,6 +34,8 @@ export const config = {
 			fromName: process.env.SMTP_FROM_NAME || 'Albahja',
 		},
 	},
+	mailboxProvider: (process.env.MAILBOX_PROVIDER?.trim().toLowerCase() ||
+		'graph') as 'graph' | 'ews',
 	outlook: {
 		mailbox: process.env.OUTLOOK_MAILBOX?.toLowerCase().trim() || '',
 		refreshToken: process.env.OUTLOOK_REFRESH_TOKEN || '',
@@ -43,11 +43,15 @@ export const config = {
 		clientSecret: process.env.AZURE_CLIENT_SECRET || '',
 		tenantId: process.env.AZURE_TENANT_ID?.trim() || 'common',
 	},
+	ews: {
+		url: process.env.EWS_URL?.trim() || '',
+		username: process.env.EWS_USERNAME || '',
+		password: process.env.EWS_PASSWORD || '',
+		domain: process.env.EWS_DOMAIN || '',
+	},
 	sqs: {
 		region: process.env.AWS_REGION || process.env.S3_REGION || 'ap-south-1',
 		inboundQueueUrl: process.env.SQS_INBOUND_QUEUE_URL || '',
-		accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
-		secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
 	},
 	llm: {
 		provider: (process.env.LLM_PROVIDER || 'anthropic') as

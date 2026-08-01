@@ -36,6 +36,12 @@ interface SearchableSelectProps {
 	className?: string;
 	isLoading?: boolean;
 	size?: 'sm' | 'md' | 'lg';
+	// Opts into server-driven search: when provided, `options` is assumed to
+	// already be the filtered result set (e.g. a debounced API search), so
+	// cmdk's own client-side filtering is disabled and the search box becomes
+	// controlled instead of managing its own text internally.
+	search?: string;
+	onSearchChange?: (value: string) => void;
 }
 
 const SearchableSelect = ({
@@ -49,8 +55,11 @@ const SearchableSelect = ({
 	className,
 	size = 'md',
 	isLoading = false,
+	search,
+	onSearchChange,
 }: SearchableSelectProps) => {
 	const [open, setOpen] = useState(false);
+	const serverSearch = onSearchChange !== undefined;
 
 	const selectedOption = options.find((option) => option.value === value);
 
@@ -88,8 +97,13 @@ const SearchableSelect = ({
 				className='w-[--radix-popover-trigger-width] p-0'
 				align='start'
 			>
-				<Command>
-					<CommandInput placeholder={searchPlaceholder} />
+				<Command shouldFilter={!serverSearch}>
+					<CommandInput
+						placeholder={searchPlaceholder}
+						{...(serverSearch
+							? { value: search ?? '', onValueChange: onSearchChange }
+							: {})}
+					/>
 					<CommandList>
 						<CommandEmpty>{emptyMessage}</CommandEmpty>
 						<CommandGroup>

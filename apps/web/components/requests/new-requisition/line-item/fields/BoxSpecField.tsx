@@ -58,9 +58,6 @@ export function BoxSpecField({ index, control, setValue }: BoxSpecFieldProps) {
 			<div className='flex items-start justify-between gap-3'>
 				<div>
 					<p className='text-sm font-medium'>Box specification</p>
-					<p className='text-[11px] text-muted-foreground'>
-						Turn on to add the box / label spec from the Box Master.
-					</p>
 				</div>
 				<Switch
 					checked={enabled}
@@ -84,10 +81,6 @@ export function BoxSpecField({ index, control, setValue }: BoxSpecFieldProps) {
 								className='w-full bg-background'
 							/>
 						</FormControl>
-						<p className='text-[11px] text-muted-foreground'>
-							Optional — prefills the spec below; you can still edit every
-							field.
-						</p>
 					</FormItem>
 
 					<div className='grid grid-cols-2 gap-4'>

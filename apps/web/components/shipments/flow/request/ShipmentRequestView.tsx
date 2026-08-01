@@ -32,11 +32,7 @@ export function ShipmentRequestView({
 				hidePagination
 				stickyLastColumn={false}
 				toolbar={
-					<ShipmentRequestViewToolbar
-						shipment={shipment}
-						cargoCount={cargoItems.length}
-						onEdit={onEdit}
-					/>
+					<ShipmentRequestViewToolbar shipment={shipment} onEdit={onEdit} />
 				}
 			/>
 		</div>

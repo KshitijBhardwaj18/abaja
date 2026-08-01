@@ -20,8 +20,29 @@ export class MainRequisitionReadService {
 	async getRequisitions(query: RequisitionsQueryDto, userId: string) {
 		const where = await buildRequisitionAccessWhere(this.prisma, userId);
 
-		if (query.status) {
-			where.status = query.status;
+		if (query.status?.length) {
+			where.status = { in: query.status };
+		}
+
+		if (query.organisationId?.length) {
+			where.organisationId = { in: query.organisationId };
+		}
+
+		if (query.requesterId?.length) {
+			where.requestedById = { in: query.requesterId };
+		}
+
+		if (query.handlerId?.length) {
+			where.procurementHandlerId = { in: query.handlerId };
+		}
+
+		if (query.dateFrom || query.dateTo) {
+			where.createdAt = {
+				...(query.dateFrom && {
+					gte: new Date(`${query.dateFrom}T00:00:00.000Z`),
+				}),
+				...(query.dateTo && { lte: new Date(`${query.dateTo}T23:59:59.999Z`) }),
+			};
 		}
 
 		if (query.search) {
@@ -65,6 +86,17 @@ export class MainRequisitionReadService {
 					requestedBy: { select: { id: true, name: true, email: true } },
 					organisation: { select: { id: true, name: true, code: true } },
 					procurementHandler: { select: { id: true, name: true } },
+					purchaseOrders: {
+						select: {
+							id: true,
+							poNumber: true,
+							poDate: true,
+							totalAmount: true,
+							currency: true,
+							status: true,
+						},
+						orderBy: { poDate: 'desc' },
+					},
 				},
 				orderBy: { createdAt: 'desc' },
 			}),
@@ -72,6 +104,56 @@ export class MainRequisitionReadService {
 		]);
 
 		return { data: requisitions, totalCount, page, limit: pageSize };
+	}
+
+	/**
+	 * Options for the Organisation/Requester/Handler filter dropdowns - only
+	 * ever pulled from requisitions that actually exist (and that this user
+	 * can see, via the same access scope as the list itself), never the full
+	 * master-data tables. An org with zero requisitions, or a Requester/
+	 * Procurement Handler who's never raised or been assigned one, won't
+	 * show up - but the moment they do, they appear automatically since this
+	 * is computed fresh from live data, not a hardcoded list.
+	 */
+	async getFilterOptions(userId: string) {
+		const where = await buildRequisitionAccessWhere(this.prisma, userId);
+
+		const [organisations, requesters, handlers] = await Promise.all([
+			this.prisma.requisition.findMany({
+				where: { ...where, organisationId: { not: null } },
+				distinct: ['organisationId'],
+				select: {
+					organisation: { select: { id: true, name: true, code: true } },
+				},
+			}),
+			this.prisma.requisition.findMany({
+				where,
+				distinct: ['requestedById'],
+				select: { requestedBy: { select: { id: true, name: true } } },
+			}),
+			this.prisma.requisition.findMany({
+				where: { ...where, procurementHandlerId: { not: null } },
+				distinct: ['procurementHandlerId'],
+				select: {
+					procurementHandler: { select: { id: true, name: true } },
+				},
+			}),
+		]);
+
+		return {
+			organisations: organisations
+				.map((r) => r.organisation)
+				.filter((o): o is NonNullable<typeof o> => Boolean(o))
+				.sort((a, b) => a.name.localeCompare(b.name)),
+			requesters: requesters
+				.map((r) => r.requestedBy)
+				.filter((u): u is NonNullable<typeof u> => Boolean(u))
+				.sort((a, b) => a.name.localeCompare(b.name)),
+			handlers: handlers
+				.map((r) => r.procurementHandler)
+				.filter((u): u is NonNullable<typeof u> => Boolean(u))
+				.sort((a, b) => a.name.localeCompare(b.name)),
+		};
 	}
 
 	async getRequisitionById(id: string, userId: string) {
@@ -86,11 +168,16 @@ export class MainRequisitionReadService {
 						handler: { select: { id: true, name: true } },
 						cartonSpec: true,
 						boxSpec: true,
-						poline: {
+						// A cancelled PO's line item is kept as history, not deleted -
+						// only the non-cancelled one (at most one) counts as "the"
+						// active PO for this line from the caller's perspective.
+						polines: {
+							where: { purchaseOrder: { status: { not: 'CANCELLED' } } },
 							select: {
 								id: true,
 								purchaseOrder: { select: { status: true } },
 							},
+							take: 1,
 						},
 						rfqLineItem: {
 							select: {
@@ -136,7 +223,15 @@ export class MainRequisitionReadService {
 
 		await this.verifyCanOpen(requisition, userId);
 
-		return this.scopeLinesToHandler(requisition, userId);
+		const withPoline = {
+			...requisition,
+			lines: requisition.lines.map((line) => {
+				const { polines, ...rest } = line;
+				return { ...rest, poline: polines[0] ?? null };
+			}),
+		};
+
+		return this.scopeLinesToHandler(withPoline, userId);
 	}
 
 	/**
@@ -216,7 +311,7 @@ export class MainRequisitionReadService {
 			requestedById: string;
 			factoryManagerId: string | null;
 			procurementHandlerId: string | null;
-			lines: { handler: { id: string } | null }[];
+			lines: { handler: { id: string } | null; status: string }[];
 		},
 	>(requisition: T, userId: string): Promise<T> {
 		const isDefaultHandler = userId === requisition.procurementHandlerId;
@@ -244,6 +339,9 @@ export class MainRequisitionReadService {
 
 		return {
 			...requisition,
+			// A cancelled line still shows in its assigned handler's view (with
+			// status CANCELLED) - it's history, not gone, same principle as the
+			// Sourcing/Quote Comparison/PO tabs.
 			lines: requisition.lines.filter((line) => line.handler?.id === userId),
 		};
 	}
@@ -260,15 +358,40 @@ export class MainRequisitionReadService {
 
 	async getAuditLog(
 		requisitionId: string,
+		userId: string,
 		params?: { cursor?: string; limit?: number }
 	) {
 		const requisition = await this.prisma.requisition.findUnique({
 			where: { id: requisitionId },
-			select: { id: true },
+			select: {
+				id: true,
+				purchaseHeadId: true,
+				requestedById: true,
+				factoryManagerId: true,
+				procurementHandlerId: true,
+			},
 		});
 
 		if (!requisition) {
 			throw new NotFoundException('Requisition not found');
+		}
+
+		const isDirectlyInvolved = [
+			requisition.purchaseHeadId,
+			requisition.requestedById,
+			requisition.factoryManagerId,
+			requisition.procurementHandlerId,
+		].includes(userId);
+
+		if (!isDirectlyInvolved) {
+			const ownsLine = await this.prisma.requisitionLineItem.count({
+				where: { requisitionId, handlerId: userId },
+			});
+			if (ownsLine === 0) {
+				throw new ForbiddenException(
+					'You do not have access to this requisition'
+				);
+			}
 		}
 
 		const page = await this.auditLogs.list(

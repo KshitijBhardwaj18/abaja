@@ -52,6 +52,7 @@ export function InboxComponent() {
 	const dateTo = searchParams.get('to') || undefined;
 	const page = Math.max(1, Number(searchParams.get('page') || 1));
 	const urlSearch = searchParams.get('q') || '';
+	const requisitionId = searchParams.get('requisitionId') || undefined;
 
 	const setParams = (updates: Record<string, string | undefined>) => {
 		const next = new URLSearchParams(searchParams.toString());
@@ -85,6 +86,7 @@ export function InboxComponent() {
 		limit: LIMIT,
 		search: debouncedSearch.trim() || undefined,
 		tag: box === 'inbox' && tag !== 'ALL' ? tag : undefined,
+		requisitionId,
 		supplierIds: supplierIds.length ? supplierIds : undefined,
 		handlerIds: handlerIds.length ? handlerIds : undefined,
 		dateFrom: dateFrom ? dayStartISO(dateFrom) : undefined,
@@ -135,6 +137,20 @@ export function InboxComponent() {
 		<>
 			<PageHeader breadcrumbs={['Inbox']} />
 			<div className='flex flex-1 min-w-0 flex-col overflow-hidden'>
+				{requisitionId && (
+					<div className='flex items-center gap-2 px-4 pt-2.5'>
+						<span className='inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground'>
+							Filtered to this requisition
+							<button
+								type='button'
+								onClick={() => setParams({ requisitionId: undefined })}
+								className='text-muted-foreground hover:text-foreground'
+							>
+								×
+							</button>
+						</span>
+					</div>
+				)}
 				<div className='flex items-center gap-3 px-4 py-2.5'>
 					<div className='flex items-center rounded-lg bg-muted p-0.5'>
 						<SegButton

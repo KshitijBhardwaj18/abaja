@@ -21,7 +21,7 @@ export function PoTermsSection({ form }: PoTermsSectionProps) {
 	const letterheadOrganisationId = form.watch('letterheadOrganisationId');
 
 	// Footer and stamp always come from the same organisation as the
-	// letterhead — no separate selection, just a preview of what will be
+	// letterhead - no separate selection, just a preview of what will be
 	// used on the PDF.
 	const { data: organisations = [] } = useAllOrganisationsQuery();
 	const letterheadOrg = useMemo(
@@ -71,15 +71,15 @@ export function PoTermsSection({ form }: PoTermsSectionProps) {
 
 	return (
 		<div className='space-y-6'>
-			{/* Terms & Conditions */}
+			{/* Notes */}
 			<div className='space-y-3'>
 				<p className='text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
-					Terms & Conditions
+					Notes
 				</p>
 
 				<Card className='rounded-2xl p-4 gap-0 shadow-none'>
 					<div className='flex items-center justify-between mb-3'>
-						<p className='text-sm font-semibold'>Terms</p>
+						<p className='text-sm font-semibold'>Notes</p>
 						<span className='text-xs text-muted-foreground'>
 							{terms.length} line{terms.length !== 1 ? 's' : ''}
 						</span>
@@ -94,7 +94,7 @@ export function PoTermsSection({ form }: PoTermsSectionProps) {
 								<Textarea
 									value={term}
 									onChange={(e) => updateTerm(i, e.target.value)}
-									placeholder='Enter term...'
+									placeholder='Enter note...'
 									className='min-h-[60px] flex-1'
 								/>
 								<Button
@@ -118,7 +118,7 @@ export function PoTermsSection({ form }: PoTermsSectionProps) {
 						className='mt-3 w-fit'
 					>
 						<Plus className='size-4' />
-						Add term
+						Add note
 					</Button>
 				</Card>
 			</div>

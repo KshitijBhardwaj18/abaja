@@ -8,16 +8,20 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
+import { BillingModule } from './billing/billing.module';
 import { BoxLabelsModule } from './box-labels/box-labels.module';
 import { CartonsModule } from './cartons/cartons.module';
+import { CashPurchasesModule } from './cash-purchases/cash-purchases.module';
 import { CategoriesModule } from './categories/categories.module';
 import { authStaff, authSupplier } from './common/auth';
 import { PortalAuthGuard } from './common/guards/portal-auth.guard';
 import { ContainerTypesModule } from './container-types/container-types.module';
 import { CurrencyModule } from './currency/currency.module';
+import { DailyContractsModule } from './daily-contracts/daily-contracts.module';
 import { DesignationModule } from './designation/designation.module';
 import { DocumentTypesModule } from './document-types/document-types.module';
 import { DocumentsModule } from './documents/documents.module';
+import { EmailAgentModule } from './email-agent/email-agent.module';
 import { FreightPoModule } from './freight-po/freight-po.module';
 import { FreightRfqModule } from './freight-rfq/freight-rfq.module';
 import { ImportDocumentsModule } from './import-documents/import-documents.module';
@@ -33,11 +37,13 @@ import { RequisitionModule } from './requisition/requisition.module';
 import { RfqModule } from './rfq/rfq.module';
 import { ShipmentsModule } from './shipments/shipments.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
+import { TrackingModule } from './tracking/tracking.module';
 import { UomModule } from './uom/uom.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
 	imports: [
+		EmailAgentModule,
 		EventEmitterModule.forRoot(),
 		LoggerModule.forRoot({
 			forRoutes: [{ method: RequestMethod.ALL, path: '*splat' }],
@@ -98,10 +104,14 @@ import { UsersModule } from './users/users.module';
 		AirlinesModule,
 		BoxLabelsModule,
 		CartonsModule,
+		CashPurchasesModule,
 		ShipmentsModule,
 		FreightRfqModule,
 		FreightPoModule,
 		DocumentsModule,
+		DailyContractsModule,
+		TrackingModule,
+		BillingModule,
 	],
 	controllers: [AppController],
 	providers: [AppService, { provide: APP_GUARD, useClass: PortalAuthGuard }],

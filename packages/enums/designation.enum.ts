@@ -6,6 +6,7 @@ export enum DesignationNameEnum {
 	SUPPLIER = 'SUPPLIER',
 	QA_QC_DEPARTMENT = 'QA_QC_DEPARTMENT',
 	FINANCE_ACCOUNTS = 'FINANCE_ACCOUNTS',
+	OPERATIONS = 'OPERATIONS',
 }
 
 export const DESIGNATION_NAME_LABELS: Record<DesignationNameEnum, string> = {
@@ -16,6 +17,7 @@ export const DESIGNATION_NAME_LABELS: Record<DesignationNameEnum, string> = {
 	[DesignationNameEnum.SUPPLIER]: 'Supplier',
 	[DesignationNameEnum.QA_QC_DEPARTMENT]: 'QA / QC Department',
 	[DesignationNameEnum.FINANCE_ACCOUNTS]: 'Finance / Accounts',
+	[DesignationNameEnum.OPERATIONS]: 'Operations',
 };
 
 export enum DesignationLevelEnum {

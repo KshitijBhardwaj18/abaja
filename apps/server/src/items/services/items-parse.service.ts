@@ -1,5 +1,8 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { ITEMS_IMPORT_HEADERS, SERVICES_IMPORT_HEADERS } from '@repo/constants';
+import {
+	ITEMS_REQUIRED_IMPORT_HEADERS,
+	SERVICES_REQUIRED_IMPORT_HEADERS,
+} from '@repo/constants';
 import type { ItemType as ItemTypeValue } from '@repo/db';
 import { ItemTypeEnum } from '@repo/enums';
 import type { ParsedItemRow, ParsedItemsOutput, RawItemRow } from '@repo/types';
@@ -40,8 +43,8 @@ export class ItemsParseService {
 		const rows = this.readSheet<RawItemRow>(buffer);
 		const requiredHeaders =
 			type === ItemTypeEnum.ITEM
-				? ITEMS_IMPORT_HEADERS
-				: SERVICES_IMPORT_HEADERS;
+				? ITEMS_REQUIRED_IMPORT_HEADERS
+				: SERVICES_REQUIRED_IMPORT_HEADERS;
 		this.validateHeaders(rows[0], requiredHeaders as unknown as string[]);
 
 		const parsed: ParsedItemRow[] = [];
@@ -74,7 +77,20 @@ export class ItemsParseService {
 				continue;
 			}
 
+			const code =
+				row.Code && typeof row.Code === 'string' && row.Code.trim() !== ''
+					? row.Code.trim()
+					: undefined;
+
+			const siteCodes =
+				row.Sites && typeof row.Sites === 'string'
+					? row.Sites.split(',')
+							.map((s) => s.trim())
+							.filter(Boolean)
+					: undefined;
+
 			parsed.push({
+				code,
 				name: name.trim(),
 				categoryCode: categoryCode.trim(),
 				uom: type === ItemTypeEnum.ITEM ? uom : undefined,
@@ -91,6 +107,7 @@ export class ItemsParseService {
 					typeof row.Status === 'string' &&
 					row.Status.trim().toUpperCase() === 'INACTIVE'
 				),
+				siteCodes,
 			});
 		}
 

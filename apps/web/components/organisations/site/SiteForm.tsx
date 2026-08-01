@@ -19,12 +19,14 @@ import {
 	FormMessage,
 } from '@repo/ui/components/form';
 import { Input } from '@repo/ui/components/input';
+import { MultiSelect } from '@repo/ui/components/multi-select';
 import { Switch } from '@repo/ui/components/switch';
 import { MapPin } from 'lucide-react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import RequiredStar from '@/components/general/RequiredStar';
-import SearchableSelect from '@/components/general/SearchableSelect';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import { useAllOrganisationsQuery } from '@/queries';
 
 interface SiteFormProps {
@@ -56,8 +58,9 @@ export function SiteForm({
 	const form = useForm<CreateSiteInput>({
 		resolver: zodResolver(CreateSiteSchema),
 		defaultValues: {
-			organisationId: site?.organisationId ?? '',
+			organisationIds: site?.organisations?.map((o) => o.organisationId) ?? [],
 			name: site?.name ?? '',
+			code: site?.code ?? '',
 			isActive: site?.isActive ?? true,
 		},
 	});
@@ -71,8 +74,9 @@ export function SiteForm({
 	useEffect(() => {
 		if (site) {
 			form.reset({
-				organisationId: site.organisationId,
+				organisationIds: site.organisations?.map((o) => o.organisationId) ?? [],
 				name: site.name,
+				code: site.code,
 				isActive: site.isActive,
 			});
 		}
@@ -83,7 +87,9 @@ export function SiteForm({
 			if (isEditMode) {
 				onSubmit({
 					name: data.name,
+					code: data.code,
 					isActive: data.isActive,
+					organisationIds: data.organisationIds,
 				} satisfies UpdateSiteInput);
 			} else {
 				onSubmit(data);
@@ -92,13 +98,12 @@ export function SiteForm({
 		[isEditMode, onSubmit]
 	);
 
+	const handleSubmit = useSubmitWithErrorFocus(form, handleFormSubmit);
+
 	return (
 		<Form {...form}>
-			<form
-				id='site-form'
-				onSubmit={form.handleSubmit(handleFormSubmit)}
-				className='space-y-6'
-			>
+			<UnsavedChangesGuard when={form.formState.isDirty} />
+			<form id='site-form' onSubmit={handleSubmit} className='space-y-6'>
 				<Card className='overflow-hidden shadow-none px-0 pt-0'>
 					<CardHeader className='border-b border-border bg-muted px-5 py-3!'>
 						<CardTitle className='flex items-center gap-2 text-base'>
@@ -108,17 +113,26 @@ export function SiteForm({
 					</CardHeader>
 					<CardContent className='space-y-6 pt-0'>
 						<div className='grid grid-cols-3 gap-4 items-start'>
-							<div className='space-y-2'>
-								<FormLabel>Code</FormLabel>
-								<Input
-									value={isEditMode ? (site?.code ?? '') : ''}
-									disabled
-									placeholder='Auto-generated'
-								/>
-								<p className='text-xs text-muted-foreground'>
-									Auto-generated from org & name
-								</p>
-							</div>
+							<FormField
+								control={form.control}
+								name='code'
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Code</FormLabel>
+										<FormControl>
+											<Input
+												{...field}
+												value={field.value ?? ''}
+												placeholder='Leave blank to auto generate'
+											/>
+										</FormControl>
+										<p className='text-xs text-muted-foreground'>
+											Auto-generated from site name if left blank.
+										</p>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
 
 							<FormField
 								control={form.control}
@@ -141,22 +155,26 @@ export function SiteForm({
 
 							<FormField
 								control={form.control}
-								name='organisationId'
+								name='organisationIds'
 								render={({ field }) => (
 									<FormItem>
 										<FormLabel>
-											Org <RequiredStar />
+											Organisations <RequiredStar />
 										</FormLabel>
 										<FormControl>
-											<SearchableSelect
+											<MultiSelect
 												options={orgOptions}
-												value={field.value}
-												onChange={field.onChange}
-												placeholder='Select...'
-												searchPlaceholder='Search organisations...'
-												emptyMessage='No organisations found.'
-												isLoading={isOrgsLoading}
-												disabled={isEditMode}
+												onValueChange={field.onChange}
+												defaultValue={field.value ?? []}
+												placeholder={
+													isOrgsLoading
+														? 'Loading organisations...'
+														: 'Select organisations'
+												}
+												className='w-full dark:bg-input/30'
+												compact
+												maxCount={1}
+												modalPopover
 											/>
 										</FormControl>
 										<FormMessage />

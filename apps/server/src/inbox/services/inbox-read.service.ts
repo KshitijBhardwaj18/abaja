@@ -533,8 +533,15 @@ export class InboxReadService {
 		if (query.supplierIds?.length) {
 			matched.supplierId = { in: query.supplierIds };
 		}
+		const rfqFilter: Prisma.RfqWhereInput = {};
 		if (query.handlerIds?.length) {
-			matched.rfq = { contactPersonId: { in: query.handlerIds } };
+			rfqFilter.contactPersonId = { in: query.handlerIds };
+		}
+		if (query.requisitionId) {
+			rfqFilter.requisitionId = query.requisitionId;
+		}
+		if (Object.keys(rfqFilter).length > 0) {
+			matched.rfq = rfqFilter;
 		}
 		return Object.keys(matched).length > 0 ? matched : null;
 	}

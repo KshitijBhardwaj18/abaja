@@ -59,6 +59,10 @@ export function OrganisationsComponent({
 		onSelectedIdsChange?.(Object.keys(next).filter((k) => next[k]));
 	};
 
+	const handleView = (id: string) => {
+		router.push(`/master-data/organisations/view/${id}`);
+	};
+
 	const handleEdit = (id: string) => {
 		router.push(`/master-data/organisations/edit/${id}`);
 	};
@@ -108,6 +112,7 @@ export function OrganisationsComponent({
 					pageSize={pageSize}
 					onPageChange={setPage}
 					onPageSizeChange={setPageSize}
+					onView={handleView}
 					onEdit={handleEdit}
 					onDelete={(id) => setDeleteId(id)}
 					rowSelection={rowSelection}

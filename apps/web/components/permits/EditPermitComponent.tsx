@@ -9,6 +9,7 @@ import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useDeletePermitAttachmentMutation,
 	usePermitByIdQuery,
@@ -45,6 +46,7 @@ export function EditPermitComponent({ id }: EditPermitComponentProps) {
 							);
 						}
 					}
+					allowNextNavigation();
 					router.push('/master-data/permits');
 				},
 			}
@@ -84,6 +86,7 @@ export function EditPermitComponent({ id }: EditPermitComponentProps) {
 			<PageHeader breadcrumbs={['Master Data', 'Permits', 'Edit Permit']} />
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title='Edit permit'
 					subtitle='Import permit / duty exemption held per importer and HS code.'
 					actions={

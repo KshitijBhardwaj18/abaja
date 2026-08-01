@@ -49,8 +49,16 @@ export class EmailWatcherService {
 
 			let queued = 0;
 			for (const message of messages) {
-				if (await this.persistAndEnqueue(message)) {
-					queued += 1;
+				try {
+					if (await this.persistAndEnqueue(message)) {
+						queued += 1;
+					}
+				} catch (error: unknown) {
+					const detail = error instanceof Error ? error.message : String(error);
+					const sender = message.from?.emailAddress?.address ?? 'unknown';
+					this.logger.error(
+						`Poll: failed to process message ${message.id} from ${sender}: ${detail}`
+					);
 				}
 			}
 
@@ -88,6 +96,10 @@ export class EmailWatcherService {
 			where: { outlookMessageId: message.id },
 		});
 		if (existing) {
+			if (existing.processingStatus === InboundEmailStatus.QUEUED) {
+				await this.sqs.enqueueInbound(existing.id);
+				return true;
+			}
 			return false;
 		}
 

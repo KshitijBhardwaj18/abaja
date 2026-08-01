@@ -28,8 +28,11 @@ import { useForm } from 'react-hook-form';
 import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import RequiredStar from '@/components/general/RequiredStar';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useCreateCategoryMutation,
 	useUpdateCategoryMutation,
@@ -73,15 +76,19 @@ export function CategoryFormPage({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreateCategoryInput) => {
-		const redirect = () => router.push('/master-data/categories');
-
+	const onSubmit = (data: CreateCategoryInput) => {
+		const redirect = () => {
+			allowNextNavigation();
+			router.push('/master-data/categories');
+		};
 		if (isEditMode && category) {
 			updateMutation.mutate({ id: category.id, data }, { onSuccess: redirect });
 		} else {
 			createMutation.mutate(data, { onSuccess: redirect });
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	const triggerSubmit = () => {
 		(
@@ -98,6 +105,7 @@ export function CategoryFormPage({
 			/>
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={mode === 'create' ? 'Add category' : 'Edit category'}
 					subtitle={
 						mode === 'create'
@@ -122,9 +130,10 @@ export function CategoryFormPage({
 					</div>
 				) : (
 					<Form {...form}>
+						<UnsavedChangesGuard when={form.formState.isDirty} />
 						<form
 							id='category-form'
-							onSubmit={form.handleSubmit(handleSubmit)}
+							onSubmit={handleSubmit}
 							className='space-y-6'
 						>
 							<Card className='overflow-hidden shadow-none px-0 pt-0'>
@@ -152,7 +161,6 @@ export function CategoryFormPage({
 															}
 															placeholder='e.g. RAW, PKG, CHEM'
 															className='uppercase'
-															disabled={isEditMode}
 														/>
 													</FormControl>
 													<FormMessage />
@@ -225,7 +233,11 @@ export function CategoryFormPage({
 											render={({ field }) => (
 												<FormItem className='col-span-1 flex items-center justify-between mt-1'>
 													<div>
-														<FormLabel>Enable Carton Master</FormLabel>
+														<FormLabel>Show carton spec fields</FormLabel>
+														<p className='text-[11px] text-muted-foreground'>
+															Requisition lines in this category will capture
+															carton packaging details.
+														</p>
 													</div>
 													<FormControl>
 														<Switch
@@ -243,7 +255,11 @@ export function CategoryFormPage({
 											render={({ field }) => (
 												<FormItem className='col-span-1 flex items-center justify-between mt-1'>
 													<div>
-														<FormLabel>Enable Box Master</FormLabel>
+														<FormLabel>Show box spec fields</FormLabel>
+														<p className='text-[11px] text-muted-foreground'>
+															Requisition lines in this category will capture
+															box packaging details.
+														</p>
 													</div>
 													<FormControl>
 														<Switch

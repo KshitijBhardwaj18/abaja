@@ -39,9 +39,12 @@ export class UsersController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all active users' })
-	@RequirePermissions(PERMISSIONS.USERS_VIEW)
-	async getAllUsers(@Query() query: AllUsersQueryDto) {
-		return this.usersService.getAllUsers(query);
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
+	async getAllUsers(
+		@Query() query: AllUsersQueryDto,
+		@Session() session: UserSession
+	) {
+		return this.usersService.getAllUsers(query, session.user.id);
 	}
 
 	@Post()

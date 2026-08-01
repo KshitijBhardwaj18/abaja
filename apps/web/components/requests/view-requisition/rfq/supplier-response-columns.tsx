@@ -4,62 +4,99 @@ import type {
 	RfqSupplierStatus,
 	RfqSupplierType,
 } from '@repo/types';
-import { Button } from '@repo/ui/components/button';
+import { Checkbox } from '@repo/ui/components/checkbox';
 import { formatDateTime } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Check, Pencil } from 'lucide-react';
+import { StatusPill } from '@/components/shared/status-pill';
 import { RFQ_SUPPLIER_STATUS_CONFIG } from '../../rfq-status-config';
 
-export type SupplierAwardStatus =
-	| AwardedStatusEnum.PENDING
-	| AwardedStatusEnum.APPROVED
-	| AwardedStatusEnum.REJECTED;
+// One row per (supplier, item) pair - a supplier quoting on multiple items
+// gets one row per item, since each item can be in a completely different
+// state (one awarded, one cancelled, one still invited) that a single
+// blanket per-supplier row would otherwise hide.
+export type SupplierResponseRow = {
+	rowId: string;
+	supplier: RfqSupplierType;
+	item: RfqLineItemType;
+};
 
-/**
- * Derive per-supplier award status from line items.
- * rewardedSupplierId → RfqSupplier.id.
- * Priority: APPROVED wins over any other status.
- */
-export function buildAwardMap(
-	lineItems: RfqLineItemType[]
-): Map<string, SupplierAwardStatus> {
-	const map = new Map<string, SupplierAwardStatus>();
-	for (const line of lineItems) {
-		if (!line.rewardedSupplierId) continue;
-		if (
-			line.awardedStatus !== AwardedStatusEnum.PENDING &&
-			line.awardedStatus !== AwardedStatusEnum.APPROVED
-		)
-			continue;
-		const status = line.awardedStatus as SupplierAwardStatus;
-		const existing = map.get(line.rewardedSupplierId);
-		if (
-			!existing ||
-			(status === AwardedStatusEnum.APPROVED &&
-				existing !== AwardedStatusEnum.APPROVED)
-		) {
-			map.set(line.rewardedSupplierId, status);
+// A reminder is only useful while a supplier hasn't quoted yet - once
+// they're "Quote in" (or the item is cancelled/awarded), sending one more
+// doesn't do anything.
+export function isSupplierRowReminderable(row: SupplierResponseRow): boolean {
+	const { supplier, item } = row;
+	if (item.item.status === 'CANCELLED') return false;
+	const isAwardedForThisItem =
+		item.rewardedSupplierId === supplier.id &&
+		item.awardedStatus === AwardedStatusEnum.APPROVED;
+	if (isAwardedForThisItem) return false;
+	const si = supplier.rfqSupplierItems.find((i) => i.rfqLineId === item.id);
+	const isQuoted = si?.unitPrice != null && Number(si.unitPrice) > 0;
+	return !isQuoted;
+}
+
+export function buildSupplierResponseRows(
+	suppliers: RfqSupplierType[],
+	visibleLineItemsById: Map<string, RfqLineItemType>
+): SupplierResponseRow[] {
+	const rows: SupplierResponseRow[] = [];
+	for (const supplier of suppliers) {
+		for (const si of supplier.rfqSupplierItems) {
+			const item = visibleLineItemsById.get(si.rfqLineId);
+			if (!item) continue;
+			rows.push({
+				rowId: `${supplier.id}-${item.id}`,
+				supplier,
+				item,
+			});
 		}
 	}
-	return map;
+	return rows;
 }
 
 /**
- * Column definitions are stable — they close over `onLogQuote` and `awardMap`.
- * Recompute only when awardMap or onLogQuote changes (via useMemo in parent).
+ * Column definitions are stable - read-only tracking, quote editing happens
+ * inline on the Quote Comparison tab.
  */
-export function getSupplierResponseColumns(
-	onLogQuote: (rfqSupplier: RfqSupplierType) => void,
-	awardMap: Map<string, SupplierAwardStatus>,
-	lineItems: RfqLineItemType[],
-	isReadOnly = false
-): ColumnDef<RfqSupplierType>[] {
+export function getSupplierResponseColumns(): ColumnDef<SupplierResponseRow>[] {
 	return [
+		{
+			id: 'select',
+			size: 30,
+			header: ({ table }) => (
+				<Checkbox
+					checked={table.getIsAllPageRowsSelected()}
+					onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+					aria-label='Select all'
+				/>
+			),
+			cell: ({ row }) => (
+				<Checkbox
+					checked={row.getIsSelected()}
+					onCheckedChange={(value) => row.toggleSelected(!!value)}
+					disabled={!row.getCanSelect()}
+					aria-label='Select row'
+				/>
+			),
+			enableSorting: false,
+			enableHiding: false,
+		},
 		{
 			id: 'supplier',
 			header: 'Supplier',
 			cell: ({ row }) => (
-				<p className='text-sm font-semibold'>{row.original.supplier.name}</p>
+				<p className='text-sm font-semibold'>
+					{row.original.supplier.supplier.name}
+				</p>
+			),
+		},
+		{
+			id: 'item',
+			header: 'Item',
+			cell: ({ row }) => (
+				<p className='text-sm text-muted-foreground truncate max-w-[200px]'>
+					{row.original.item.item.itemName}
+				</p>
 			),
 		},
 		{
@@ -67,54 +104,52 @@ export function getSupplierResponseColumns(
 			header: 'Status',
 			size: 140,
 			cell: ({ row }) => {
-				const awardStatus = awardMap.get(row.original.id);
+				const { supplier, item } = row.original;
 
-				if (awardStatus === 'APPROVED') {
+				if (item.item.status === 'CANCELLED') {
 					return (
-						<div className='flex items-center gap-1.5'>
-							<span className='inline-block size-2 rounded-full bg-green-500' />
-							<span className='text-sm font-medium text-green-700'>
-								Awarded
-							</span>
-						</div>
+						<span className='inline-flex items-center gap-1.5 rounded-full bg-red-100 px-2.5 py-1 text-sm font-medium text-red-700 dark:bg-red-500/10 dark:text-red-400'>
+							<span className='inline-block size-1.5 rounded-full bg-red-500' />
+							Cancelled
+						</span>
 					);
 				}
 
-				if (awardStatus === 'PENDING') {
+				const isAwardedForThisItem =
+					item.rewardedSupplierId === supplier.id &&
+					item.awardedStatus === AwardedStatusEnum.APPROVED;
+
+				if (isAwardedForThisItem) {
 					return (
-						<div className='flex items-center gap-1.5'>
-							<span className='inline-block size-2 rounded-full bg-amber-400' />
-							<span className='text-sm text-amber-700'>Awaiting PH</span>
-						</div>
+						<span className='inline-flex items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-1 text-sm font-medium text-green-700 dark:bg-green-500/10 dark:text-green-400'>
+							<span className='inline-block size-1.5 rounded-full bg-green-500' />
+							Awarded
+						</span>
 					);
 				}
 
-				const status =
-					RFQ_SUPPLIER_STATUS_CONFIG[
-						(row.original.selectionStatus ?? 'INVITED') as RfqSupplierStatus
-					] ?? RFQ_SUPPLIER_STATUS_CONFIG.INVITED;
-				return (
-					<div className='flex items-center gap-1.5'>
-						<span
-							className={`inline-block size-2 rounded-full ${status.color}`}
-						/>
-						<span className='text-sm'>{status.label}</span>
-					</div>
+				const si = supplier.rfqSupplierItems.find(
+					(i) => i.rfqLineId === item.id
 				);
-			},
-		},
-		{
-			id: 'responded',
-			header: 'Responded',
-			size: 110,
-			cell: ({ row }) => {
-				const quoted = row.original.rfqSupplierItems.filter(
-					(i) => i.unitPrice != null && Number(i.unitPrice) > 0
-				).length;
+				const isQuoted = si?.unitPrice != null && Number(si.unitPrice) > 0;
+				const effectiveStatus: RfqSupplierStatus =
+					supplier.selectionStatus === 'DECLINED' ||
+					supplier.selectionStatus === 'LOCKED' ||
+					supplier.selectionStatus === 'QUOTE_DRAFTED'
+						? supplier.selectionStatus
+						: isQuoted
+							? 'RESPONDED'
+							: 'INVITED';
+				const status =
+					RFQ_SUPPLIER_STATUS_CONFIG[effectiveStatus] ??
+					RFQ_SUPPLIER_STATUS_CONFIG.INVITED;
 				return (
-					<span className='text-sm tabular-nums'>
-						{quoted}/{row.original.rfqSupplierItems.length}
-					</span>
+					<StatusPill
+						label={status.label}
+						dot={status.color}
+						bg={status.bg}
+						border={status.border}
+					/>
 				);
 			},
 		},
@@ -123,57 +158,43 @@ export function getSupplierResponseColumns(
 			header: 'Last activity',
 			size: 160,
 			cell: ({ row }) => {
-				const ts =
-					row.original.respondedAt ??
-					row.original.updatedAt ??
-					row.original.createdAt;
+				const s = row.original.supplier;
+				const ts = s.respondedAt ?? s.updatedAt ?? s.createdAt;
 				return (
 					<span className='text-sm text-muted-foreground'>
-						{ts ? formatDateTime(ts) : '—'}
+						{ts ? formatDateTime(ts) : '-'}
 					</span>
 				);
 			},
 		},
 		{
-			id: 'actions',
-			header: 'Actions',
-			size: 120,
+			id: 'lastReminderSent',
+			header: 'Last reminder sent',
+			size: 180,
 			cell: ({ row }) => {
-				const supplierId = row.original.id;
-				const supplierLineIds = new Set(
-					row.original.rfqSupplierItems.map((si) => si.rfqLineId)
-				);
-				const supplierLines = lineItems.filter((l) =>
-					supplierLineIds.has(l.id)
-				);
-				const allApproved =
-					supplierLines.length > 0 &&
-					supplierLines.every(
-						(l) =>
-							l.rewardedSupplierId === supplierId &&
-							l.awardedStatus === AwardedStatusEnum.APPROVED
-					);
-
-				if (allApproved) {
+				const { supplier, item } = row.original;
+				if (item.item.status === 'CANCELLED') {
 					return (
-						<span className='inline-flex items-center gap-1 text-xs font-semibold text-green-700'>
-							<Check className='size-3.5' /> Awarded
+						<span className='text-sm text-muted-foreground/60'>
+							Not needed — cancelled
 						</span>
 					);
 				}
-
-				const hasQuote = row.original.selectionStatus === 'RESPONDED';
-				if (isReadOnly) return null;
+				const isAwardedForThisItem =
+					item.rewardedSupplierId === supplier.id &&
+					item.awardedStatus === AwardedStatusEnum.APPROVED;
+				if (isAwardedForThisItem) {
+					return (
+						<span className='text-sm text-muted-foreground/60'>
+							Not needed — awarded
+						</span>
+					);
+				}
+				const sentAt = supplier.lastReminderSentAt;
 				return (
-					<Button
-						variant='ghost'
-						size='sm'
-						className='h-7 gap-1.5 text-muted-foreground'
-						onClick={() => onLogQuote(row.original)}
-					>
-						<Pencil className='size-3.5' />
-						{hasQuote ? 'Edit quote' : 'Log quote'}
-					</Button>
+					<span className='text-sm text-muted-foreground'>
+						{sentAt ? formatDateTime(sentAt) : 'Not sent'}
+					</span>
 				);
 			},
 		},

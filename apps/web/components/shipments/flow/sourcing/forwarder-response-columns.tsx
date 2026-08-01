@@ -1,6 +1,7 @@
 'use client';
 
 import { DEFAULT_CURRENCY } from '@repo/constants';
+import { FreightRequestSupplierStatusEnum } from '@repo/enums/dist';
 import type { FreightRfqSupplierType } from '@repo/types';
 import { Checkbox } from '@repo/ui/components/checkbox';
 import { formatDateTime } from '@repo/utils';
@@ -24,11 +25,18 @@ export function getForwarderResponseColumns(
 			cell: ({ row }) => {
 				const isAwarded =
 					!!awardedSupplierId && awardedSupplierId === row.original.id;
+
+				const shouldSelect =
+					row.original.selectionStatus ===
+						FreightRequestSupplierStatusEnum.INVITED ||
+					row.original.selectionStatus ===
+						FreightRequestSupplierStatusEnum.QUOTE_DRAFTED;
+
 				return (
 					<Checkbox
 						checked={row.getIsSelected()}
 						onCheckedChange={(value) => row.toggleSelected(!!value)}
-						disabled={isAwarded}
+						disabled={isAwarded || !shouldSelect}
 						aria-label='Select row'
 					/>
 				);
@@ -62,7 +70,7 @@ export function getForwarderResponseColumns(
 				<span className='text-sm tabular-nums'>
 					{row.original.transitDays != null
 						? `${row.original.transitDays} days`
-						: '—'}
+						: '-'}
 				</span>
 			),
 		},
@@ -71,9 +79,9 @@ export function getForwarderResponseColumns(
 			header: `Total (${DEFAULT_CURRENCY})`,
 			size: 130,
 			cell: ({ row }) => {
-				const total = row.original.quotedTotal;
+				const total = row.original.landedCost;
 				if (total == null) {
-					return <span className='text-sm text-muted-foreground'>—</span>;
+					return <span className='text-sm text-muted-foreground'>-</span>;
 				}
 				return (
 					<span className='text-sm font-medium tabular-nums'>

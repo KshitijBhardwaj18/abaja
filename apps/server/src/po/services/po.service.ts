@@ -5,10 +5,20 @@ import {
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
-import { type POStatus, Prisma, RequisitionStatus } from '@repo/db';
-import { DesignationNameEnum } from '@repo/enums';
+import {
+	AuditLogCategory,
+	type POStatus,
+	Prisma,
+	RequisitionStatus,
+} from '@repo/db';
+import { DesignationNameEnum, PoAuditActivity } from '@repo/enums';
+import type { AuditFieldChange } from '@repo/types';
+import { AuditEmitter } from 'src/audit-logs/audit-emitter.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { resolveHandlerScope } from 'src/requisition/utils/resolve-handler-scope';
 import { UpdatePoDto } from '../dto/update-po.dto';
+import { formatSupplierAddress } from '../utils/format-supplier-address';
+import { buildPoAccessWhere } from '../utils/po-access-where';
 
 // A PO can only be created once Purchase Head has approved and the
 // requisition has moved into sourcing — mirrors the frontend PO tab lock.
@@ -21,7 +31,27 @@ const PO_ELIGIBLE_STATUSES: RequisitionStatus[] = [
 
 @Injectable()
 export class PoService {
-	constructor(private readonly prisma: PrismaService) {}
+	constructor(
+		private readonly prisma: PrismaService,
+		private readonly auditEmitter: AuditEmitter
+	) {}
+
+	private emitAudit(params: {
+		requestId: string;
+		actorId: string;
+		activity: PoAuditActivity;
+		changes?: AuditFieldChange[];
+		description?: string;
+	}) {
+		this.auditEmitter.emit({
+			entity: AuditLogCategory.REQUEST,
+			activity: params.activity,
+			requestId: params.requestId,
+			performedByUserId: params.actorId,
+			meta: params.changes,
+			description: params.description,
+		});
+	}
 
 	/**
 	 * A Procurement Handler can only create a PO for line items assigned to
@@ -76,7 +106,7 @@ export class PoService {
 	 * PO mutation (update, submit, resubmit, send, cancel), not just creation,
 	 * so a handler can't manage a PO for lines they were never assigned to.
 	 */
-	private async verifyCanManagePo(poId: string, userId: string) {
+	async verifyCanManagePo(poId: string, userId: string) {
 		const po = await this.prisma.purchaseOrder.findUnique({
 			where: { id: poId },
 			select: {
@@ -111,9 +141,19 @@ export class PoService {
 		};
 	}
 
-	async getPosForShipmentsPage() {
+	async getPosForShipmentsPage(userId: string) {
+		const accessWhere = await buildPoAccessWhere(this.prisma, userId);
 		return this.prisma.purchaseOrder.findMany({
-			where: { freightRequests: null },
+			where: {
+				AND: [
+					{ freightRequests: null },
+					// A PO just needs to exist to start arranging freight for it -
+					// not specifically be sent to the supplier yet. Only a cancelled
+					// PO (nothing left to ship) is excluded.
+					{ status: { not: 'CANCELLED' } },
+					accessWhere,
+				],
+			},
 			select: {
 				id: true,
 				poNumber: true,
@@ -144,11 +184,79 @@ export class PoService {
 		});
 	}
 
-	async getAwardedSuppliers(requestId: string) {
+	// Unlike the shipments page's list, invoicing doesn't care whether
+	// freight has been arranged yet - a PO is typically only ready to
+	// invoice *after* it's shipped, which is exactly what the shipments-page
+	// filter (freightRequests: null) excludes, so that list can't be reused
+	// here.
+	async getPosForBilling(userId: string) {
+		const accessWhere = await buildPoAccessWhere(this.prisma, userId);
+		return this.prisma.purchaseOrder.findMany({
+			where: {
+				AND: [{ status: { not: 'CANCELLED' } }, accessWhere],
+			},
+			select: {
+				id: true,
+				poNumber: true,
+				toSupplier: true,
+				deliveryTo: true,
+				requisitionNumber: true,
+				requisition: {
+					select: {
+						organisationId: true,
+						organisation: {
+							select: { id: true, name: true, code: true, address: true },
+						},
+					},
+				},
+				polines: {
+					orderBy: { srNo: 'asc' },
+					select: {
+						id: true,
+						productName: true,
+						hsCode: true,
+						quantity: true,
+						srNo: true,
+						requisitionLine: { select: { uom: true } },
+					},
+				},
+			},
+			orderBy: { createdAt: 'desc' },
+		});
+	}
+
+	async getAwardedSuppliers(requestId: string, userId: string) {
+		const requisition = await this.prisma.requisition.findUnique({
+			where: { id: requestId },
+			select: {
+				purchaseHeadId: true,
+				requestedById: true,
+				factoryManagerId: true,
+				procurementHandlerId: true,
+			},
+		});
+		if (!requisition) {
+			throw new NotFoundException('Requisition not found');
+		}
+
+		const scopedToHandlerId = await resolveHandlerScope(
+			this.prisma,
+			requisition,
+			userId
+		);
+
 		const rfqSuppliers = await this.prisma.rfqSupplier.findMany({
 			where: {
 				rfq: { requisitionId: requestId },
-				rewardedSupplier: { some: { awardedStatus: 'APPROVED' } },
+				rewardedSupplier: {
+					some: {
+						awardedStatus: 'APPROVED',
+						item: {
+							purchaseType: 'IMPORT',
+							...(scopedToHandlerId ? { handlerId: scopedToHandlerId } : {}),
+						},
+					},
+				},
 			},
 			select: {
 				id: true,
@@ -167,12 +275,18 @@ export class PoService {
 		supplierId: string,
 		userId: string
 	) {
-		return this.prisma.$transaction(async (tx) => {
+		const result = await this.prisma.$transaction(async (tx) => {
 			const rfqSupplier = await tx.rfqSupplier.findUnique({
 				where: { id: supplierId },
 				include: {
-					rfq: { select: { id: true, requisitionId: true } },
-					supplier: { select: { id: true, name: true } },
+					rfq: { select: { id: true, requisitionId: true, rfqNumber: true } },
+					supplier: {
+						select: {
+							id: true,
+							name: true,
+							addresses: { where: { isDefault: true }, take: 1 },
+						},
+					},
 					rewardedSupplier: {
 						include: {
 							item: {
@@ -226,6 +340,7 @@ export class PoService {
 				select: {
 					requisitionNumber: true,
 					organisationId: true,
+					organisation: { select: { name: true, address: true } },
 					status: true,
 				},
 			});
@@ -293,45 +408,65 @@ export class PoService {
 					requisition: { connect: { id: requestId } },
 					rfq: { connect: { id: rfqSupplier.rfq.id } },
 					supplier: { connect: { id: supplierId } },
+					masterSupplier: { connect: { id: rfqSupplier.supplier.id } },
 					...this.defaultOrgAssetConnections(requisition.organisationId),
 					poDate: new Date(),
 					currency: rfqSupplier.currency,
+					correspondenceOrgName: requisition.organisation?.name,
+					correspondenceAddress: requisition.organisation?.address,
 					toSupplier: rfqSupplier.supplier.name,
+					toSupplierAddress: formatSupplierAddress(
+						rfqSupplier.supplier.addresses[0]
+					),
 					subtotal,
 					vatAmount,
 					totalAmount,
 					poCreatedBy: { connect: { id: userId } },
 					polines: { create: lineItems },
 				},
-				include: {
-					polines: true,
-				},
+				...this.poInclude,
 			});
 
-			return po;
+			return { po, rfqNumber: rfqSupplier.rfq.rfqNumber };
 		});
+
+		this.emitAudit({
+			requestId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_CREATED,
+			changes: [{ field: 'poNumber', from: null, to: result.po.poNumber }],
+			description: `PO ${result.po.poNumber} created from RFQ ${result.rfqNumber}`,
+		});
+
+		return result.po;
 	}
 
 	async createLocalPurchaseOrder(
 		requestId: string,
 		userId: string,
-		lineIds: string[]
+		lineIds: string[],
+		purchaseType: 'LOCAL' | 'IMPORT' = 'LOCAL'
 	) {
 		await this.verifyCanManageLines(requestId, userId, lineIds);
 
-		return this.prisma.$transaction(async (tx) => {
+		const po = await this.prisma.$transaction(async (tx) => {
 			const requisition = await tx.requisition.findUnique({
 				where: { id: requestId },
 				select: {
 					requisitionNumber: true,
 					organisationId: true,
+					organisation: { select: { name: true, address: true } },
 					status: true,
 					lines: {
 						where: {
 							id: { in: lineIds },
 							status: { not: 'CANCELLED' },
-							purchaseType: 'LOCAL',
-							poline: null,
+							purchaseType,
+							// A cancelled PO's line item stays as history - it must
+							// not block this line from getting a fresh local PO.
+							polines: {
+								none: { purchaseOrder: { status: { not: 'CANCELLED' } } },
+							},
 						},
 						select: {
 							id: true,
@@ -340,6 +475,34 @@ export class PoService {
 							quantity: true,
 							uom: true,
 							needByDate: true,
+							rfqLineItem: {
+								select: {
+									id: true,
+									awardedStatus: true,
+									rewardedSupplierId: true,
+									rewardedSupplier: {
+										select: {
+											id: true,
+											rfqId: true,
+											currency: true,
+											supplier: {
+												select: {
+													id: true,
+													name: true,
+													addresses: { where: { isDefault: true }, take: 1 },
+												},
+											},
+											rfqSupplierItems: {
+												select: {
+													rfqLineId: true,
+													unitPrice: true,
+													taxPct: true,
+												},
+											},
+										},
+									},
+								},
+							},
 						},
 					},
 				},
@@ -363,48 +526,141 @@ export class PoService {
 
 			const poNumber = await this.generatePoNumber(tx);
 
+			// A local line can now be awarded a supplier too (local items can go
+			// through RFQ/comparison just like import ones) — if every selected
+			// line shares the same awarded supplier, carry that through to the PO
+			// instead of leaving it blank for the user to re-enter manually.
+			const awardedSupplierIds = new Set(
+				requisition.lines
+					.map((l) => l.rfqLineItem?.rewardedSupplier?.id)
+					.filter((id): id is string => !!id)
+			);
+			const singleAward =
+				awardedSupplierIds.size === 1
+					? requisition.lines.find((l) => l.rfqLineItem?.rewardedSupplier?.id)
+							?.rfqLineItem?.rewardedSupplier
+					: undefined;
+
 			const lineItems: Prisma.POLineItemCreateWithoutPurchaseOrderInput[] =
-				requisition.lines.map((line, i) => ({
-					requisitionLine: { connect: { id: line.id } },
-					srNo: i + 1,
-					productName: line.itemName,
-					hsCode: line.itemHSCode,
-					needByDate: line.needByDate,
-					quantity: line.quantity,
-					unitRate: new Prisma.Decimal(0),
-					lineTotal: new Prisma.Decimal(0),
-				}));
+				requisition.lines.map((line, i) => {
+					const award = singleAward
+						? line.rfqLineItem?.rewardedSupplier
+						: undefined;
+					const quote = award?.rfqSupplierItems.find(
+						(q) => q.rfqLineId === line.rfqLineItem?.id
+					);
+					const unitRate = quote?.unitPrice ?? new Prisma.Decimal(0);
+					const vatPct = quote?.taxPct ?? null;
+					const base = line.quantity.mul(unitRate);
+					const lineTotal = vatPct
+						? base.mul(new Prisma.Decimal(1).add(vatPct.div(100)))
+						: base;
+
+					return {
+						...(line.rfqLineItem && {
+							rfqLine: { connect: { id: line.rfqLineItem.id } },
+						}),
+						requisitionLine: { connect: { id: line.id } },
+						srNo: i + 1,
+						productName: line.itemName,
+						hsCode: line.itemHSCode,
+						needByDate: line.needByDate,
+						quantity: line.quantity,
+						unitRate,
+						vatPct,
+						lineTotal,
+					};
+				});
+
+			const subtotal = lineItems.reduce(
+				(sum, l) =>
+					sum.add(
+						(l.quantity as Prisma.Decimal).mul(l.unitRate as Prisma.Decimal)
+					),
+				new Prisma.Decimal(0)
+			);
+			const vatAmount = lineItems.reduce((sum, l) => {
+				const base = (l.quantity as Prisma.Decimal).mul(
+					l.unitRate as Prisma.Decimal
+				);
+				const vat = l.vatPct
+					? base.mul((l.vatPct as Prisma.Decimal).div(100))
+					: new Prisma.Decimal(0);
+				return sum.add(vat);
+			}, new Prisma.Decimal(0));
+			const totalAmount = subtotal.add(vatAmount);
 
 			const po = await tx.purchaseOrder.create({
 				data: {
 					poNumber,
 					requisitionNumber: requisition.requisitionNumber,
 					requisition: { connect: { id: requestId } },
+					...(singleAward && { rfq: { connect: { id: singleAward.rfqId } } }),
+					...(singleAward && {
+						supplier: { connect: { id: singleAward.id } },
+						masterSupplier: { connect: { id: singleAward.supplier.id } },
+					}),
 					...this.defaultOrgAssetConnections(requisition.organisationId),
 					poDate: new Date(),
-					currency: 'OMR',
-					subtotal: new Prisma.Decimal(0),
-					vatAmount: new Prisma.Decimal(0),
-					totalAmount: new Prisma.Decimal(0),
+					currency: singleAward?.currency ?? 'OMR',
+					correspondenceOrgName: requisition.organisation?.name,
+					correspondenceAddress: requisition.organisation?.address,
+					toSupplier: singleAward?.supplier.name,
+					toSupplierAddress: singleAward
+						? formatSupplierAddress(singleAward.supplier.addresses[0])
+						: undefined,
+					subtotal,
+					vatAmount,
+					totalAmount,
 					poCreatedBy: { connect: { id: userId } },
 					polines: { create: lineItems },
 				},
-				include: {
-					polines: true,
-				},
+				...this.poInclude,
 			});
 
 			return po;
 		});
+
+		this.emitAudit({
+			requestId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_CREATED,
+			changes: [{ field: 'poNumber', from: null, to: po.poNumber }],
+			description: `Local PO ${po.poNumber} created`,
+		});
+
+		return po;
 	}
 
-	async getPosByRequisition(requisitionId: string) {
-		return this.prisma.purchaseOrder.findMany({
+	async getPosByRequisition(requisitionId: string, userId: string) {
+		const requisition = await this.prisma.requisition.findUnique({
+			where: { id: requisitionId },
+			select: {
+				purchaseHeadId: true,
+				requestedById: true,
+				factoryManagerId: true,
+				procurementHandlerId: true,
+			},
+		});
+
+		if (!requisition) {
+			throw new NotFoundException('Requisition not found');
+		}
+
+		const scopedToHandlerId = await resolveHandlerScope(
+			this.prisma,
+			requisition,
+			userId
+		);
+
+		const purchaseOrders = await this.prisma.purchaseOrder.findMany({
 			where: { requisitionId },
 			include: {
 				polines: {
 					orderBy: { srNo: 'asc' },
-					include: { requisitionLine: { select: { uom: true } } },
+					include: {
+						requisitionLine: { select: { uom: true, handlerId: true } },
+					},
 				},
 				poCreatedBy: { select: { id: true, name: true } },
 				poApprovedBy: { select: { id: true, name: true } },
@@ -413,12 +669,24 @@ export class PoService {
 						supplier: { select: { id: true, name: true, code: true } },
 					},
 				},
+				masterSupplier: { select: { id: true, name: true, code: true } },
 			},
 			orderBy: { createdAt: 'asc' },
 		});
+
+		if (!scopedToHandlerId) return purchaseOrders;
+
+		return purchaseOrders
+			.map((po) => ({
+				...po,
+				polines: po.polines.filter(
+					(l) => l.requisitionLine?.handlerId === scopedToHandlerId
+				),
+			}))
+			.filter((po) => po.polines.length > 0);
 	}
 
-	async getPurchaseOrder(poId: string) {
+	async getPurchaseOrder(poId: string, userId: string) {
 		const po = await this.prisma.purchaseOrder.findUnique({
 			where: { id: poId },
 			...this.poInclude,
@@ -428,7 +696,34 @@ export class PoService {
 			throw new NotFoundException('Purchase order not found');
 		}
 
-		return po;
+		const requisition = await this.prisma.requisition.findUnique({
+			where: { id: po.requisitionId },
+			select: {
+				purchaseHeadId: true,
+				requestedById: true,
+				factoryManagerId: true,
+				procurementHandlerId: true,
+			},
+		});
+		if (!requisition) {
+			throw new NotFoundException('Requisition not found');
+		}
+
+		const scopedToHandlerId = await resolveHandlerScope(
+			this.prisma,
+			requisition,
+			userId
+		);
+		if (!scopedToHandlerId) return po;
+
+		const visiblePolines = po.polines.filter(
+			(l) => l.requisitionLine?.handlerId === scopedToHandlerId
+		);
+		if (visiblePolines.length === 0) {
+			throw new NotFoundException('Purchase order not found');
+		}
+
+		return { ...po, polines: visiblePolines };
 	}
 
 	async updatePurchaseOrder(poId: string, userId: string, dto: UpdatePoDto) {
@@ -436,7 +731,14 @@ export class PoService {
 
 		const po = await this.prisma.purchaseOrder.findUnique({
 			where: { id: poId },
-			select: { id: true, status: true, supplierDiscountPercentage: true },
+			select: {
+				id: true,
+				status: true,
+				supplierDiscountPercentage: true,
+				masterSupplierId: true,
+				poNumber: true,
+				requisitionId: true,
+			},
 		});
 
 		if (!po) {
@@ -449,7 +751,7 @@ export class PoService {
 			);
 		}
 
-		const { lineItems, ...poData } = dto;
+		const { lineItems, additionalCharges, ...poData } = dto;
 
 		const updateData: Record<string, unknown> = {};
 
@@ -471,6 +773,43 @@ export class PoService {
 			updateData.rateToOmanRial = poData.rateToOmanRial;
 		if (poData.toSupplier !== undefined)
 			updateData.toSupplier = poData.toSupplier;
+		if (poData.toSupplierAddress !== undefined)
+			updateData.toSupplierAddress = poData.toSupplierAddress;
+		// masterSupplierId only re-derives toSupplier/toSupplierAddress from
+		// master data when the linked supplier actually CHANGES - every save
+		// resends the current masterSupplierId regardless of what else was
+		// edited, so gating on `!== undefined` alone re-ran this on every
+		// save and clobbered any manual edit the user just made to
+		// toSupplierAddress (e.g. via the free-text field) with the
+		// supplier's default address, even when the supplier itself hadn't
+		// changed.
+		if (
+			poData.masterSupplierId !== undefined &&
+			poData.masterSupplierId !== po.masterSupplierId
+		) {
+			updateData.masterSupplierId = poData.masterSupplierId || null;
+			if (
+				poData.masterSupplierId &&
+				poData.masterSupplierId !== po.masterSupplierId
+			) {
+				const supplier = await this.prisma.supplier.findUnique({
+					where: { id: poData.masterSupplierId },
+					select: {
+						name: true,
+						addresses: { where: { isDefault: true }, take: 1 },
+					},
+				});
+				if (!supplier) {
+					throw new BadRequestException('Selected supplier not found');
+				}
+				updateData.toSupplier = supplier.name;
+				updateData.toSupplierAddress = formatSupplierAddress(
+					supplier.addresses[0]
+				);
+			}
+		}
+		if (poData.correspondenceOrgName !== undefined)
+			updateData.correspondenceOrgName = poData.correspondenceOrgName;
 		if (poData.correspondenceAddress !== undefined)
 			updateData.correspondenceAddress = poData.correspondenceAddress;
 		if (poData.deliveryTo !== undefined)
@@ -493,8 +832,15 @@ export class PoService {
 		if (poData.documentsRequired !== undefined)
 			updateData.documentsRequired = poData.documentsRequired;
 
-		return this.prisma.$transaction(async (tx) => {
+		const updated = await this.prisma.$transaction(async (tx) => {
 			if (lineItems?.length) {
+				const existingLineItems = await tx.pOLineItem.findMany({
+					where: { id: { in: lineItems.map((line) => line.id) } },
+				});
+				const existingLineItemById = new Map(
+					existingLineItems.map((item) => [item.id, item])
+				);
+
 				for (const line of lineItems) {
 					const quantity = line.quantity
 						? new Prisma.Decimal(line.quantity)
@@ -535,9 +881,10 @@ export class PoService {
 					}
 
 					if (quantity || unitRate || vatPct !== undefined) {
-						const existing = await tx.pOLineItem.findUniqueOrThrow({
-							where: { id: line.id },
-						});
+						const existing = existingLineItemById.get(line.id);
+						if (!existing) {
+							throw new NotFoundException(`PO line item ${line.id} not found`);
+						}
 						const q = quantity ?? existing.quantity;
 						const r = unitRate ?? existing.unitRate;
 						const v = vatPct ?? existing.vatPct ?? new Prisma.Decimal(0);
@@ -550,6 +897,25 @@ export class PoService {
 					await tx.pOLineItem.update({
 						where: { id: line.id },
 						data: lineUpdate,
+					});
+				}
+			}
+
+			// Additional charges are a small, fully user-managed list (add/rename/
+			// remove freely) - simplest correct approach is to replace the whole
+			// set on every save rather than diffing by id.
+			if (additionalCharges !== undefined) {
+				await tx.pOAdditionalCharge.deleteMany({
+					where: { purchaseOrderId: poId },
+				});
+				if (additionalCharges.length > 0) {
+					await tx.pOAdditionalCharge.createMany({
+						data: additionalCharges.map((charge, i) => ({
+							purchaseOrderId: poId,
+							srNo: i + 1,
+							label: charge.label,
+							amount: charge.amount,
+						})),
 					});
 				}
 			}
@@ -575,9 +941,27 @@ export class PoService {
 				vatAmount = vatAmount.add(vat);
 			}
 
+			// Named extra costs (freight, packing, legalisation, etc.) sit on top
+			// of subtotal + VAT - they're flat amounts, not subject to the
+			// supplier discount or VAT themselves. When the request includes
+			// additionalCharges, sum straight from the DTO instead of re-querying
+			// what was just written above; otherwise the charges are unchanged,
+			// so fetch them from the DB.
+			const chargesTotal =
+				additionalCharges !== undefined
+					? additionalCharges.reduce(
+							(sum, c) => sum.add(new Prisma.Decimal(c.amount)),
+							new Prisma.Decimal(0)
+						)
+					: (
+							await tx.pOAdditionalCharge.findMany({
+								where: { purchaseOrderId: poId },
+							})
+						).reduce((sum, c) => sum.add(c.amount), new Prisma.Decimal(0));
+
 			updateData.subtotal = subtotal;
 			updateData.vatAmount = vatAmount;
-			updateData.totalAmount = subtotal.add(vatAmount);
+			updateData.totalAmount = subtotal.add(vatAmount).add(chargesTotal);
 
 			return tx.purchaseOrder.update({
 				where: { id: poId },
@@ -585,16 +969,43 @@ export class PoService {
 				...this.poInclude,
 			});
 		});
+
+		this.emitAudit({
+			requestId: po.requisitionId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_UPDATED,
+			description: `PO ${po.poNumber} updated`,
+		});
+
+		return updated;
 	}
 
 	async submitForSignOff(poId: string, userId: string) {
 		await this.verifyCanManagePo(poId, userId);
-		return this.transitionStatus(poId, 'DRAFT', 'PENDING_PH');
+		const po = await this.transitionStatus(poId, 'DRAFT', 'PENDING_PH');
+		this.emitAudit({
+			requestId: po.requisitionId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_SUBMITTED_TO_PH,
+			description: 'Draft completed — awaiting sign-off',
+		});
+		return po;
 	}
 
 	async resubmitToPh(poId: string, userId: string) {
 		await this.verifyCanManagePo(poId, userId);
-		return this.transitionStatus(poId, 'RETURNED_BY_PH', 'PENDING_PH');
+		const po = await this.transitionStatus(
+			poId,
+			'RETURNED_BY_PH',
+			'PENDING_PH'
+		);
+		this.emitAudit({
+			requestId: po.requisitionId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_RESUBMITTED,
+			description: `PO ${po.poNumber} resubmitted for sign-off`,
+		});
+		return po;
 	}
 
 	async approvePo(poId: string, userId: string) {
@@ -610,7 +1021,7 @@ export class PoService {
 			);
 		}
 
-		return this.prisma.purchaseOrder.update({
+		const updated = await this.prisma.purchaseOrder.update({
 			where: { id: poId },
 			data: {
 				status: 'APPROVED',
@@ -619,9 +1030,18 @@ export class PoService {
 			},
 			...this.poInclude,
 		});
+
+		this.emitAudit({
+			requestId: updated.requisitionId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_SIGNED,
+			description: 'Ready to send to the supplier',
+		});
+
+		return updated;
 	}
 
-	async returnPo(poId: string, reason: string) {
+	async returnPo(poId: string, reason: string, userId: string) {
 		const po = await this.prisma.purchaseOrder.findUnique({
 			where: { id: poId },
 			select: { status: true },
@@ -634,11 +1054,21 @@ export class PoService {
 			);
 		}
 
-		return this.prisma.purchaseOrder.update({
+		const updated = await this.prisma.purchaseOrder.update({
 			where: { id: poId },
 			data: { status: 'RETURNED_BY_PH', returnReason: reason },
 			...this.poInclude,
 		});
+
+		this.emitAudit({
+			requestId: updated.requisitionId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_RETURNED,
+			changes: [{ field: 'reason', from: null, to: reason }],
+			description: `PO ${updated.poNumber} returned — ${reason}`,
+		});
+
+		return updated;
 	}
 
 	async sendToSupplier(poId: string, userId: string) {
@@ -656,11 +1086,24 @@ export class PoService {
 			);
 		}
 
-		return this.prisma.purchaseOrder.update({
+		const updated = await this.prisma.purchaseOrder.update({
 			where: { id: poId },
 			data: { status: 'SENT', sentAt: new Date() },
 			...this.poInclude,
 		});
+
+		// Description intentionally never includes the supplier's name/email -
+		// this activity is visible to the Requester/Factory Manager restricted
+		// audit view (REQUESTER_VISIBLE_ACTIVITIES), who should never see
+		// supplier contact details.
+		this.emitAudit({
+			requestId: updated.requisitionId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_SENT_TO_SUPPLIER,
+			description: `PO ${updated.poNumber} sent to supplier`,
+		});
+
+		return updated;
 	}
 
 	async cancelPo(poId: string, userId: string) {
@@ -668,7 +1111,7 @@ export class PoService {
 
 		const po = await this.prisma.purchaseOrder.findUnique({
 			where: { id: poId },
-			select: { status: true, requisitionId: true },
+			select: { status: true, requisitionId: true, poNumber: true },
 		});
 
 		if (!po) throw new NotFoundException('Purchase order not found');
@@ -678,7 +1121,19 @@ export class PoService {
 			);
 		}
 
-		await this.prisma.purchaseOrder.delete({ where: { id: poId } });
+		// Cancelling keeps the PO (and its line items) as read-only history
+		// instead of deleting it - same principle as line-item cancellation.
+		await this.prisma.purchaseOrder.update({
+			where: { id: poId },
+			data: { status: 'CANCELLED' },
+		});
+
+		this.emitAudit({
+			requestId: po.requisitionId,
+			actorId: userId,
+			activity: PoAuditActivity.PO_CANCELLED,
+			description: `PO ${po.poNumber} cancelled`,
+		});
 
 		return { id: poId, requisitionId: po.requisitionId };
 	}
@@ -701,8 +1156,13 @@ export class PoService {
 				polines: {
 					orderBy: { srNo: 'asc' as const },
 					include: {
-						requisitionLine: { select: { uom: true } },
+						requisitionLine: {
+							select: { uom: true, purchaseType: true, handlerId: true },
+						},
 					},
+				},
+				additionalCharges: {
+					orderBy: { srNo: 'asc' as const },
 				},
 				requisition: {
 					select: { organisation: organisationSelect },
@@ -712,6 +1172,7 @@ export class PoService {
 				stampOrganisation: organisationSelect,
 				poCreatedBy: { select: { id: true, name: true } },
 				poApprovedBy: { select: { id: true, name: true } },
+				masterSupplier: { select: { id: true, name: true, code: true } },
 			},
 		};
 	}

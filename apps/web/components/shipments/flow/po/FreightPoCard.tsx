@@ -10,12 +10,14 @@ interface FreightPoCardProps {
 	po: FreightPoType;
 	isSelected?: boolean;
 	onSelect?: () => void;
+	onRemove?: () => void;
 }
 
 export function FreightPoCard({
 	po,
 	isSelected,
 	onSelect,
+	onRemove,
 }: FreightPoCardProps) {
 	const statusConfig = FREIGHT_PO_STATUS_CONFIG[po.status] ?? {
 		label: 'Unknown',
@@ -40,6 +42,19 @@ export function FreightPoCard({
 					</p>
 				</div>
 				<div className='flex items-center gap-1.5 shrink-0 mt-0.5'>
+					{po.status === 'CANCELLED' && onRemove && (
+						<button
+							type='button'
+							className='text-muted-foreground hover:text-destructive transition-colors shrink-0'
+							onClick={(e) => {
+								e.stopPropagation();
+								onRemove();
+							}}
+							aria-label={`Remove ${po.poNumber}`}
+						>
+							<X className='size-3.5' />
+						</button>
+					)}
 					<span
 						className={`inline-block size-2 rounded-full ${statusConfig.color}`}
 					/>

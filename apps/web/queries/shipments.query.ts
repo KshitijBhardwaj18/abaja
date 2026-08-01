@@ -7,6 +7,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { downloadBlob } from '@/lib/download-blob';
 import { ShipmentsService } from '@/services/shipments.service';
+import { AUDIT_LOG_QUERY_KEY } from './audit-log.query';
 
 export const SHIPMENTS_QUERY_KEY = {
 	all: ['shipments'] as const,
@@ -48,6 +49,7 @@ export const useCreateShipmentMutation = () => {
 		onSuccess: () => {
 			toast.success('Shipment created successfully');
 			queryClient.invalidateQueries({ queryKey: SHIPMENTS_QUERY_KEY.all });
+			queryClient.invalidateQueries({ queryKey: AUDIT_LOG_QUERY_KEY.all });
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -77,6 +79,9 @@ export const useUpdateShipmentMutation = () => {
 			queryClient.invalidateQueries({
 				queryKey: SHIPMENTS_QUERY_KEY.list(),
 			});
+			queryClient.invalidateQueries({
+				queryKey: AUDIT_LOG_QUERY_KEY.list('FREIGHT_REQUEST', variables.id),
+			});
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -92,6 +97,7 @@ export const useDeleteShipmentMutation = () => {
 		onSuccess: (data) => {
 			toast.success(data.message);
 			queryClient.invalidateQueries({ queryKey: SHIPMENTS_QUERY_KEY.all });
+			queryClient.invalidateQueries({ queryKey: AUDIT_LOG_QUERY_KEY.all });
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);

@@ -7,10 +7,6 @@ export class SqsService {
 	private readonly logger = new Logger(SqsService.name);
 	private readonly client = new SQSClient({
 		region: config.sqs.region,
-		credentials: {
-			accessKeyId: config.sqs.accessKeyId,
-			secretAccessKey: config.sqs.secretAccessKey,
-		},
 	});
 
 	getClient(): SQSClient {

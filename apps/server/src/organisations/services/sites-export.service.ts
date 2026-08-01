@@ -17,7 +17,7 @@ export class SitesExportService {
 			where.id = { in: query.ids };
 		}
 		if (query.organisationId) {
-			where.organisationId = query.organisationId;
+			where.organisations = { some: { organisationId: query.organisationId } };
 		}
 		if (query.search) {
 			where.OR = [
@@ -29,7 +29,12 @@ export class SitesExportService {
 		const items = await this.prisma.organisationSite.findMany({
 			where,
 			include: {
-				organisation: { select: { name: true } },
+				organisations: {
+					where: query.organisationId
+						? { organisationId: query.organisationId }
+						: undefined,
+					include: { organisation: { select: { name: true } } },
+				},
 			},
 			orderBy: { name: 'asc' },
 		});
@@ -37,7 +42,7 @@ export class SitesExportService {
 		const rows = items.map((item) => [
 			item.code,
 			item.name,
-			item.organisation.name,
+			item.organisations.map((o) => o.organisation.name).join(', '),
 			item.isActive ? 'Active' : 'Inactive',
 		]);
 

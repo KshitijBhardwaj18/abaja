@@ -37,7 +37,7 @@ export function SentRow({ email }: { email: SentListItem }) {
 					)}
 				</span>
 				<span className='w-12 shrink-0 text-right text-xs text-muted-foreground'>
-					{email.sentAt ? formatDate(email.sentAt, 'dd MMM') : '—'}
+					{email.sentAt ? formatDate(email.sentAt, 'dd MMM') : '-'}
 				</span>
 			</span>
 		</button>

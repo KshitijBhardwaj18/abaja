@@ -76,7 +76,7 @@ export function CategoriesComponent() {
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
 				<SectionHeader
 					title='Categories'
-					description='The category master — code and name. Referenced by organisations, items, services and suppliers.'
+					description='The category master - code and name. Referenced by organisations, items, services and suppliers.'
 					actions={
 						<>
 							<RoleWrapper permissions={[PERMISSIONS.CATEGORIES_IMPORT.value]}>

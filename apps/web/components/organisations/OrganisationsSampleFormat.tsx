@@ -49,7 +49,7 @@ export function OrganisationsSampleFormat({
 						the record is updated; otherwise a new record is created.
 					</p>
 					<p>
-						- Factory Manager approval and categories are not set via import —
+						- Factory Manager approval and categories are not set via import -
 						edit the organisation afterwards to configure those.
 					</p>
 				</div>

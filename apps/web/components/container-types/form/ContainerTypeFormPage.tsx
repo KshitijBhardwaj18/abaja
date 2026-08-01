@@ -28,8 +28,11 @@ import { useForm } from 'react-hook-form';
 import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import RequiredStar from '@/components/general/RequiredStar';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useCreateContainerTypeMutation,
 	useUpdateContainerTypeMutation,
@@ -72,9 +75,11 @@ export function ContainerTypeFormPage({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreateContainerTypeInput) => {
-		const redirect = () => router.push('/master-data/container-types');
-
+	const onSubmit = (data: CreateContainerTypeInput) => {
+		const redirect = () => {
+			allowNextNavigation();
+			router.push('/master-data/container-types');
+		};
 		if (isEditMode && containerType) {
 			updateMutation.mutate(
 				{ id: containerType.id, data },
@@ -84,6 +89,8 @@ export function ContainerTypeFormPage({
 			createMutation.mutate(data, { onSuccess: redirect });
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	const triggerSubmit = () => {
 		(
@@ -101,6 +108,7 @@ export function ContainerTypeFormPage({
 			/>
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={
 						mode === 'create' ? 'Add container type' : 'Edit container type'
 					}
@@ -127,9 +135,10 @@ export function ContainerTypeFormPage({
 					</div>
 				) : (
 					<Form {...form}>
+						<UnsavedChangesGuard when={form.formState.isDirty} />
 						<form
 							id='container-type-form'
-							onSubmit={form.handleSubmit(handleSubmit)}
+							onSubmit={handleSubmit}
 							className='space-y-6'
 						>
 							<Card className='overflow-hidden shadow-none px-0 pt-0'>

@@ -51,7 +51,7 @@ export function InboxRow({ email }: { email: InboxListItem }) {
 				</span>
 				{email.snippet && (
 					<span className='truncate text-muted-foreground'>
-						— {email.snippet}
+						- {email.snippet}
 					</span>
 				)}
 			</span>

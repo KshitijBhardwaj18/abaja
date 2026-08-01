@@ -9,6 +9,7 @@ import { REQUISITIONS_QUERY_KEY } from './requisitions.query';
 export const PO_QUERY_KEY = {
 	all: ['po'] as const,
 	forShipments: ['po', 'for-shipments'] as const,
+	forBilling: ['po', 'for-billing'] as const,
 	suppliers: (requestId: string) =>
 		[...PO_QUERY_KEY.all, 'suppliers', requestId] as const,
 	detail: (poId: string) => [...PO_QUERY_KEY.all, 'detail', poId] as const,
@@ -20,6 +21,17 @@ export const usePosForShipmentsQuery = () => {
 	return useQuery({
 		queryKey: PO_QUERY_KEY.forShipments,
 		queryFn: () => PoService.getPosForShipments(),
+	});
+};
+
+// Deliberately a separate list from usePosForShipmentsQuery - that one
+// excludes any PO that already has freight arranged, which is exactly
+// backwards for invoicing (a PO is typically only ready to bill once it's
+// shipped).
+export const usePosForBillingQuery = () => {
+	return useQuery({
+		queryKey: PO_QUERY_KEY.forBilling,
+		queryFn: () => PoService.getPosForBilling(),
 	});
 };
 
@@ -73,6 +85,8 @@ export const useCreatePoMutation = () => {
 			queryClient.invalidateQueries({
 				queryKey: REQUISITIONS_QUERY_KEY.detail(variables.requestId),
 			});
+			queryClient.invalidateQueries({ queryKey: PO_QUERY_KEY.forShipments });
+			queryClient.invalidateQueries({ queryKey: PO_QUERY_KEY.forBilling });
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -87,10 +101,12 @@ export const useCreateLocalPoMutation = () => {
 		mutationFn: ({
 			requestId,
 			lineIds,
+			purchaseType,
 		}: {
 			requestId: string;
 			lineIds: string[];
-		}) => PoService.createLocalPo(requestId, lineIds),
+			purchaseType?: 'LOCAL' | 'IMPORT';
+		}) => PoService.createLocalPo(requestId, lineIds, purchaseType),
 		onSuccess: (data, variables) => {
 			toast.success('Purchase order created successfully');
 			queryClient.setQueryData(PO_QUERY_KEY.detail(data.id), data);
@@ -100,6 +116,8 @@ export const useCreateLocalPoMutation = () => {
 			queryClient.invalidateQueries({
 				queryKey: REQUISITIONS_QUERY_KEY.detail(variables.requestId),
 			});
+			queryClient.invalidateQueries({ queryKey: PO_QUERY_KEY.forShipments });
+			queryClient.invalidateQueries({ queryKey: PO_QUERY_KEY.forBilling });
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -177,7 +195,7 @@ export const useDeletePoMutation = () => {
 	return useMutation({
 		mutationFn: (poId: string) => PoService.deletePo(poId),
 		onSuccess: (result) => {
-			toast.success('Purchase order deleted');
+			toast.success('Purchase order cancelled');
 			queryClient.removeQueries({
 				queryKey: PO_QUERY_KEY.detail(result.id),
 			});
@@ -186,6 +204,11 @@ export const useDeletePoMutation = () => {
 			});
 			queryClient.invalidateQueries({
 				queryKey: PO_QUERY_KEY.byRequisition(result.requisitionId),
+			});
+			queryClient.invalidateQueries({ queryKey: PO_QUERY_KEY.forShipments });
+			queryClient.invalidateQueries({ queryKey: PO_QUERY_KEY.forBilling });
+			queryClient.invalidateQueries({
+				queryKey: REQUISITIONS_QUERY_KEY.detail(result.requisitionId),
 			});
 		},
 		onError: (error: Error) => {
@@ -224,5 +247,10 @@ function updatePoCache(
 	});
 	queryClient.invalidateQueries({
 		queryKey: PO_QUERY_KEY.byRequisition(result.requisitionId),
+	});
+	queryClient.invalidateQueries({ queryKey: PO_QUERY_KEY.forShipments });
+	queryClient.invalidateQueries({ queryKey: PO_QUERY_KEY.forBilling });
+	queryClient.invalidateQueries({
+		queryKey: REQUISITIONS_QUERY_KEY.detail(result.requisitionId),
 	});
 }

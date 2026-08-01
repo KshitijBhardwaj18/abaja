@@ -1,6 +1,6 @@
 'use client';
 
-import type { ModeOfTransportEnum } from '@repo/enums';
+import { ModeOfTransportEnum } from '@repo/enums';
 import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
 import {
@@ -54,19 +54,19 @@ const ViewShipmentComponent = () => {
 		? MODE_SHORT_LABELS[summary.modeOfTransport as ModeOfTransportEnum]
 		: null;
 
-	const isSea = summary?.modeOfTransport === 'BY_SEA';
-	const isAir = summary?.modeOfTransport === 'BY_AIR';
+	const isSea = summary?.modeOfTransport === ModeOfTransportEnum.SEA;
+	const isAir = summary?.modeOfTransport === ModeOfTransportEnum.AIR;
 	const origin = isSea || isAir ? summary?.pol : summary?.originCity;
 	const destination = isSea || isAir ? summary?.pod : summary?.destinationCity;
 	const routeDisplay = summary
-		? `${origin || '—'} → ${destination || '—'}`
+		? `${origin || '-'} → ${destination || '-'}`
 		: null;
 
 	return (
 		<>
 			<PageHeader breadcrumbs={['Shipments', 'View Shipment']} />
 			<div className='flex-1 min-w-0 overflow-y-auto pb-6 space-y-4'>
-				<div className='flex items-center gap-2 px-6 pt-6'>
+				<div className='flex items-center gap-2 px-6 pt-4'>
 					<Button
 						variant='ghost'
 						size='sm'
@@ -128,6 +128,11 @@ const ViewShipmentComponent = () => {
 								/>
 								<DetailField uppercase label='Mode' value={modeLabel} />
 								<DetailField uppercase label='Route' value={routeDisplay} />
+								<DetailField
+									uppercase
+									label='Incoterm'
+									value={summary.incoterms}
+								/>
 								<DetailField
 									uppercase
 									label='Commodity'

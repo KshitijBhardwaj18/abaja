@@ -1,30 +1,30 @@
 import {
 	ConflictException,
 	Injectable,
+	Logger,
 	NotFoundException,
 	UnauthorizedException,
 } from '@nestjs/common';
 import { ROLES } from '@repo/constants';
 import { Prisma, UserStatus, UserType } from '@repo/db';
+import { DesignationNameEnum } from '@repo/enums';
+import { sendMail, userInviteTemplate } from '@repo/mail';
 import { AuthContextType, RoleType } from '@repo/types';
+import { config } from 'src/common/env-config';
+import { getUserWithEffectivePermissions } from 'src/common/permissions/resolve-effective-permissions';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateUserDto, UpdateUserDto } from '../dto/create-user.dto';
 import { AllUsersQueryDto, UsersQueryDto } from '../dto/users-query.dto';
 
 @Injectable()
 export class UsersService {
+	private readonly logger = new Logger(UsersService.name);
+
 	constructor(private readonly prisma: PrismaService) {}
 
 	async me(userId: string): Promise<AuthContextType> {
-		const user = await this.prisma.user.findUnique({
-			where: { id: userId },
-			include: {
-				userRole: {
-					include: { role: true },
-				},
-				designation: true,
-			},
-		});
+		const { user, permissions: effectivePermissions } =
+			await getUserWithEffectivePermissions(this.prisma, userId);
 		if (!user) {
 			throw new UnauthorizedException('User is not added in the system.');
 		}
@@ -35,16 +35,6 @@ export class UsersService {
 		}
 
 		const roleName = user.userRole?.role.name;
-
-		const effectivePermissions = new Set<string>();
-		const allPermissions = [
-			...(user.userRole?.role.permissions ?? []),
-			...(user.userRole?.permissions ?? []),
-			...(user.designation?.permissions ?? []),
-		];
-		for (const permission of allPermissions) {
-			effectivePermissions.add(permission);
-		}
 
 		return {
 			id: user.id,
@@ -93,14 +83,23 @@ export class UsersService {
 		return { data: users, totalCount, page, limit: pageSize };
 	}
 
-	async getAllUsers(query: AllUsersQueryDto) {
+	async getAllUsers(query: AllUsersQueryDto, currentUserId: string) {
 		const where: Prisma.UserWhereInput = { status: UserStatus.ACTIVE };
 
 		if (query.designation) {
 			where.designation = { name: query.designation };
 		}
 
-		if (query.organisationId) {
+		const currentUser = await this.prisma.user.findUnique({
+			where: { id: currentUserId },
+			include: { designation: true },
+		});
+		const canViewAllOrganisations =
+			currentUser?.designation?.name === DesignationNameEnum.PURCHASE_HEAD ||
+			currentUser?.designation?.name ===
+				DesignationNameEnum.PROCUREMENT_HANDLER;
+
+		if (query.organisationId && !canViewAllOrganisations) {
 			where.userOrganisations = {
 				some: { organisationId: query.organisationId },
 			};
@@ -133,6 +132,21 @@ export class UsersService {
 		});
 		if (!designation) {
 			throw new NotFoundException('Designation not found');
+		}
+
+		if (designation.name === DesignationNameEnum.PURCHASE_HEAD) {
+			const purchaseHead = await this.prisma.user.findFirst({
+				where: {
+					designation: {
+						name: DesignationNameEnum.PURCHASE_HEAD,
+					},
+				},
+			});
+			if (purchaseHead) {
+				throw new ConflictException(
+					'Only one purchase head can be added to the system'
+				);
+			}
 		}
 
 		const user = await this.prisma.$transaction(async (tx) => {
@@ -177,6 +191,19 @@ export class UsersService {
 			return created;
 		});
 
+		sendMail(config.mail, {
+			to: user.email,
+			subject: 'You are invited to join Albahja',
+			html: userInviteTemplate({
+				name: user.name,
+				email: user.email,
+				designation: user.designation?.name ?? '',
+				portalUrl: `${config.urls.frontend}/login`,
+			}),
+		}).catch((err) => {
+			this.logger.error(`Failed to send invite email to ${user.email}`, err);
+		});
+
 		return { message: 'User created successfully', userId: user.id };
 	}
 
@@ -204,6 +231,23 @@ export class UsersService {
 			});
 			if (!designation) {
 				throw new NotFoundException('Designation not found');
+			}
+
+			if (
+				designation.name === DesignationNameEnum.PURCHASE_HEAD &&
+				user.designationId !== updateUserDto.designationId
+			) {
+				const existingPH = await this.prisma.user.findFirst({
+					where: {
+						designation: { name: DesignationNameEnum.PURCHASE_HEAD },
+						id: { not: userId },
+					},
+				});
+				if (existingPH) {
+					throw new ConflictException(
+						'Only one purchase head can be added to the system'
+					);
+				}
 			}
 		}
 

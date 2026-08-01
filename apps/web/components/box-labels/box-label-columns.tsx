@@ -74,7 +74,7 @@ export function getBoxLabelColumns(
 			size: 140,
 			cell: ({ row }) => {
 				const { sizeL, sizeB, sizeH } = row.original;
-				if (!sizeL && !sizeB && !sizeH) return '—';
+				if (!sizeL && !sizeB && !sizeH) return '-';
 				return (
 					<span className='tabular-nums text-sm'>
 						{sizeL ?? '?'}×{sizeB ?? '?'}×{sizeH ?? '?'}
@@ -86,13 +86,13 @@ export function getBoxLabelColumns(
 			accessorKey: 'colour',
 			header: 'Colour',
 			size: 100,
-			cell: ({ row }) => row.original.colour ?? '—',
+			cell: ({ row }) => row.original.colour ?? '-',
 		},
 		{
 			accessorKey: 'board',
 			header: 'Board',
 			size: 100,
-			cell: ({ row }) => row.original.board ?? '—',
+			cell: ({ row }) => row.original.board ?? '-',
 		},
 	];
 

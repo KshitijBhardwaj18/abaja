@@ -7,6 +7,7 @@ import { useCallback, useMemo, useState } from 'react';
 import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PaginatedTable } from '@/components/paginated-table';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { LockedPlaceholder } from '@/components/shared/locked-placeholder';
 import {
 	useFreightRfqDetailQuery,
@@ -46,20 +47,35 @@ export function ShipmentSourcingTab({ shipmentId }: ShipmentSourcingTabProps) {
 	);
 
 	const invitedSuppliers = useMemo(
-		() =>
-			suppliers.filter(
-				(s) =>
-					s.selectionStatus === 'INVITED' || s.selectionStatus === 'RESPONDED'
-			),
+		() => suppliers.filter((s) => s.selectionStatus !== 'DRAFT'),
 		[suppliers]
 	);
 
+	const [forwarderPendingRemoval, setForwarderPendingRemoval] = useState<{
+		id: string;
+		name: string;
+	} | null>(null);
+
 	const handleRemoveForwarder = useCallback(
 		(freightRequestSupplierId: string) => {
-			removeForwarderMutation.mutate(freightRequestSupplierId);
+			const forwarder = suppliers.find(
+				(s) => s.id === freightRequestSupplierId
+			);
+			if (!forwarder) return;
+			setForwarderPendingRemoval({
+				id: freightRequestSupplierId,
+				name: forwarder.supplier.name,
+			});
 		},
-		[removeForwarderMutation]
+		[suppliers]
 	);
+
+	const confirmRemoveForwarder = () => {
+		if (!forwarderPendingRemoval) return;
+		removeForwarderMutation.mutate(forwarderPendingRemoval.id, {
+			onSuccess: () => setForwarderPendingRemoval(null),
+		});
+	};
 
 	const handleSendRfq = useCallback(() => {
 		const ids = draftSuppliers.map((s) => s.supplier.id);
@@ -262,6 +278,17 @@ export function ShipmentSourcingTab({ shipmentId }: ShipmentSourcingTabProps) {
 				onClose={() => setAddForwarderOpen(false)}
 				freightRequestId={shipmentId}
 				existingSuppliers={suppliers}
+			/>
+
+			<ConfirmDialog
+				open={!!forwarderPendingRemoval}
+				onOpenChange={(open) => !open && setForwarderPendingRemoval(null)}
+				title='Remove forwarder?'
+				description={`${forwarderPendingRemoval?.name ?? 'This forwarder'} will be removed from sourcing for this shipment. You can add them back later from "Add forwarder".`}
+				confirmLabel='Remove'
+				confirmVariant='destructive'
+				isPending={removeForwarderMutation.isPending}
+				onConfirm={confirmRemoveForwarder}
 			/>
 		</>
 	);

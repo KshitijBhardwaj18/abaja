@@ -13,6 +13,8 @@ import { useCallback, useRef, useState } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { v4 as uuid } from 'uuid';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useCreateRequisitionMutation,
 	useDeleteRequisitionAttachmentsMutation,
@@ -30,7 +32,7 @@ export const defaultLine = (): CreateRequisitionInput['lines'][number] => ({
 	hsCode: '',
 	referenceNumber: '',
 	needByDate: '',
-	quantity: 1,
+	quantity: 0,
 	uom: '',
 	availableStock: undefined,
 	productUsedFor: '',
@@ -112,7 +114,7 @@ function extractDirtyFields(
 				let hasDirtyScalarFields = false;
 				if (lineDirty) {
 					for (const [field, isDirty] of Object.entries(lineDirty)) {
-						// Skip supportingFiles — handled separately via attachment API
+						// Skip supportingFiles - handled separately via attachment API
 						if (field === 'supportingFiles') continue;
 						if (isDirty) {
 							dirtyLine[field] = line[field as keyof typeof line];
@@ -336,6 +338,7 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 				}
 
 				toast.success('Requisition submitted');
+				allowNextNavigation();
 				router.push('/requests');
 			}
 		} catch (error) {
@@ -347,7 +350,18 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 		}
 	};
 
-	const handleSubmit = () => form.handleSubmit(mutate)();
+	const handleSubmit = useSubmitWithErrorFocus(form, mutate, (errors) => {
+		const lineErrors = errors.lines as
+			| Record<number, Record<string, unknown>>
+			| undefined;
+		const firstErrorIndex = lineErrors
+			? Number(Object.keys(lineErrors).sort((a, b) => Number(a) - Number(b))[0])
+			: undefined;
+
+		return firstErrorIndex !== undefined && !Number.isNaN(firstErrorIndex)
+			? `Item ${firstErrorIndex + 1} has missing or invalid fields. Please check the highlighted fields.`
+			: 'Please fill in all required fields before submitting.';
+	});
 
 	const hasChanges =
 		form.formState.isDirty || deletedCount > 0 || removedAttachmentCount > 0;
@@ -362,6 +376,7 @@ export const useRequisitionForm = (options?: UseRequisitionFormOptions) => {
 
 	const confirmLeave = () => {
 		setShowLeaveConfirm(false);
+		allowNextNavigation();
 		router.push('/requests');
 	};
 

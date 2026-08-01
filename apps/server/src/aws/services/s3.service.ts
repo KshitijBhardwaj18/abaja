@@ -14,10 +14,6 @@ export class S3Service {
 	constructor() {
 		this.s3Client = new S3Client({
 			region: config.s3.region,
-			credentials: {
-				accessKeyId: config.s3.accessKeyId,
-				secretAccessKey: config.s3.secretAccessKey,
-			},
 		});
 	}
 

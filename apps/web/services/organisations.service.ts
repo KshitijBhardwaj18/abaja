@@ -70,4 +70,12 @@ export class OrganisationsService {
 			message: string;
 		}>('/api/organisations/upload', formData);
 	}
+
+	static async uploadSites(formData: FormData) {
+		return ApiClient.post<{
+			created: number;
+			skipped: number;
+			message: string;
+		}>('/api/organisations/sites/upload', formData);
+	}
 }

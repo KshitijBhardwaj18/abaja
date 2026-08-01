@@ -8,15 +8,17 @@ import { Form } from '@repo/ui/components/form';
 import { Label } from '@repo/ui/components/label';
 import { cn } from '@repo/ui/lib/utils';
 import { hasAnyPermission } from '@repo/utils';
-import { Package, Save, TriangleAlert, Wrench } from 'lucide-react';
+import { Package, TriangleAlert, Wrench } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import LoadingButton from '@/components/general/LoadingButton';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormPageHeader } from '@/components/shared/form-page-header';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAllUsersQuery } from '@/queries';
+import { calculateRequisitionProgress } from './requisition-progress';
 import { DepartmentScopeSection } from './sections/DepartmentScopeSection';
 import { ItemsServicesSection } from './sections/ItemsServicesSection';
 
@@ -67,9 +69,22 @@ export function RequisitionFormContent({
 		requiredPermission
 	);
 
-	const lines = form.watch('lines');
-	const lineType = form.watch('lineType');
-	const requesterId = form.watch('requesterId');
+	// Watching the whole form (not just `lines`/`requesterId`/`departmentId`
+	// individually) so progress recomputes on every keystroke - RHF's watch()
+	// can return the same `lines` array reference across renders even after a
+	// nested Controller field changes, which made a useMemo keyed on that
+	// reference lag one render behind the actual field update.
+	const watchedValues = form.watch();
+	const lines = watchedValues.lines;
+	const lineType = watchedValues.lineType;
+	const requesterId = watchedValues.requesterId;
+	const departmentId = watchedValues.departmentId;
+
+	const progress = calculateRequisitionProgress({
+		departmentId,
+		requesterId,
+		lines,
+	});
 
 	useEffect(() => {
 		if (!isEditMode && currentUser?.id && !form.getValues('requesterId')) {
@@ -97,6 +112,7 @@ export function RequisitionFormContent({
 
 	return (
 		<>
+			<UnsavedChangesGuard when={hasChanges} />
 			<PageHeader
 				breadcrumbs={['Requests', isEditMode ? 'Edit request' : 'New request']}
 			/>
@@ -109,6 +125,7 @@ export function RequisitionFormContent({
 								? `Editing as ${requesterName}`
 								: `Raising as ${requesterName}`
 						}
+						isDirty={hasChanges}
 						actions={
 							<div className='flex items-center gap-2'>
 								{!isEditMode && (
@@ -131,12 +148,43 @@ export function RequisitionFormContent({
 									}
 									className='text-white'
 								>
-									{!isPendingSubmit && <Save className='size-4 mr-1.5' />}
 									{isEditMode ? 'Save changes' : 'Submit for approval'}
 								</LoadingButton>
 							</div>
 						}
 					/>
+
+					<div className='mt-3'>
+						<div className='flex items-center justify-between mb-1.5'>
+							<span className='text-xs font-medium text-muted-foreground'>
+								Form progress
+							</span>
+							<span className='text-xs font-medium'>
+								{progress.percent}% complete
+							</span>
+						</div>
+						<div className='h-1.5 rounded-full bg-muted overflow-hidden'>
+							<div
+								className='h-full rounded-full bg-primary transition-all'
+								style={{ width: `${progress.percent}%` }}
+							/>
+						</div>
+						<div className='flex flex-wrap gap-1.5 mt-2'>
+							{progress.chips.map((chip) => (
+								<span
+									key={chip.label}
+									className={cn(
+										'text-[11px] px-2 py-0.5 rounded-full',
+										chip.done
+											? 'bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-400'
+											: 'bg-muted text-muted-foreground'
+									)}
+								>
+									{chip.label}
+								</span>
+							))}
+						</div>
+					</div>
 				</div>
 
 				<div className='p-6 space-y-6'>
@@ -186,7 +234,7 @@ export function RequisitionFormContent({
 								<div className='flex flex-col gap-0.5'>
 									<CardTitle className='text-sm'>Items</CardTitle>
 									<CardDescription className='text-xs'>
-										Physical goods — raw materials, packing, spares, trading
+										Physical goods - raw materials, packing, spares, trading
 										items.
 									</CardDescription>
 								</div>
@@ -224,7 +272,7 @@ export function RequisitionFormContent({
 								<div className='flex flex-col gap-0.5'>
 									<CardTitle className='text-sm'>Services</CardTitle>
 									<CardDescription className='text-xs'>
-										Work &amp; contracts — maintenance, AMC, civil, calibration.
+										Work &amp; contracts - maintenance, AMC, civil, calibration.
 									</CardDescription>
 								</div>
 							</Card>

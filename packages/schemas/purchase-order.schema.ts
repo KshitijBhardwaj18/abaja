@@ -18,6 +18,13 @@ export const POLineItemSchema = z.object({
 	importDocumentId: z.string().uuid().nullable().optional(),
 });
 
+export const POAdditionalChargeSchema = z.object({
+	id: StringSchema.optional(),
+	srNo: z.number().int().positive(),
+	label: StringSchema.min(1, 'Charge name is required'),
+	amount: z.number().min(0),
+});
+
 export const PurchaseOrderSchema = z.object({
 	// Header
 	poDate: RequiredDateSchema,
@@ -32,6 +39,9 @@ export const PurchaseOrderSchema = z.object({
 
 	// Parties & Addresses
 	toSupplier: StringSchema.optional(),
+	toSupplierAddress: StringSchema.optional(),
+	masterSupplierId: z.string().uuid().nullable().optional(),
+	correspondenceOrgName: StringSchema.optional(),
 	correspondenceAddress: StringSchema.optional(),
 	deliveryTo: StringSchema.optional(),
 	subject: StringSchema.optional(),
@@ -43,6 +53,7 @@ export const PurchaseOrderSchema = z.object({
 
 	// Financials
 	supplierDiscountPercentage: z.number().min(0).max(100).optional(),
+	additionalCharges: z.array(POAdditionalChargeSchema).optional(),
 	subtotal: z.number().min(0),
 	vatAmount: z.number().min(0),
 	totalAmount: z.number().min(0),

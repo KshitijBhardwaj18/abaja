@@ -7,221 +7,341 @@ import {
 import type { PurchaseOrderType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
-import { Separator } from '@repo/ui/components/separator';
-import { formatCurrency, formatDate } from '@repo/utils';
+import { formatDate } from '@repo/utils';
 import { Download } from 'lucide-react';
 import Image from 'next/image';
-import { useMemo } from 'react';
-import { PaginatedTable } from '@/components/paginated-table';
-import { DetailField } from '@/components/shared/detail-field';
 import { generatePoPdf } from './generate-po-pdf';
-import { getPreviewLineItemColumns } from './po-preview-columns';
+import { InfoField } from './info-field';
 
 interface PoPreviewProps {
 	po: PurchaseOrderType;
 }
 
 export function PoPreview({ po }: PoPreviewProps) {
-	const columns = useMemo(() => getPreviewLineItemColumns(), []);
 	const requisitionOrg = po.requisition?.organisation;
 	const letterhead = po.letterheadOrganisation ?? requisitionOrg;
 	const footer = po.footerOrganisation ?? requisitionOrg;
 	const stamp = po.stampOrganisation ?? requisitionOrg;
 
-	const lineData = po.polines.map((l) => ({
-		productName: l.productName,
-		quantity: Number(l.quantity),
-		uom: l.requisitionLine?.uom ?? '',
-		unitRate: Number(l.unitRate),
-		lineTotal: Number(l.lineTotal),
-	}));
-
-	const subtotal = Number(po.subtotal);
+	const subtotal = Number(po.subtotal ?? 0);
+	const discountPct = Number(po.supplierDiscountPercentage ?? 0);
+	const discountAmount = subtotal * (discountPct / 100);
 	const vatAmount = Number(po.vatAmount);
 	const totalAmount = Number(po.totalAmount);
+	const currencyLabel = po.currency ?? 'OMR';
+	const additionalCharges = po.additionalCharges ?? [];
 
 	const transportLabel = po.modeOfTransport
 		? (MODE_OF_TRANSPORT_LABELS[po.modeOfTransport as ModeOfTransportEnum] ??
 			po.modeOfTransport)
-		: '\u2014';
+		: '-';
 
 	return (
-		<Card className='rounded-2xl p-4 gap-0 shadow-none space-y-4'>
+		<Card className='rounded-2xl p-6 gap-0 shadow-none space-y-5 text-foreground bg-background'>
+			{/* Letterhead */}
 			{letterhead?.headerUrl && (
-				<div className='rounded-lg border overflow-hidden bg-muted/30'>
+				<div className='relative pb-4'>
 					<Image
 						src={letterhead.headerUrl}
 						alt={letterhead.name}
 						width={800}
 						height={150}
-						className='w-full h-28 object-contain p-2'
+						className='w-full h-auto max-h-32 object-fill mx-auto'
+						unoptimized
+					/>
+					{letterhead.isoFormNumber && (
+						<p className='absolute right-0 bottom-0 text-[10px] text-muted-foreground'>
+							ISO Form No: {letterhead.isoFormNumber}
+						</p>
+					)}
+				</div>
+			)}
+
+			<p className='text-center text-base font-bold underline underline-offset-4'>
+				PURCHASE ORDER
+			</p>
+
+			{/* PO reference fields */}
+			<div className='rounded-xl border border-border overflow-hidden'>
+				<div className='grid grid-cols-4 divide-x divide-border'>
+					<div className='p-3'>
+						<InfoField label='PO Date' value={formatDate(po.poDate) ?? '-'} />
+					</div>
+					<div className='p-3'>
+						<InfoField
+							label='PO Number'
+							value={po.poNumber}
+							valueClassName='font-mono'
+						/>
+					</div>
+					<div className='p-3'>
+						<InfoField label='Requisition No.' value={po.requisitionNumber} />
+					</div>
+					<div className='p-3'>
+						<InfoField label='Currency' value={po.currency ?? '-'} />
+					</div>
+				</div>
+				<div className='border-t border-border grid grid-cols-2 divide-x divide-border'>
+					<div className='p-3'>
+						<InfoField
+							label='Subject / Quotation Ref.'
+							value={po.subject || '-'}
+						/>
+					</div>
+					<div className='p-3'>
+						<InfoField
+							label='Document Ref. No.'
+							value={po.isoDocumentRef || '-'}
+						/>
+					</div>
+				</div>
+			</div>
+
+			{/* Parties */}
+			<div className='rounded-xl border border-border grid grid-cols-2 divide-x divide-border'>
+				<div className='p-4'>
+					<p className='text-[10px] uppercase tracking-wide text-muted-foreground font-medium mb-2'>
+						Supplier
+					</p>
+					<p className='text-sm font-semibold'>{po.toSupplier ?? '-'}</p>
+					{po.toSupplierAddress && (
+						<p className='text-sm text-muted-foreground whitespace-pre-line mt-1'>
+							{po.toSupplierAddress}
+						</p>
+					)}
+				</div>
+				<div className='p-4'>
+					<p className='text-[10px] uppercase tracking-wide text-muted-foreground font-medium mb-2'>
+						Correspondence Address
+					</p>
+					{po.correspondenceOrgName && (
+						<p className='text-sm font-semibold'>{po.correspondenceOrgName}</p>
+					)}
+					<p className='text-sm text-muted-foreground whitespace-pre-line mt-1'>
+						{po.correspondenceAddress ?? '-'}
+					</p>
+				</div>
+			</div>
+
+			{/* Terms & Delivery */}
+			<div className='rounded-xl border border-border grid grid-cols-2 divide-x divide-border'>
+				<div className='p-4'>
+					<p className='text-[10px] uppercase tracking-wide text-muted-foreground font-medium mb-3'>
+						Terms &amp; Conditions
+					</p>
+					<div className='space-y-2 text-sm'>
+						<TermRow label='Payment Terms' value={po.paymentTerms} />
+						<TermRow label='Mode of Transport' value={transportLabel} />
+						<TermRow label='Incoterms' value={po.deliveryTerms} />
+						<TermRow label='Inspection' value={po.inspectionTerms} />
+					</div>
+				</div>
+				<div className='p-4'>
+					<p className='text-[10px] uppercase tracking-wide text-muted-foreground font-medium mb-3'>
+						Delivery
+					</p>
+					<div className='space-y-2 text-sm'>
+						<TermRow label='Deliver to' value={po.deliveryTo} />
+						<TermRow
+							label='Required by'
+							value={formatDate(po.deliveryRequiredBy)}
+						/>
+					</div>
+				</div>
+			</div>
+
+			<p className='text-sm text-muted-foreground'>
+				Please arrange to supply the under-mentioned items as per the terms
+				&amp; conditions of this order.
+			</p>
+
+			{/* Line items table */}
+			<div className='rounded-xl border border-border overflow-hidden'>
+				<table className='w-full text-sm'>
+					<thead>
+						<tr className='divide-x divide-border bg-muted/50 text-left text-[11px] uppercase tracking-wide text-muted-foreground'>
+							<th className='px-3 py-2 font-medium w-14'>Sr.</th>
+							<th className='px-3 py-2 font-medium'>Product Description</th>
+							<th className='px-3 py-2 font-medium text-right w-28'>Qty</th>
+							<th className='px-3 py-2 font-medium text-right w-32'>
+								Unit Price
+							</th>
+							<th className='px-3 py-2 font-medium text-right w-32'>Amount</th>
+						</tr>
+					</thead>
+					<tbody className='divide-y divide-border'>
+						{po.polines.map((line) => {
+							const uom = line.requisitionLine?.uom ?? '';
+							return (
+								<tr key={line.id} className='divide-x divide-border'>
+									<td className='px-3 py-2 align-top text-center'>
+										{line.srNo}
+									</td>
+									<td className='px-3 py-2 align-top'>
+										<p className='font-medium'>{line.productName}</p>
+									</td>
+									<td className='px-3 py-2 text-right align-top tabular-nums'>
+										{Number(line.quantity)}
+										{uom && (
+											<span className='text-muted-foreground ml-1'>{uom}</span>
+										)}
+									</td>
+									<td className='px-3 py-2 text-right align-top tabular-nums'>
+										{Number(line.unitRate).toFixed(3)}
+									</td>
+									<td className='px-3 py-2 text-right align-top tabular-nums'>
+										{Number(line.lineTotal).toFixed(3)}
+									</td>
+								</tr>
+							);
+						})}
+					</tbody>
+					<tfoot className='divide-y divide-border border-t border-border'>
+						{discountPct > 0 && (
+							<tr className='divide-x divide-border'>
+								<td
+									colSpan={4}
+									className='px-3 py-2 text-right text-muted-foreground'
+								>
+									Discount ({discountPct}%)
+								</td>
+								<td className='px-3 py-2 text-right tabular-nums text-muted-foreground'>
+									-{discountAmount.toFixed(3)}
+								</td>
+							</tr>
+						)}
+						{additionalCharges.map((charge) => (
+							<tr key={charge.id} className='divide-x divide-border'>
+								<td
+									colSpan={4}
+									className='px-3 py-2 text-right text-muted-foreground'
+								>
+									{charge.label}
+								</td>
+								<td className='px-3 py-2 text-right tabular-nums text-muted-foreground'>
+									{Number(charge.amount).toFixed(3)}
+								</td>
+							</tr>
+						))}
+						{vatAmount !== 0 && (
+							<tr className='divide-x divide-border'>
+								<td
+									colSpan={4}
+									className='px-3 py-2 text-right text-muted-foreground'
+								>
+									VAT
+								</td>
+								<td className='px-3 py-2 text-right tabular-nums text-muted-foreground'>
+									{vatAmount.toFixed(3)}
+								</td>
+							</tr>
+						)}
+						<tr className='divide-x divide-border bg-muted/30'>
+							<td colSpan={4} className='px-3 py-2 text-right font-bold'>
+								Total ({currencyLabel})
+								{po.totalAmountWords && (
+									<span className='block text-xs font-normal text-muted-foreground'>
+										{po.totalAmountWords}
+									</span>
+								)}
+							</td>
+							<td className='px-3 py-2 text-right font-bold tabular-nums'>
+								{totalAmount.toFixed(3)}
+							</td>
+						</tr>
+						{po.currency !== 'OMR' && po.rateToOmanRial && (
+							<tr className='divide-x divide-border'>
+								<td colSpan={4} className='px-3 py-2 text-right'>
+									<span className='font-semibold'>Total (OMR)</span>
+									<span className='block text-xs text-muted-foreground'>
+										Rate: 1 {po.currency} = {Number(po.rateToOmanRial)} OMR
+									</span>
+								</td>
+								<td className='px-3 py-2 text-right font-bold tabular-nums'>
+									OMR {(totalAmount * Number(po.rateToOmanRial)).toFixed(3)}
+								</td>
+							</tr>
+						)}
+					</tfoot>
+				</table>
+			</div>
+
+			{po.confirmationWriteup && (
+				<div className='rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-4 py-3 text-sm'>
+					{po.confirmationWriteup}
+				</div>
+			)}
+
+			{po.documentsRequired.length > 0 && (
+				<div className='text-sm'>
+					<p className='text-[10px] uppercase tracking-wide text-muted-foreground font-medium mb-2'>
+						Documents Required
+					</p>
+					<ul className='space-y-0.5'>
+						{po.documentsRequired.map((doc, i) => (
+							<li key={`${doc}-${i}`} className='text-sm'>
+								{i + 1}. {doc}
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
+
+			{po.termsAndConditions.length > 0 && (
+				<div className='text-sm'>
+					<p className='text-[10px] uppercase tracking-wide text-muted-foreground font-medium mb-2'>
+						Notes
+					</p>
+					<ul className='space-y-0.5'>
+						{po.termsAndConditions.map((term, i) => (
+							<li key={`${term}-${i}`} className='text-sm'>
+								{i + 1}. {term}
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
+
+			{/* Signature block */}
+			<div className='text-sm space-y-1 pt-2'>
+				<p>
+					You are requested to confirm receipt and your acceptance to the above
+					Purchase Order.
+				</p>
+				<p className='text-muted-foreground'>
+					Thanking You &amp; Yours Faithfully,
+				</p>
+				<p className='font-semibold pt-2'>
+					FOR {(letterhead?.name ?? '').toUpperCase()}
+				</p>
+				{stamp?.stampUrl && (
+					<Image
+						src={stamp.stampUrl}
+						alt={stamp.name}
+						width={100}
+						height={100}
+						className='w-24 h-24 object-contain mt-2'
+						unoptimized
+					/>
+				)}
+			</div>
+
+			{/* Footer */}
+			{footer?.footerUrl && (
+				<div className='pt-2 border-t border-border'>
+					<Image
+						src={footer.footerUrl}
+						alt={footer.name}
+						width={800}
+						height={150}
+						className='w-full h-auto max-h-24 object-contain mx-auto'
 						unoptimized
 					/>
 				</div>
 			)}
 
-			<div className='flex items-start justify-between'>
-				<div>
-					<p className='text-[11px] uppercase tracking-wide text-muted-foreground'>
-						Purchase Order
-					</p>
-					<p className='text-lg font-bold font-mono'>{po.poNumber}</p>
-				</div>
-				<div className='text-right'>
-					<p className='text-sm font-semibold'>
-						{po.correspondenceAddress?.split('\n')[0] ?? ''}
-					</p>
-					{po.isoDocumentRef && (
-						<p className='text-xs text-muted-foreground'>
-							Ref: {po.isoDocumentRef}
-						</p>
-					)}
-					<p className='text-xs text-muted-foreground'>
-						{formatDate(po.poDate) ?? '\u2014'}
-					</p>
-				</div>
-			</div>
-
-			<Separator />
-
-			<div className='grid grid-cols-4 gap-x-6 gap-y-4'>
-				<DetailField uppercase label='Supplier' value={po.toSupplier} />
-				<DetailField uppercase label='Currency' value={po.currency} />
-				<DetailField
-					uppercase
-					label='Payment terms'
-					value={po.paymentTerms || '\u2014'}
-				/>
-				<DetailField
-					uppercase
-					label='Delivery date'
-					value={formatDate(po.deliveryRequiredBy) ?? '\u2014'}
-				/>
-				<DetailField uppercase label='Shipping' value={transportLabel} />
-				<DetailField
-					uppercase
-					label='Deliver to'
-					value={po.deliveryTo || '\u2014'}
-				/>
-			</div>
-
-			{po.subject && (
-				<div>
-					<p className='text-[11px] uppercase tracking-wide text-muted-foreground'>
-						Subject
-					</p>
-					<p className='text-sm'>{po.subject}</p>
-				</div>
-			)}
-
-			<PaginatedTable
-				data={lineData}
-				columns={columns}
-				isLoading={false}
-				page={1}
-				totalCount={lineData.length}
-				pageSize={lineData.length || 10}
-				onPageChange={() => {}}
-				emptyMessage='No line items.'
-				stickyLastColumn={false}
-				hidePagination
-			/>
-
-			<div className='flex justify-end'>
-				<div className='space-y-1 min-w-[280px]'>
-					<div className='flex justify-between text-sm text-muted-foreground'>
-						<span>Subtotal</span>
-						<span>{formatCurrency(subtotal)}</span>
-					</div>
-					<div className='flex justify-between text-sm text-muted-foreground'>
-						<span>VAT</span>
-						<span>{formatCurrency(vatAmount)}</span>
-					</div>
-					<div className='flex justify-between text-sm font-semibold pt-1'>
-						<span>Total</span>
-						<span>{formatCurrency(totalAmount)}</span>
-					</div>
-				</div>
-			</div>
-
-			<Separator />
-
-			<div className='grid grid-cols-2 gap-6'>
-				{po.termsAndConditions.length > 0 && (
-					<div>
-						<p className='text-[11px] uppercase tracking-wide text-muted-foreground font-semibold mb-2'>
-							Terms & Conditions
-						</p>
-						<ul className='space-y-1'>
-							{po.termsAndConditions.map((term) => (
-								<li key={term} className='text-sm flex gap-2'>
-									<span className='text-muted-foreground'>&bull;</span>
-									{term}
-								</li>
-							))}
-						</ul>
-					</div>
-				)}
-				{po.documentsRequired.length > 0 && (
-					<div>
-						<p className='text-[11px] uppercase tracking-wide text-muted-foreground font-semibold mb-2'>
-							Documents Required
-						</p>
-						<ul className='space-y-1'>
-							{po.documentsRequired.map((doc) => (
-								<li key={doc} className='text-sm flex gap-2'>
-									<span className='text-muted-foreground'>&bull;</span>
-									{doc}
-								</li>
-							))}
-						</ul>
-					</div>
-				)}
-			</div>
-
-			{(footer?.footerUrl || stamp?.stampUrl) && (
-				<>
-					<Separator />
-					<div className='grid grid-cols-2 gap-4'>
-						{footer?.footerUrl && (
-							<div>
-								<p className='text-[11px] uppercase tracking-wide text-muted-foreground mb-1'>
-									Footer
-								</p>
-								<div className='rounded-lg border overflow-hidden bg-muted/30'>
-									<Image
-										src={footer.footerUrl}
-										alt={footer.name}
-										width={800}
-										height={150}
-										className='w-full h-24 object-contain p-2'
-										unoptimized
-									/>
-								</div>
-							</div>
-						)}
-						{stamp?.stampUrl && (
-							<div>
-								<p className='text-[11px] uppercase tracking-wide text-muted-foreground mb-1'>
-									Stamp
-								</p>
-								<div className='rounded-lg border overflow-hidden bg-muted/30 size-24'>
-									<Image
-										src={stamp.stampUrl}
-										alt={stamp.name}
-										width={200}
-										height={200}
-										className='w-full h-full object-contain p-2'
-										unoptimized
-									/>
-								</div>
-							</div>
-						)}
-					</div>
-				</>
-			)}
-
-			<div className='flex justify-end'>
+			{/* Download */}
+			<div className='flex justify-end pt-2'>
 				<Button
 					type='button'
 					variant='outline'
@@ -233,5 +353,20 @@ export function PoPreview({ po }: PoPreviewProps) {
 				</Button>
 			</div>
 		</Card>
+	);
+}
+
+function TermRow({
+	label,
+	value,
+}: {
+	label: string;
+	value: string | null | undefined;
+}) {
+	return (
+		<div className='flex'>
+			<span className='text-muted-foreground w-36 shrink-0'>{label}</span>
+			<span>{value || '-'}</span>
+		</div>
 	);
 }

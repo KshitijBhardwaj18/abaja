@@ -25,7 +25,7 @@ export function CartonHeader({
 	return (
 		<SectionHeader
 			title='Carton'
-			description='Corrugated carton specifications — board, flute, print and dimensions.'
+			description='Corrugated carton specifications - board, flute, print and dimensions.'
 			actions={
 				<>
 					<Button variant='outline' onClick={onImport}>

@@ -8,4 +8,5 @@ export enum RequisitionStatusEnum {
 	REJECTED = 'REJECTED',
 	WITHDRAWN = 'WITHDRAWN',
 	NEEDS_REVISION = 'NEEDS_REVISION',
+	CANCELLED = 'CANCELLED',
 }

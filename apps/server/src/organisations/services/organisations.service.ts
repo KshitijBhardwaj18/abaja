@@ -13,7 +13,10 @@ import type {
 import type { OrganisationsQueryDto } from '../dto/organisations-query.dto';
 
 const ORGANISATION_INCLUDE = {
-	organisationSites: { orderBy: { createdAt: 'asc' } },
+	siteLinks: {
+		include: { site: true },
+		orderBy: { site: { createdAt: 'asc' } },
+	},
 	categories: {
 		include: { category: true },
 	},
@@ -24,13 +27,44 @@ const ORGANISATION_INCLUDE = {
 export class OrganisationsService {
 	constructor(private readonly prisma: PrismaService) {}
 
-	async getStats() {
+	async getStats(userId: string) {
+		const user = await this.prisma.user.findUnique({
+			where: { id: userId },
+			include: {
+				designation: true,
+			},
+		});
+		if (!user) {
+			throw new NotFoundException(`User with id '${userId}' not found`);
+		}
+
+		const where: Prisma.OrganisationWhereInput = {};
+		const whereSite: Prisma.OrganisationSiteWhereInput = {};
+
+		if (user.designation?.name === DesignationNameEnum.REQUESTER) {
+			where.userOrganisations = {
+				some: { userId },
+			};
+			whereSite.organisations = {
+				some: { organisation: { userOrganisations: { some: { userId } } } },
+			};
+		}
+
+		if (user.designation?.name === DesignationNameEnum.FACTORY_MANAGER) {
+			where.factoryManagerId = userId;
+			whereSite.organisations = {
+				some: { organisation: { factoryManagerId: userId } },
+			};
+		}
+
 		const [totalOrganisations, activeOrganisations, totalSites, activeSites] =
 			await Promise.all([
-				this.prisma.organisation.count(),
-				this.prisma.organisation.count({ where: { isActive: true } }),
-				this.prisma.organisationSite.count(),
-				this.prisma.organisationSite.count({ where: { isActive: true } }),
+				this.prisma.organisation.count({ where }),
+				this.prisma.organisation.count({ where: { ...where, isActive: true } }),
+				this.prisma.organisationSite.count({ where: whereSite }),
+				this.prisma.organisationSite.count({
+					where: { ...whereSite, isActive: true },
+				}),
 			]);
 
 		return { totalOrganisations, activeOrganisations, totalSites, activeSites };
@@ -54,7 +88,18 @@ export class OrganisationsService {
 		return org;
 	}
 
-	async getOrganisations(query: OrganisationsQueryDto) {
+	async getOrganisations(query: OrganisationsQueryDto, userId: string) {
+		const user = await this.prisma.user.findUnique({
+			where: { id: userId },
+			include: {
+				designation: true,
+			},
+		});
+
+		if (!user) {
+			throw new NotFoundException(`User with id '${userId}' not found`);
+		}
+
 		const page = Math.max(1, Number.isFinite(query.page) ? query.page : 1);
 		const pageSize = Math.min(
 			100,
@@ -63,6 +108,19 @@ export class OrganisationsService {
 		const skip = (page - 1) * pageSize;
 
 		const where: Prisma.OrganisationWhereInput = {};
+
+		if (user.designation?.name === DesignationNameEnum.REQUESTER) {
+			where.userOrganisations = {
+				some: {
+					userId,
+				},
+			};
+		}
+
+		if (user.designation?.name === DesignationNameEnum.FACTORY_MANAGER) {
+			where.factoryManagerId = userId;
+		}
+
 		if (query.search) {
 			where.OR = [
 				{ name: { contains: query.search, mode: 'insensitive' } },
@@ -133,6 +191,13 @@ export class OrganisationsService {
 				address: dto.address,
 				isFMApprovalRequired: dto.isFMApprovalRequired ?? false,
 				factoryManagerId: dto.factoryManagerId ?? null,
+				vatNumber: dto.vatNumber,
+				taxNumber: dto.taxNumber,
+				phone: dto.phone,
+				email: dto.email,
+				website: dto.website,
+				vatSuspensionNo: dto.vatSuspensionNo,
+				customsCode: dto.customsCode,
 				categories: uniqueCategoryIds.length
 					? {
 							create: uniqueCategoryIds.map((categoryId) => ({
@@ -229,6 +294,17 @@ export class OrganisationsService {
 					}),
 					...(dto.factoryManagerId !== undefined && {
 						factoryManagerId: dto.factoryManagerId || null,
+					}),
+					...(dto.vatNumber !== undefined && { vatNumber: dto.vatNumber }),
+					...(dto.taxNumber !== undefined && { taxNumber: dto.taxNumber }),
+					...(dto.phone !== undefined && { phone: dto.phone }),
+					...(dto.email !== undefined && { email: dto.email }),
+					...(dto.website !== undefined && { website: dto.website }),
+					...(dto.vatSuspensionNo !== undefined && {
+						vatSuspensionNo: dto.vatSuspensionNo,
+					}),
+					...(dto.customsCode !== undefined && {
+						customsCode: dto.customsCode,
 					}),
 				},
 				include: ORGANISATION_INCLUDE,

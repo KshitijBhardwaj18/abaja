@@ -24,13 +24,13 @@ import { Input } from '@repo/ui/components/input';
 import { Label } from '@repo/ui/components/label';
 import { Textarea } from '@repo/ui/components/textarea';
 import { format } from 'date-fns';
-import { FileCheck, FilePlus, Upload, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { DatePicker } from '@/components/general/DatePicker';
 import LoadingButton from '@/components/general/LoadingButton';
 import RequiredStar from '@/components/general/RequiredStar';
 import SearchableSelect from '@/components/general/SearchableSelect';
+import { FileUploadSection } from '@/components/shared/file-upload-section';
 import {
 	useCreateDocumentMutation,
 	useUpdateDocumentMutation,
@@ -69,7 +69,6 @@ export function AddDocumentModal({
 
 	const [files, setFiles] = useState<File[]>([]);
 	const [removeAttachmentIds, setRemoveAttachmentIds] = useState<string[]>([]);
-	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const form = useForm<DocumentFormInput>({
 		resolver: zodResolver(DocumentFormSchema),
@@ -105,15 +104,6 @@ export function AddDocumentModal({
 			label: s.name,
 		})),
 	];
-
-	const handleFileDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
-		e.preventDefault();
-		setFiles((prev) => [...prev, ...Array.from(e.dataTransfer.files)]);
-	}, []);
-
-	const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-		setFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])]);
-	};
 
 	const existingAttachments = (document?.attachments ?? []).filter(
 		(a) => !removeAttachmentIds.includes(a.id)
@@ -264,76 +254,21 @@ export function AddDocumentModal({
 
 						<div className='space-y-1.5'>
 							<Label>Attachments</Label>
-							<div
-								className='flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border p-6 transition-colors hover:border-primary/50 hover:bg-muted/50'
-								onDragOver={(e) => e.preventDefault()}
-								onDrop={handleFileDrop}
-								onClick={() => fileInputRef.current?.click()}
-							>
-								<Upload className='size-6 text-muted-foreground' />
-								<span className='text-sm text-muted-foreground'>
-									Upload image or PDF — you can add several
-								</span>
-								<input
-									ref={fileInputRef}
-									type='file'
-									multiple
-									className='hidden'
-									onChange={handleFileSelect}
-								/>
-							</div>
-
-							{existingAttachments.length > 0 && (
-								<div className='mt-2 space-y-1'>
-									{existingAttachments.map((a) => (
-										<div
-											key={a.id}
-											className='flex items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-1.5 text-sm'
-										>
-											<FileCheck className='size-4 shrink-0 text-green-600' />
-											<span className='flex-1 truncate'>{a.name}</span>
-											<button
-												type='button'
-												className='text-xs text-muted-foreground hover:text-destructive'
-												onClick={() =>
-													setRemoveAttachmentIds((prev) => [...prev, a.id])
-												}
-											>
-												Remove
-											</button>
-										</div>
-									))}
-								</div>
-							)}
-
-							{files.length > 0 && (
-								<div className='mt-2 space-y-1'>
-									{files.map((file, idx) => (
-										<div
-											key={`new-${idx}-${file.name}`}
-											className='flex items-center gap-2 rounded-md border border-dashed border-primary/40 bg-primary/5 px-3 py-1.5 text-sm'
-										>
-											<FilePlus className='size-4 shrink-0 text-primary' />
-											<span className='flex-1 truncate'>{file.name}</span>
-											<span className='text-xs text-muted-foreground shrink-0'>
-												New
-											</span>
-											<Button
-												type='button'
-												variant='ghost'
-												size='icon'
-												className='size-6 shrink-0'
-												onClick={() =>
-													setFiles((prev) => prev.filter((_, i) => i !== idx))
-												}
-											>
-												<X className='size-3.5' />
-											</Button>
-										</div>
-									))}
-								</div>
-							)}
-
+							<FileUploadSection
+								accept='image/*,.pdf'
+								hint='Upload image or PDF — you can add several'
+								multiple
+								pendingFiles={files}
+								onFilesChange={setFiles}
+								savedAttachments={existingAttachments.map((a) => ({
+									id: a.id,
+									name: a.name,
+									url: a.url,
+								}))}
+								onDeleteSaved={(id) =>
+									setRemoveAttachmentIds((prev) => [...prev, id])
+								}
+							/>
 							{!hasMinAttachment && (
 								<p className='text-xs text-destructive mt-1'>
 									At least one attachment is required.

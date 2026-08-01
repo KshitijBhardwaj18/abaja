@@ -107,9 +107,6 @@ function CartonSpecField({
 			<div className='flex items-start justify-between gap-3'>
 				<div>
 					<p className='text-sm font-medium'>Carton specification</p>
-					<p className='text-[11px] text-muted-foreground'>
-						Turn on to add the carton's board spec.
-					</p>
 				</div>
 				<Switch
 					checked={enabled}
@@ -133,10 +130,6 @@ function CartonSpecField({
 								className='w-full bg-background'
 							/>
 						</FormControl>
-						<p className='text-[11px] text-muted-foreground'>
-							Optional — prefills the spec below; you can still edit every
-							field.
-						</p>
 					</FormItem>
 
 					<div className='grid grid-cols-2 gap-4'>
@@ -347,9 +340,6 @@ function CartonSpecField({
 								)}
 							/>
 						</div>
-						<p className='text-[11px] text-muted-foreground'>
-							Length × Width × Height.
-						</p>
 					</FormItem>
 				</div>
 			)}

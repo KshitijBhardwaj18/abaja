@@ -66,7 +66,7 @@ export class CartonsController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all cartons (no pagination)' })
-	@RequirePermissions(PERMISSIONS.CARTONS_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllCartons() {
 		return this.service.getAllCartons();
 	}

@@ -118,6 +118,7 @@ export function ImportDocumentSelector({
 			<PopoverTrigger asChild>
 				<div className='w-full'>
 					<Button
+						type='button'
 						variant='outline'
 						role='combobox'
 						aria-expanded={open}

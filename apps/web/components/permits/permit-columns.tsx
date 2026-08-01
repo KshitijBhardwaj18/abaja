@@ -75,7 +75,7 @@ export function getPermitColumns(
 				<span className='tabular-nums'>
 					{row.original.originalQty
 						? Number(row.original.originalQty).toLocaleString()
-						: '—'}{' '}
+						: '-'}{' '}
 					{row.original.originalUom && (
 						<span className='text-muted-foreground text-xs'>
 							{row.original.originalUom}
@@ -93,7 +93,7 @@ export function getPermitColumns(
 					{row.original.availableQty !== null &&
 					row.original.availableQty !== undefined
 						? Number(row.original.availableQty).toLocaleString()
-						: '—'}{' '}
+						: '-'}{' '}
 					{row.original.availableUom && (
 						<span className='text-muted-foreground text-xs'>
 							{row.original.availableUom}
@@ -109,7 +109,7 @@ export function getPermitColumns(
 			cell: ({ row }) =>
 				row.original.expiryDate
 					? format(new Date(row.original.expiryDate), 'dd MMM yyyy')
-					: '—',
+					: '-',
 		},
 		{
 			accessorKey: 'updatedAt',

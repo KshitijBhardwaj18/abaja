@@ -20,6 +20,8 @@ export const getRequisitionStatusLabel = (status: RequisitionStatusEnum) => {
 			return 'Returned for revision';
 		case RequisitionStatusEnum.WITHDRAWN:
 			return 'Withdrawn';
+		case RequisitionStatusEnum.CANCELLED:
+			return 'Cancelled';
 		default:
 			return status;
 	}

@@ -18,6 +18,7 @@ export type InboxQueryParams = {
 	search?: string;
 	tag?: string;
 	box?: 'sent';
+	requisitionId?: string;
 	supplierIds?: string[];
 	handlerIds?: string[];
 	dateFrom?: string;

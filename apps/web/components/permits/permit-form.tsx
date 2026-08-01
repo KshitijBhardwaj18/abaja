@@ -18,9 +18,11 @@ import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { DatePicker } from '@/components/general/DatePicker';
 import SearchableSelect from '@/components/general/SearchableSelect';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { FileUploadSection } from '@/components/shared/file-upload-section';
 import { FormSection } from '@/components/shared/form-section';
 import { QuantityInput } from '@/components/shared/quantity-input';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import { useAllOrganisationsQuery, useAllUomsQuery } from '@/queries';
 
 interface ExistingAttachment {
@@ -86,34 +88,25 @@ export function PermitForm({
 
 	const attachment = form.watch('attachment') as File | null;
 
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
+
 	return (
 		<Form {...form}>
-			<form
-				id='permit-form'
-				onSubmit={form.handleSubmit(onSubmit)}
-				className='space-y-6'
-			>
-				{/* Section 1 — Permit / Exemption Details */}
+			<UnsavedChangesGuard when={form.formState.isDirty} />
+			<form id='permit-form' onSubmit={handleSubmit} className='space-y-6'>
+				{/* Section 1 - Permit / Exemption Details */}
 				<FormSection icon={FileText} title='Permit / Exemption details'>
 					<div className='grid grid-cols-6 gap-4 items-start'>
 						<FormField
 							control={form.control}
-							name='organisationId'
+							name='permitNumber'
 							render={({ field }) => (
 								<FormItem className='col-span-2'>
 									<FormLabel>
-										Importer (organisation){' '}
-										<span className='text-destructive'>*</span>
+										Permit number <span className='text-destructive'>*</span>
 									</FormLabel>
 									<FormControl>
-										<SearchableSelect
-											options={organisationOptions}
-											value={field.value}
-											onChange={field.onChange}
-											placeholder='Select importer'
-											searchPlaceholder='Search importers...'
-											isLoading={isOrgsLoading}
-										/>
+										<Input {...field} placeholder='e.g. MCI/2024/1234' />
 									</FormControl>
 									<FormMessage />
 								</FormItem>
@@ -142,14 +135,22 @@ export function PermitForm({
 
 						<FormField
 							control={form.control}
-							name='permitNumber'
+							name='organisationId'
 							render={({ field }) => (
 								<FormItem className='col-span-2'>
 									<FormLabel>
-										Permit number <span className='text-destructive'>*</span>
+										Importer (organisation){' '}
+										<span className='text-destructive'>*</span>
 									</FormLabel>
 									<FormControl>
-										<Input {...field} placeholder='e.g. MCI/2024/1234' />
+										<SearchableSelect
+											options={organisationOptions}
+											value={field.value}
+											onChange={field.onChange}
+											placeholder='Select importer'
+											searchPlaceholder='Search importers...'
+											isLoading={isOrgsLoading}
+										/>
 									</FormControl>
 									<FormMessage />
 								</FormItem>
@@ -241,9 +242,10 @@ export function PermitForm({
 											value={field.value}
 											onValueChange={field.onChange}
 											uom={form.watch('originalUom')}
-											onUomChange={(v) =>
-												form.setValue('originalUom', v, { shouldDirty: true })
-											}
+											onUomChange={(v) => {
+												form.setValue('originalUom', v, { shouldDirty: true });
+												form.setValue('availableUom', v, { shouldDirty: true });
+											}}
 											uomOptions={uomOptions}
 										/>
 									</FormControl>
@@ -266,9 +268,10 @@ export function PermitForm({
 											value={field.value}
 											onValueChange={field.onChange}
 											uom={form.watch('availableUom')}
-											onUomChange={(v) =>
-												form.setValue('availableUom', v, { shouldDirty: true })
-											}
+											onUomChange={(v) => {
+												form.setValue('availableUom', v, { shouldDirty: true });
+												form.setValue('originalUom', v, { shouldDirty: true });
+											}}
 											uomOptions={uomOptions}
 										/>
 									</FormControl>
@@ -286,7 +289,7 @@ export function PermitForm({
 									<FormControl>
 										<Textarea
 											{...field}
-											placeholder='Any extra details — added by the procurement handler.'
+											placeholder='Any extra details - added by the procurement handler.'
 											className='min-h-[80px] resize-y'
 										/>
 									</FormControl>

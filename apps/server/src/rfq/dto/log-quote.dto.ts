@@ -14,6 +14,21 @@ import {
 	ValidateNested,
 } from 'class-validator';
 
+// The cost's label is entered once at the line-item level (shared across
+// suppliers) - a supplier's quote only ever supplies an amount against an
+// already-existing RfqLineItemAddedCost id.
+export class AddedCostAmountDto {
+	@ApiProperty({ description: 'RfqLineItemAddedCost id this amount is for' })
+	@IsUUID()
+	@IsNotEmpty()
+	addedCostId: string;
+
+	@ApiProperty({ description: 'Amount quoted by this supplier for the cost' })
+	@IsNumber()
+	@Min(0)
+	amount: number;
+}
+
 export class QuoteLineItemDto {
 	@ApiProperty({ description: 'RFQ line item ID' })
 	@IsUUID()
@@ -45,6 +60,13 @@ export class QuoteLineItemDto {
 	@IsString()
 	@IsOptional()
 	paymentTerms?: string;
+
+	@ApiProperty({ required: false, type: [AddedCostAmountDto] })
+	@IsArray()
+	@ValidateNested({ each: true })
+	@Type(() => AddedCostAmountDto)
+	@IsOptional()
+	addedCostAmounts?: AddedCostAmountDto[];
 }
 
 export class LogQuoteDto {
@@ -67,6 +89,15 @@ export class LogQuoteDto {
 	@Max(100)
 	@IsOptional()
 	discountPct?: number;
+
+	@ApiProperty({
+		required: false,
+		description: '1 unit of currency = this many Oman Rial',
+	})
+	@IsNumber()
+	@Min(0)
+	@IsOptional()
+	rateToOmanRial?: number;
 
 	@ApiProperty({
 		required: false,

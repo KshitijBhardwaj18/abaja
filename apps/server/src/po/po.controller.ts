@@ -35,15 +35,25 @@ export class PoController {
 	@Get()
 	@ApiOperation({ summary: 'Get all POs for the shipments page' })
 	@RequirePermissions(PERMISSIONS.PO_VIEW)
-	async getPosForShipmentsPage() {
-		return this.poService.getPosForShipmentsPage();
+	async getPosForShipmentsPage(@Session() session: UserSession) {
+		return this.poService.getPosForShipmentsPage(session.user.id);
+	}
+
+	@Get('for-billing')
+	@ApiOperation({ summary: 'Get all POs eligible to invoice against' })
+	@RequirePermissions(PERMISSIONS.PO_VIEW)
+	async getPosForBilling(@Session() session: UserSession) {
+		return this.poService.getPosForBilling(session.user.id);
 	}
 
 	@Get(':requestId/suppliers')
 	@ApiOperation({ summary: 'Get awarded suppliers for a request' })
 	@RequirePermissions(PERMISSIONS.PO_VIEW)
-	async getAwardedSuppliers(@Param('requestId') requestId: string) {
-		return this.poService.getAwardedSuppliers(requestId);
+	async getAwardedSuppliers(
+		@Param('requestId') requestId: string,
+		@Session() session: UserSession
+	) {
+		return this.poService.getAwardedSuppliers(requestId, session.user.id);
 	}
 
 	@Post(':requestId/suppliers/:supplierId/po')
@@ -72,7 +82,8 @@ export class PoController {
 		return this.poService.createLocalPurchaseOrder(
 			requestId,
 			session.user.id,
-			dto.lineIds
+			dto.lineIds,
+			dto.purchaseType
 		);
 	}
 
@@ -80,16 +91,20 @@ export class PoController {
 	@ApiOperation({ summary: 'Get all POs for a requisition' })
 	@RequirePermissions(PERMISSIONS.PO_VIEW)
 	async getPosByRequisition(
-		@Param('requisitionId', ParseUUIDPipe) requisitionId: string
+		@Param('requisitionId', ParseUUIDPipe) requisitionId: string,
+		@Session() session: UserSession
 	) {
-		return this.poService.getPosByRequisition(requisitionId);
+		return this.poService.getPosByRequisition(requisitionId, session.user.id);
 	}
 
 	@Get(':poId')
 	@ApiOperation({ summary: 'Get a purchase order by ID' })
 	@RequirePermissions(PERMISSIONS.PO_VIEW)
-	async getPurchaseOrder(@Param('poId', ParseUUIDPipe) poId: string) {
-		return this.poService.getPurchaseOrder(poId);
+	async getPurchaseOrder(
+		@Param('poId', ParseUUIDPipe) poId: string,
+		@Session() session: UserSession
+	) {
+		return this.poService.getPurchaseOrder(poId, session.user.id);
 	}
 
 	@Patch(':poId')
@@ -138,9 +153,10 @@ export class PoController {
 	@RequirePermissions(PERMISSIONS.PO_REJECT)
 	async returnPo(
 		@Param('poId', ParseUUIDPipe) poId: string,
-		@Body() dto: ReturnPoDto
+		@Body() dto: ReturnPoDto,
+		@Session() session: UserSession
 	) {
-		return this.poService.returnPo(poId, dto.reason);
+		return this.poService.returnPo(poId, dto.reason, session.user.id);
 	}
 
 	@Patch(':poId/send')

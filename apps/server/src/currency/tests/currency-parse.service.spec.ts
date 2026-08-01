@@ -13,7 +13,6 @@ const buildBuffer = (rows: Record<string, string | null>[]): Buffer => {
 
 const validRow = {
 	'ISO Currency Code': 'OMR',
-	'Numeric ISO Currency Code': '512',
 	'Currency Symbol': 'ر.ع.',
 	'Currency Desc.': 'Omani Rial',
 };
@@ -57,7 +56,6 @@ describe('CurrencyParseService', () => {
 				validRow,
 				{
 					'ISO Currency Code': 'USD',
-					'Numeric ISO Currency Code': '840',
 					'Currency Symbol': '$',
 					'Currency Desc.': 'US Dollar',
 				},
@@ -70,7 +68,6 @@ describe('CurrencyParseService', () => {
 			const buffer = buildBuffer([
 				{
 					'ISO Currency Code': 'OMR',
-					'Numeric ISO Currency Code': null,
 					'Currency Symbol': null,
 					'Currency Desc.': 'Omani Rial',
 				},
@@ -83,7 +80,6 @@ describe('CurrencyParseService', () => {
 			const buffer = buildBuffer([
 				{
 					'ISO Currency Code': '  OMR  ',
-					'Numeric ISO Currency Code': '  512  ',
 					'Currency Symbol': '  ر.ع.  ',
 					'Currency Desc.': '  Omani Rial  ',
 				},
@@ -106,7 +102,6 @@ describe('CurrencyParseService', () => {
 			const buffer = buildBuffer([
 				{
 					'ISO Currency Code': '',
-					'Numeric ISO Currency Code': '512',
 					'Currency Symbol': 'ر.ع.',
 					'Currency Desc.': 'Omani Rial',
 				},
@@ -120,7 +115,6 @@ describe('CurrencyParseService', () => {
 			const buffer = buildBuffer([
 				{
 					'ISO Currency Code': 'XYZ',
-					'Numeric ISO Currency Code': null,
 					'Currency Symbol': null,
 					'Currency Desc.': 'Fake Currency',
 				},
@@ -134,7 +128,6 @@ describe('CurrencyParseService', () => {
 			const buffer = buildBuffer([
 				{
 					'ISO Currency Code': 'omr',
-					'Numeric ISO Currency Code': '512',
 					'Currency Symbol': 'ر.ع.',
 					'Currency Desc.': 'Omani Rial',
 				},
@@ -147,7 +140,6 @@ describe('CurrencyParseService', () => {
 			const buffer = buildBuffer([
 				{
 					'ISO Currency Code': 'OMR',
-					'Numeric ISO Currency Code': '512',
 					'Currency Symbol': 'ر.ع.',
 					'Currency Desc.': '',
 				},
@@ -221,7 +213,6 @@ describe('CurrencyParseService', () => {
 			const fakeRows: any = [
 				{
 					'ISO Currency Code': 'OMR',
-					'Numeric ISO Currency Code': null,
 					'Currency Symbol': null,
 					'Currency Desc.': 'Omani Rial',
 				},
@@ -237,13 +228,11 @@ describe('CurrencyParseService', () => {
 			const buffer = buildBuffer([
 				{
 					'ISO Currency Code': '',
-					'Numeric ISO Currency Code': null,
 					'Currency Symbol': null,
 					'Currency Desc.': '',
 				},
 				{
 					'ISO Currency Code': '',
-					'Numeric ISO Currency Code': null,
 					'Currency Symbol': null,
 					'Currency Desc.': 'Omani Rial',
 				},

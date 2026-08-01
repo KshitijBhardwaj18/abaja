@@ -1,7 +1,9 @@
 'use client';
 
 import type { CargoRow, CreateFreightRequestInput } from '@repo/types';
+import { Card, CardHeader, CardTitle } from '@repo/ui/components/card';
 import { computeVolumeCbm, computeVolumeWeight } from '@repo/utils';
+import { Package } from 'lucide-react';
 import { useCallback, useMemo } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { PaginatedTable } from '@/components/paginated-table';
@@ -68,72 +70,73 @@ export function CargoSection({ form }: CargoSectionProps) {
 	}, [rows]);
 
 	return (
-		<div className='space-y-2'>
-			<PaginatedTable
-				data={rows}
-				columns={columns}
-				isLoading={false}
-				page={1}
-				totalCount={rows.length}
-				pageSize={rows.length || 10}
-				onPageChange={() => {}}
-				emptyMessage='No cargo items.'
-				stickyLastColumn={false}
-				hidePagination
-				cellClassName='align-top'
-				toolbar={
-					<div className='flex items-center justify-between px-4 py-3 border-b border-border/60'>
-						<div>
-							<p className='text-xs font-semibold uppercase tracking-wide text-muted-foreground'>
-								Cargo ({rows.length})
-							</p>
-						</div>
+		<Card className='overflow-hidden shadow-none p-0 gap-0'>
+			<div className='space-y-2'>
+				<PaginatedTable
+					data={rows}
+					columns={columns}
+					isLoading={false}
+					page={1}
+					totalCount={rows.length}
+					pageSize={rows.length || 10}
+					onPageChange={() => {}}
+					emptyMessage='No cargo items.'
+					stickyLastColumn={false}
+					hidePagination
+					cellClassName='align-top'
+					toolbar={
+						<CardHeader className='border-b border-border bg-muted px-5 py-3!'>
+							<CardTitle className='flex items-center gap-2 text-base'>
+								<Package className='size-5 text-primary' />
+								Cargo details
+							</CardTitle>
+						</CardHeader>
+					}
+				/>
+
+				{rows.length > 0 && (
+					<div className='flex items-center gap-6 px-4 py-2 text-sm text-muted-foreground'>
+						<span>
+							Packages{' '}
+							<span className='font-medium text-foreground'>
+								{totals.packages}
+							</span>
+						</span>
+						<span>
+							Gross{' '}
+							<span className='font-medium text-foreground'>
+								{totals.gross.toFixed(2)} kg
+							</span>
+						</span>
+						<span>
+							Net{' '}
+							<span className='font-medium text-foreground'>
+								{totals.net.toFixed(2)} kg
+							</span>
+						</span>
+						<span>
+							Volume{' '}
+							<span className='font-medium text-foreground'>
+								{totals.volume.toFixed(3)} CBM
+							</span>
+						</span>
+						<span>
+							Chargeable{' '}
+							<span className='font-medium text-foreground'>
+								{totals.chargeable.toFixed(2)} kg
+							</span>
+						</span>
 					</div>
-				}
-			/>
+				)}
 
-			{rows.length > 0 && (
-				<div className='flex items-center gap-6 px-4 py-2 text-sm text-muted-foreground'>
-					<span>
-						Packages{' '}
-						<span className='font-medium text-foreground'>
-							{totals.packages}
-						</span>
-					</span>
-					<span>
-						Gross{' '}
-						<span className='font-medium text-foreground'>
-							{totals.gross.toFixed(2)} kg
-						</span>
-					</span>
-					<span>
-						Net{' '}
-						<span className='font-medium text-foreground'>
-							{totals.net.toFixed(2)} kg
-						</span>
-					</span>
-					<span>
-						Volume{' '}
-						<span className='font-medium text-foreground'>
-							{totals.volume.toFixed(3)} CBM
-						</span>
-					</span>
-					<span>
-						Chargeable{' '}
-						<span className='font-medium text-foreground'>
-							{totals.chargeable.toFixed(2)} kg
-						</span>
-					</span>
-				</div>
-			)}
-
-			{form.formState.errors.cargoItems && (
-				<p className='text-sm text-destructive px-4'>
-					{Array.isArray(form.formState.errors.cargoItems)
-						? 'Please fill in all required cargo item fields (description, quantity).'
-						: (form.formState.errors.cargoItems.message as string)}
-				</p>
-			)}
-		</div>
+				{form.formState.errors.cargoItems && (
+					<p className='text-sm text-destructive px-4'>
+						{Array.isArray(form.formState.errors.cargoItems)
+							? 'Please fill in all required cargo item fields (description, quantity).'
+							: (form.formState.errors.cargoItems.message as string)}
+					</p>
+				)}
+			</div>
+		</Card>
 	);
 }

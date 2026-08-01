@@ -32,7 +32,7 @@ export class OrganisationsExportService {
 		const items = await this.prisma.organisation.findMany({
 			where,
 			include: {
-				organisationSites: true,
+				siteLinks: { include: { site: true } },
 				categories: { include: { category: true } },
 			},
 			orderBy: { name: 'asc' },
@@ -44,7 +44,7 @@ export class OrganisationsExportService {
 			item.isoFormNumber || '',
 			item.address || '',
 			item.isFMApprovalRequired ? 'Required' : '',
-			item?.organisationSites?.map((s) => s.name).join(', ') || '',
+			item?.siteLinks?.map((l) => l.site.name).join(', ') || '',
 			item.categories.map((c) => c.category.name).join(', '),
 		]);
 

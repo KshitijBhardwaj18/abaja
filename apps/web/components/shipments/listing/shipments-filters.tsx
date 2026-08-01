@@ -5,8 +5,8 @@ import {
 	MODE_OF_TRANSPORT_OPTIONS,
 } from '@repo/constants';
 import { Input } from '@repo/ui/components/input';
+import { MultiSelect } from '@repo/ui/components/multi-select';
 import { Search } from 'lucide-react';
-import SearchableSelect from '@/components/general/SearchableSelect';
 
 const STATUS_OPTIONS = FREIGHT_STATUS_OPTIONS.map((o) => ({
 	value: o.value,
@@ -16,10 +16,10 @@ const STATUS_OPTIONS = FREIGHT_STATUS_OPTIONS.map((o) => ({
 interface ShipmentsFiltersProps {
 	search: string;
 	onSearchChange: (value: string) => void;
-	modeOfTransport?: string;
-	onModeOfTransportChange: (value: string | undefined) => void;
-	status?: string;
-	onStatusChange: (value: string | undefined) => void;
+	modeOfTransport: string[];
+	onModeOfTransportChange: (value: string[]) => void;
+	status: string[];
+	onStatusChange: (value: string[]) => void;
 }
 
 export function ShipmentsFilters({
@@ -43,30 +43,28 @@ export function ShipmentsFilters({
 			</div>
 
 			<div className='w-48'>
-				<SearchableSelect
-					options={[
-						{ value: '__all__', label: 'All modes' },
-						...MODE_OF_TRANSPORT_OPTIONS,
-					]}
-					value={modeOfTransport ?? '__all__'}
-					onChange={(v) =>
-						onModeOfTransportChange(v === '__all__' ? undefined : v)
-					}
+				<MultiSelect
+					key={modeOfTransport.length === 0 ? 'empty' : 'has-value'}
+					options={[...MODE_OF_TRANSPORT_OPTIONS]}
+					defaultValue={modeOfTransport}
+					onValueChange={onModeOfTransportChange}
 					placeholder='Mode of transport'
-					searchPlaceholder='Search mode...'
+					compact
+					maxCount={1}
+					className='w-full'
 				/>
 			</div>
 
 			<div className='w-48'>
-				<SearchableSelect
-					options={[
-						{ value: '__all__', label: 'All statuses' },
-						...STATUS_OPTIONS,
-					]}
-					value={status ?? '__all__'}
-					onChange={(v) => onStatusChange(v === '__all__' ? undefined : v)}
+				<MultiSelect
+					key={status.length === 0 ? 'empty' : 'has-value'}
+					options={STATUS_OPTIONS}
+					defaultValue={status}
+					onValueChange={onStatusChange}
 					placeholder='Status'
-					searchPlaceholder='Search status...'
+					compact
+					maxCount={1}
+					className='w-full'
 				/>
 			</div>
 		</div>

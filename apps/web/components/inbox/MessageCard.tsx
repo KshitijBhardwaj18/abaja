@@ -173,7 +173,7 @@ export function MessageCard({
 							<span className='inline-block w-10 text-muted-foreground/70'>
 								to:
 							</span>
-							{message.toRecipients.join(', ') || '—'}
+							{message.toRecipients.join(', ') || '-'}
 						</div>
 						<div>
 							<span className='inline-block w-10 text-muted-foreground/70'>

@@ -117,7 +117,7 @@ export function ReassignHandlersDialog({
 				lineId: line.id,
 				// Always send an explicit value (never `undefined`) so a row's
 				// handler state on save exactly matches what's shown in the
-				// dialog — `null` means "clear back to default", not "untouched".
+				// dialog - `null` means "clear back to default", not "untouched".
 				handlerId: row.handlerId || null,
 				purchaseType: locked ? undefined : row.purchaseType || undefined,
 			};
@@ -157,7 +157,7 @@ export function ReassignHandlersDialog({
 							<Lock className='size-3.5 text-muted-foreground shrink-0' />
 							<span>{defaultHandlerName ?? 'Not set'}</span>
 							<span className='text-xs text-muted-foreground ml-auto'>
-								Fixed at approval — cannot be changed
+								Fixed at approval - cannot be changed
 							</span>
 						</div>
 					</div>

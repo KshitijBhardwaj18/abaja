@@ -1,5 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@repo/db';
+import { PrismaClient, UserStatus } from '@repo/db';
 import {
 	emailOtpTemplate,
 	sendMail,
@@ -70,11 +70,17 @@ async function assertUserOfType(
 	if (!email) return;
 	const user = await prismaClient.user.findUnique({
 		where: { email },
-		select: { userType: true },
+		select: { userType: true, status: true },
 	});
 	if (!user || user.userType !== userType) {
 		throw new APIError('UNAUTHORIZED', {
 			message: 'User is not added in the system.',
+		});
+	}
+	if (user.status === UserStatus.INACTIVE) {
+		throw new APIError('UNAUTHORIZED', {
+			message:
+				'This account has been deactivated. Please contact your administrator.',
 		});
 	}
 }

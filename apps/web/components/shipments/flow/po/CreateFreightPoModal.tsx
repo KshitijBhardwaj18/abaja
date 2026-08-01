@@ -1,5 +1,6 @@
 'use client';
 
+import type { FreightPoCargoItem } from '@repo/types';
 import { Badge } from '@repo/ui/components/badge';
 import { Checkbox } from '@repo/ui/components/checkbox';
 import {
@@ -16,7 +17,6 @@ import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import LoadingButton from '@/components/general/LoadingButton';
 import { useCreateFreightPoMutation } from '@/queries';
-import type { FreightPoCargoItem } from '@/services/freight-po.service';
 
 interface CreateFreightPoModalProps {
 	open: boolean;

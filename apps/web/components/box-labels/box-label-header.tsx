@@ -25,7 +25,7 @@ export function BoxLabelHeader({
 	return (
 		<SectionHeader
 			title='Box / Label'
-			description='Box and label specifications — dimensions, colour and board.'
+			description='Box and label specifications - dimensions, colour and board.'
 			actions={
 				<>
 					<Button variant='outline' onClick={onImport}>

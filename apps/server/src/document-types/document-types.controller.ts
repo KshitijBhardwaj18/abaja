@@ -55,7 +55,7 @@ export class DocumentTypesController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all document types' })
-	@RequirePermissions(PERMISSIONS.DOCUMENT_TYPES_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllDocumentTypes() {
 		return this.documentTypesService.getAllDocumentTypes();
 	}

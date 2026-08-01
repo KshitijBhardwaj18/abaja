@@ -28,7 +28,7 @@ export class DesignationController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all designations' })
-	@RequirePermissions(PERMISSIONS.DESIGNATIONS_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllDesignations() {
 		return this.designationService.getAllDesignations();
 	}

@@ -53,7 +53,7 @@ export class CurrencyController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all currencies' })
-	@RequirePermissions(PERMISSIONS.CURRENCY_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllCurrencies() {
 		return await this.currencyService.getAllCurrencies();
 	}

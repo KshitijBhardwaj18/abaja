@@ -9,17 +9,17 @@ export enum POStatusEnum {
 }
 
 export enum ModeOfTransportEnum {
-	BY_AIR = 'BY_AIR',
-	BY_SEA = 'BY_SEA',
-	BY_ROAD = 'BY_ROAD',
-	BY_COURIER = 'BY_COURIER',
+	AIR = 'AIR',
+	SEA = 'SEA',
+	ROAD = 'ROAD',
+	COURIER = 'COURIER',
 }
 
 export const MODE_OF_TRANSPORT_LABELS: Record<ModeOfTransportEnum, string> = {
-	[ModeOfTransportEnum.BY_AIR]: 'By air',
-	[ModeOfTransportEnum.BY_SEA]: 'By sea',
-	[ModeOfTransportEnum.BY_ROAD]: 'By road',
-	[ModeOfTransportEnum.BY_COURIER]: 'By courier',
+	[ModeOfTransportEnum.AIR]: 'Air',
+	[ModeOfTransportEnum.SEA]: 'Sea',
+	[ModeOfTransportEnum.ROAD]: 'Road',
+	[ModeOfTransportEnum.COURIER]: 'Courier',
 };
 
 export enum PurchaseTypeEnum {

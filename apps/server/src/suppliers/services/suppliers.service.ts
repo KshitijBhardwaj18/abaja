@@ -4,10 +4,9 @@ import {
 	Logger,
 	NotFoundException,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AuditLogCategory, Prisma, SupplierStatus } from '@repo/db';
 import { SupplierOnboardingAuditActivity } from '@repo/enums';
-import { AuditEvents } from 'src/audit-logs/audit-logs.events';
+import { AuditEmitter } from 'src/audit-logs/audit-emitter.service';
 import { sendSupplierInvite } from 'src/common/auth';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { CreateSupplierDto } from '../dto/create-supplier.dto';
@@ -38,8 +37,15 @@ export class SuppliersService {
 
 	constructor(
 		private readonly prisma: PrismaService,
-		private readonly eventEmitter: EventEmitter2
+		private readonly auditEmitter: AuditEmitter
 	) {}
+
+	async getAllSuppliers() {
+		return this.prisma.supplier.findMany({
+			select: { id: true, name: true, code: true },
+			orderBy: { name: 'asc' },
+		});
+	}
 
 	async getSuppliers(query: SuppliersQueryDto) {
 		const page = Math.max(1, Number.isFinite(query.page) ? query.page : 1);
@@ -92,12 +98,6 @@ export class SuppliersService {
 		}));
 
 		return { data, totalCount, page, limit: pageSize };
-	}
-
-	async getAllSuppliers() {
-		return this.prisma.supplier.findMany({
-			include: SUPPLIER_INCLUDE,
-		});
 	}
 
 	async getStats() {
@@ -165,7 +165,7 @@ export class SuppliersService {
 					return supplier;
 				});
 
-				this.eventEmitter.emit(AuditEvents.LOG, {
+				this.auditEmitter.emit({
 					entity: AuditLogCategory.SUPPLIER,
 					activity: SupplierOnboardingAuditActivity.CREATED,
 					supplierId: created.id,
@@ -175,7 +175,7 @@ export class SuppliersService {
 
 				try {
 					await this.sendInviteAndMark(created.id, created.email);
-					this.eventEmitter.emit(AuditEvents.LOG, {
+					this.auditEmitter.emit({
 						entity: AuditLogCategory.SUPPLIER,
 						activity: SupplierOnboardingAuditActivity.INVITE_SENT,
 						supplierId: created.id,
@@ -217,7 +217,7 @@ export class SuppliersService {
 		}
 
 		await this.sendInviteAndMark(supplier.id, supplier.email);
-		this.eventEmitter.emit(AuditEvents.LOG, {
+		this.auditEmitter.emit({
 			entity: AuditLogCategory.SUPPLIER,
 			activity: SupplierOnboardingAuditActivity.INVITE_RESENT,
 			supplierId: supplier.id,

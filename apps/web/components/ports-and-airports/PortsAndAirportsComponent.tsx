@@ -94,7 +94,7 @@ export function PortsAndAirportsComponent() {
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
 				<SectionHeader
 					title='Ports & Airports'
-					description='Freight location master — sea ports (UN/LOCODE) and airports (IATA) used as POL and POD on import shipments.'
+					description='Freight location master - sea ports (UN/LOCODE) and airports (IATA) used as POL and POD on import shipments.'
 					actions={
 						<>
 							<RoleWrapper

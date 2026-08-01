@@ -22,3 +22,11 @@ export const ORGANISATIONS_IMPORT_HEADERS = [
 	'Address',
 	'Status',
 ] as const;
+
+export const SITES_IMPORT_HEADERS = [
+	'Site Code',
+	'Site Name',
+	'Org Code',
+] as const;
+
+export const SITES_REQUIRED_IMPORT_HEADERS = ['Site Name', 'Org Code'] as const;

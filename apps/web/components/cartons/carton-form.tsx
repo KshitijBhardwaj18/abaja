@@ -29,7 +29,9 @@ import { Package } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import SearchableSelect from '@/components/general/SearchableSelect';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { FormSection } from '@/components/shared/form-section';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import {
 	useAllCategoriesQuery,
 	useAllOrganisationsQuery,
@@ -75,7 +77,7 @@ export function CartonForm({
 	const organisationOptions = useMemo(
 		() =>
 			organisations.map((o) => ({
-				label: `${o.code} — ${o.name}`,
+				label: `${o.code} - ${o.name}`,
 				value: o.id,
 			})),
 		[organisations]
@@ -100,7 +102,7 @@ export function CartonForm({
 		onDirtyChange?.(form.formState.isDirty);
 	}, [form.formState.isDirty, onDirtyChange]);
 
-	// Default new cartons to the first category with Carton Master enabled —
+	// Default new cartons to the first category with Carton Master enabled -
 	// the user can still change it, this just saves the extra click most of
 	// the time.
 	useEffect(() => {
@@ -111,13 +113,12 @@ export function CartonForm({
 		}
 	}, [categories, defaultValues?.categoryId, form]);
 
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
+
 	return (
 		<Form {...form}>
-			<form
-				id='carton-form'
-				onSubmit={form.handleSubmit(onSubmit)}
-				className='space-y-6'
-			>
+			<UnsavedChangesGuard when={form.formState.isDirty} />
+			<form id='carton-form' onSubmit={handleSubmit} className='space-y-6'>
 				<FormSection icon={Package} title='Carton Details'>
 					<div className='grid grid-cols-6 gap-4 items-start'>
 						{/* Code */}

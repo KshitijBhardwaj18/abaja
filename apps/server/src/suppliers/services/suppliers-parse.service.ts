@@ -89,11 +89,21 @@ export class SuppliersParseService {
 				continue;
 			}
 
+			const categoryCodes =
+				row.Categories &&
+				typeof row.Categories === 'string' &&
+				row.Categories.trim() !== ''
+					? row.Categories.split(',')
+							.map((c) => c.trim())
+							.filter(Boolean)
+					: undefined;
+
 			parsed.push({
 				name: name.trim(),
 				email: email.trim().toLowerCase(),
 				country: country.trim(),
 				types: types as SupplierType[],
+				categoryCodes,
 			});
 		}
 

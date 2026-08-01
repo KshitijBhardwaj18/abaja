@@ -20,6 +20,7 @@ interface ConfirmDialogProps {
 	title: string;
 	description: string;
 	confirmLabel: string;
+	cancelLabel?: string;
 	confirmVariant?: 'default' | 'destructive';
 	isPending: boolean;
 	onConfirm: (reason?: string) => void;
@@ -33,6 +34,7 @@ export function ConfirmDialog({
 	title,
 	description,
 	confirmLabel,
+	cancelLabel = 'Cancel',
 	confirmVariant = 'default',
 	isPending,
 	onConfirm,
@@ -70,7 +72,9 @@ export function ConfirmDialog({
 				)}
 
 				<AlertDialogFooter>
-					<AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+					<AlertDialogCancel disabled={isPending}>
+						{cancelLabel}
+					</AlertDialogCancel>
 					<Button
 						onClick={handleConfirm}
 						disabled={isPending || (showReasonInput && !reason.trim())}

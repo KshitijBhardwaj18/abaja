@@ -5,11 +5,19 @@ import type {
 	RequisitionsQueryParams,
 	UpdateRequisitionPayload,
 } from '@repo/types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+	type QueryClient,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { downloadBlob } from '@/lib/download-blob';
 import { RequisitionsService } from '@/services/requisitions.service';
+import { PO_QUERY_KEY } from './po.query';
+import { QUOTE_COMPARISON_QUERY_KEY } from './quote-comparison.query';
+import { RFQ_QUERY_KEY } from './rfq.query';
 
 export const REQUISITIONS_QUERY_KEY = {
 	all: ['requisitions'] as const,
@@ -18,12 +26,42 @@ export const REQUISITIONS_QUERY_KEY = {
 	detail: (id: string) => [...REQUISITIONS_QUERY_KEY.all, id] as const,
 	revisionThreads: (id: string) =>
 		[...REQUISITIONS_QUERY_KEY.all, id, 'revision-threads'] as const,
+	filterOptions: () =>
+		[...REQUISITIONS_QUERY_KEY.all, 'filter-options'] as const,
 };
+
+// Requisition/line-item mutations change state that the RFQ, PO, and Quote
+// Comparison tabs on the same requisition-detail page also read (status
+// badges, which lines are eligible for sourcing/PO creation, etc.) - those
+// tabs stay mounted across a tab switch, so invalidating only the
+// requisitions key left them showing stale data until a hard refresh.
+// Quote Comparison is keyed by rfqId, not requisitionId, so it can't be
+// narrowed here - invalidate its whole namespace instead.
+function invalidateRequisitionRelated(
+	queryClient: QueryClient,
+	requisitionId: string
+) {
+	queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+	queryClient.invalidateQueries({
+		queryKey: RFQ_QUERY_KEY.byRequisition(requisitionId),
+	});
+	queryClient.invalidateQueries({
+		queryKey: PO_QUERY_KEY.byRequisition(requisitionId),
+	});
+	queryClient.invalidateQueries({ queryKey: QUOTE_COMPARISON_QUERY_KEY.all });
+}
 
 export const useRequisitionsQuery = (params?: RequisitionsQueryParams) => {
 	return useQuery({
 		queryKey: REQUISITIONS_QUERY_KEY.list(params),
 		queryFn: () => RequisitionsService.getRequisitions(params),
+	});
+};
+
+export const useRequisitionFilterOptionsQuery = () => {
+	return useQuery({
+		queryKey: REQUISITIONS_QUERY_KEY.filterOptions(),
+		queryFn: () => RequisitionsService.getFilterOptions(),
 	});
 };
 
@@ -84,8 +122,8 @@ export const useUpdateRequisitionMutation = () => {
 			id: string;
 			data: UpdateRequisitionPayload;
 		}) => RequisitionsService.updateRequisition(id, data),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+		onSuccess: (_data, variables) => {
+			invalidateRequisitionRelated(queryClient, variables.id);
 		},
 	});
 };
@@ -110,9 +148,9 @@ export const useCancelRequisitionMutation = () => {
 
 	return useMutation({
 		mutationFn: (id: string) => RequisitionsService.cancelRequisition(id),
-		onSuccess: (data) => {
+		onSuccess: (data, id) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, id);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -125,9 +163,9 @@ export const useReSubmitRequisitionMutation = () => {
 
 	return useMutation({
 		mutationFn: (id: string) => RequisitionsService.reSubmitRequisition(id),
-		onSuccess: (data) => {
+		onSuccess: (data, id) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, id);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -141,9 +179,9 @@ export const useApproveRequisitionMutation = () => {
 	return useMutation({
 		mutationFn: ({ id, ...data }: { id: string } & ApproveRequisitionInput) =>
 			RequisitionsService.approveRequisition(id, data),
-		onSuccess: (data) => {
+		onSuccess: (data, variables) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, variables.id);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -157,9 +195,9 @@ export const useReassignHandlersMutation = () => {
 	return useMutation({
 		mutationFn: ({ id, ...data }: { id: string } & ReassignHandlersInput) =>
 			RequisitionsService.reassignHandlers(id, data),
-		onSuccess: (data) => {
+		onSuccess: (data, variables) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, variables.id);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -173,9 +211,9 @@ export const useRejectRequisitionMutation = () => {
 	return useMutation({
 		mutationFn: ({ id, reason }: { id: string; reason: string }) =>
 			RequisitionsService.rejectRequisition(id, reason),
-		onSuccess: (data) => {
+		onSuccess: (data, variables) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, variables.id);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -189,9 +227,9 @@ export const useRequestRevisionMutation = () => {
 	return useMutation({
 		mutationFn: ({ id, reason }: { id: string; reason: string }) =>
 			RequisitionsService.requestRevision(id, reason),
-		onSuccess: (data) => {
+		onSuccess: (data, variables) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, variables.id);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -228,9 +266,9 @@ export const useApproveLineItemMutation = () => {
 			requisitionId: string;
 			lineId: string;
 		}) => RequisitionsService.approveLineItem(requisitionId, lineId),
-		onSuccess: (data) => {
+		onSuccess: (data, variables) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, variables.requisitionId);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -251,9 +289,9 @@ export const useReturnLineItemMutation = () => {
 			lineId: string;
 			reason: string;
 		}) => RequisitionsService.returnLineItem(requisitionId, lineId, reason),
-		onSuccess: (data) => {
+		onSuccess: (data, variables) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, variables.requisitionId);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -272,9 +310,9 @@ export const useCancelLineItemMutation = () => {
 			requisitionId: string;
 			lineId: string;
 		}) => RequisitionsService.cancelLineItem(requisitionId, lineId),
-		onSuccess: (data) => {
+		onSuccess: (data, variables) => {
 			toast.success(data.message);
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+			invalidateRequisitionRelated(queryClient, variables.requisitionId);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);
@@ -295,8 +333,8 @@ export const useUpdateEtaDateMutation = () => {
 			lineId: string;
 			etaDate?: string;
 		}) => RequisitionsService.updateEtaDate(requisitionId, lineId, etaDate),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: REQUISITIONS_QUERY_KEY.all });
+		onSuccess: (_data, variables) => {
+			invalidateRequisitionRelated(queryClient, variables.requisitionId);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message);

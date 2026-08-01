@@ -181,13 +181,82 @@ describe('UsersService', () => {
 		it('returns all active users', async () => {
 			const users = [{ id: 'user-1', name: 'Test' }];
 			mockPrisma.user.findMany.mockResolvedValue(users);
+			mockPrisma.user.findUnique.mockResolvedValue({
+				id: 'caller-1',
+				designation: { name: 'REQUESTER' },
+			});
 
-			const result = await service.getAllUsers({});
+			const result = await service.getAllUsers({}, 'caller-1');
 
 			expect(result).toEqual(users);
 			expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
 				expect.objectContaining({
 					where: { status: UserStatus.ACTIVE },
+				})
+			);
+		});
+
+		it('applies the organisationId filter for non-privileged callers', async () => {
+			mockPrisma.user.findMany.mockResolvedValue([]);
+			mockPrisma.user.findUnique.mockResolvedValue({
+				id: 'caller-1',
+				designation: { name: 'REQUESTER' },
+			});
+
+			await service.getAllUsers(
+				{ designation: 'REQUESTER', organisationId: 'org-1' },
+				'caller-1'
+			);
+
+			expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: expect.objectContaining({
+						userOrganisations: { some: { organisationId: 'org-1' } },
+					}),
+				})
+			);
+		});
+
+		it('skips the organisationId filter when the caller is a Purchase Head', async () => {
+			mockPrisma.user.findMany.mockResolvedValue([]);
+			mockPrisma.user.findUnique.mockResolvedValue({
+				id: 'caller-1',
+				designation: { name: 'PURCHASE_HEAD' },
+			});
+
+			await service.getAllUsers(
+				{ designation: 'REQUESTER', organisationId: 'org-1' },
+				'caller-1'
+			);
+
+			expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: {
+						status: UserStatus.ACTIVE,
+						designation: { name: 'REQUESTER' },
+					},
+				})
+			);
+		});
+
+		it('skips the organisationId filter when the caller is a Procurement Handler', async () => {
+			mockPrisma.user.findMany.mockResolvedValue([]);
+			mockPrisma.user.findUnique.mockResolvedValue({
+				id: 'caller-1',
+				designation: { name: 'PROCUREMENT_HANDLER' },
+			});
+
+			await service.getAllUsers(
+				{ designation: 'REQUESTER', organisationId: 'org-1' },
+				'caller-1'
+			);
+
+			expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
+				expect.objectContaining({
+					where: {
+						status: UserStatus.ACTIVE,
+						designation: { name: 'REQUESTER' },
+					},
 				})
 			);
 		});

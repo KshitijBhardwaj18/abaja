@@ -87,7 +87,7 @@ export function getExemptionColumns(
 				<span className='tabular-nums'>
 					{row.original.originalQty
 						? Number(row.original.originalQty).toLocaleString()
-						: '—'}{' '}
+						: '-'}{' '}
 					{row.original.originalUom && (
 						<span className='text-muted-foreground text-xs'>
 							{row.original.originalUom}
@@ -105,7 +105,7 @@ export function getExemptionColumns(
 					{row.original.availableQty !== null &&
 					row.original.availableQty !== undefined
 						? Number(row.original.availableQty).toLocaleString()
-						: '—'}{' '}
+						: '-'}{' '}
 					{row.original.availableUom && (
 						<span className='text-muted-foreground text-xs'>
 							{row.original.availableUom}

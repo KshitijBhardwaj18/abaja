@@ -55,6 +55,7 @@ export class CategoriesController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all categories' })
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllCategories() {
 		return this.categoriesService.getAllCategories();
 	}

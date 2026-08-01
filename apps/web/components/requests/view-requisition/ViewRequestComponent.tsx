@@ -10,16 +10,29 @@ import {
 	TabsTrigger,
 } from '@repo/ui/components/tabs';
 import { formatDate } from '@repo/utils';
-import { ArrowLeft, ClipboardList } from 'lucide-react';
+import {
+	ArrowLeft,
+	Check,
+	ClipboardList,
+	FileText,
+	FolderOpen,
+	Scale,
+	Send,
+} from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import GlobalLoading from '@/app/loading';
 import { PageHeader } from '@/components/page-header';
 import { DetailField } from '@/components/shared/detail-field';
+import { StatusPill } from '@/components/shared/status-pill';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRequisitionByIdQuery } from '@/queries';
-import { REQUISITION_STATUS_CONFIG } from '../requisition-status-config';
+import {
+	REQUISITION_BADGE_CONFIG,
+	REQUISITION_STATUS_CONFIG,
+} from '../requisition-status-config';
+import { RequisitionDocumentsTab } from './documents/RequisitionDocumentsTab';
 import { PurchaseOrderComponent } from './po/PurchaseOrderComponent';
 import { QuoteComparisonComponent } from './quote-comparison/QuoteComparisonComponent';
 import { HeaderActions } from './requests/header-actions';
@@ -33,9 +46,17 @@ const ViewRequestComponent = () => {
 	const { data: requisition, isLoading, error } = useRequisitionByIdQuery(id);
 	const user = useAuth();
 	const designation = user?.designation?.name;
-	const isRequester = designation === DesignationNameEnum.REQUESTER;
+	const isRequester =
+		designation === DesignationNameEnum.REQUESTER ||
+		designation === DesignationNameEnum.FACTORY_MANAGER;
 
-	const VALID_TABS = ['request', 'sourcing', 'quotes', 'po'];
+	// Lifted here (rather than local state inside PurchaseOrderComponent) since
+	// Radix's TabsContent unmounts inactive tabs by default - local state there
+	// would reset to null (closing the open PO card) every time the user
+	// switched away and back to this tab.
+	const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
+
+	const VALID_TABS = ['request', 'sourcing', 'quotes', 'po', 'documents'];
 	const tabFromUrl = searchParams.get('tab');
 	const activeTab =
 		tabFromUrl && VALID_TABS.includes(tabFromUrl) ? tabFromUrl : 'request';
@@ -56,12 +77,45 @@ const ViewRequestComponent = () => {
 	const status = requisition
 		? REQUISITION_STATUS_CONFIG[requisition.status as RequisitionStatusEnum]
 		: null;
+	const statusBadge = requisition
+		? REQUISITION_BADGE_CONFIG[requisition.status as RequisitionStatusEnum]
+		: null;
+
+	// Which of the 4 tabs the requisition is currently sitting at - tabs
+	// before it are done (checkmark), this one is in progress (dot), tabs
+	// after it haven't started yet (no indicator). Terminal negative statuses
+	// (rejected/withdrawn/cancelled/needs revision) are treated as still on
+	// the Request stage, since they never made it past approval.
+	const STAGE_ORDER: RequisitionStatusEnum[] = [
+		RequisitionStatusEnum.SOURCING,
+		RequisitionStatusEnum.COMPARISON,
+		RequisitionStatusEnum.ORDERED,
+	];
+	const currentStageIndex = requisition
+		? (() => {
+				const idx = STAGE_ORDER.indexOf(
+					requisition.status as RequisitionStatusEnum
+				);
+				if (idx !== -1) return idx + 1;
+				return requisition.status === RequisitionStatusEnum.CLOSED ? 3 : 0;
+			})()
+		: 0;
+
+	const tabIndicator = (tabIndex: number) => {
+		if (tabIndex < currentStageIndex) {
+			return <Check className='size-3.5 text-green-600' />;
+		}
+		if (tabIndex === currentStageIndex) {
+			return <span className='inline-block size-1.5 rounded-full bg-current' />;
+		}
+		return null;
+	};
 
 	return (
 		<>
 			<PageHeader breadcrumbs={['Procurement', 'Requests', 'View Request']} />
 			<div className='flex-1 min-w-0 overflow-y-auto pb-6 space-y-4'>
-				<div className='flex items-center gap-2 px-6 pt-6'>
+				<div className='flex items-center gap-2 px-6 pt-4'>
 					<Button
 						variant='ghost'
 						size='sm'
@@ -87,12 +141,12 @@ const ViewRequestComponent = () => {
 											{requisition.requisitionNumber ?? '–'}
 										</h1>
 										{status && (
-											<div className='flex items-center gap-1.5'>
-												<span
-													className={`inline-block size-2 rounded-full ${status.color}`}
-												/>
-												<span className='text-sm'>{status.label}</span>
-											</div>
+											<StatusPill
+												label={status.label}
+												dot={status.color}
+												bg={statusBadge?.bg ?? 'bg-muted'}
+												border={statusBadge?.border ?? 'border-border'}
+											/>
 										)}
 									</div>
 								</div>
@@ -117,7 +171,7 @@ const ViewRequestComponent = () => {
 								/>
 								<DetailField
 									uppercase
-									label='Delivery Site'
+									label='Site / Request for product group'
 									value={requisition.lines?.[0]?.site?.name}
 								/>
 								<DetailField
@@ -144,13 +198,30 @@ const ViewRequestComponent = () => {
 							<Tabs value={activeTab} onValueChange={handleTabChange}>
 								<div className='sticky top-0 z-50 bg-background border-b border-border/60  px-6 py-2'>
 									<TabsList>
-										<TabsTrigger value='request'>
-											<ClipboardList className='size-4 mr-1.5' />
+										<TabsTrigger value='request' className='gap-1.5'>
+											<ClipboardList className='size-4' />
 											Request
+											{tabIndicator(0)}
 										</TabsTrigger>
-										<TabsTrigger value='sourcing'>Sourcing & RFQ</TabsTrigger>
-										<TabsTrigger value='quotes'>Quote Comparison</TabsTrigger>
-										<TabsTrigger value='po'>Purchase Order</TabsTrigger>
+										<TabsTrigger value='sourcing' className='gap-1.5'>
+											<Send className='size-4' />
+											Sourcing & RFQ
+											{tabIndicator(1)}
+										</TabsTrigger>
+										<TabsTrigger value='quotes' className='gap-1.5'>
+											<Scale className='size-4' />
+											Quote Comparison
+											{tabIndicator(2)}
+										</TabsTrigger>
+										<TabsTrigger value='po' className='gap-1.5'>
+											<FileText className='size-4' />
+											Purchase Order
+											{tabIndicator(3)}
+										</TabsTrigger>
+										<TabsTrigger value='documents' className='gap-1.5'>
+											<FolderOpen className='size-4' />
+											Documents
+										</TabsTrigger>
 									</TabsList>
 								</div>
 								<TabsContent value='request' className='px-6'>
@@ -163,7 +234,14 @@ const ViewRequestComponent = () => {
 									<QuoteComparisonComponent requisition={requisition} />
 								</TabsContent>
 								<TabsContent value='po' className='px-6'>
-									<PurchaseOrderComponent requisition={requisition} />
+									<PurchaseOrderComponent
+										requisition={requisition}
+										selectedPoId={selectedPoId}
+										onSelectedPoIdChange={setSelectedPoId}
+									/>
+								</TabsContent>
+								<TabsContent value='documents' className='px-6'>
+									<RequisitionDocumentsTab requisitionId={id} />
 								</TabsContent>
 							</Tabs>
 						) : (

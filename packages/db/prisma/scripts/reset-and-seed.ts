@@ -1,7 +1,7 @@
 // IMPORTANT:
 // This script resets the database and seeds all master data.
 // It asks for confirmation before proceeding.
-// Order: clean DB → roles → designations → organisations → categories → currencies → UOMs → users → airports → seaports → airlines → container types → document types → box labels → cartons
+// Order: clean DB → roles → designations → organisations → categories → sites → currencies → UOMs → users → airports → seaports → airlines → container types → document types → box labels → cartons
 
 import * as readline from 'node:readline';
 import { PrismaClient } from '../../generated/prisma';
@@ -15,10 +15,16 @@ import { seedContainerTypes } from './all-container-types';
 import { seedCurrencies } from './all-currencies';
 import { seedDesignations } from './all-designations';
 import { seedDocumentTypes } from './all-document-types';
+import { seedAirConditioners } from './all-items-air-conditioners';
+import { seedAjayEnterprisesItems } from './all-items-ajay-enterprises';
+import { seedOmanAgroItems } from './all-items-oman-agro';
+import { seedOmanChemicalsItems } from './all-items-oman-chemicals';
+import { seedOmanHygienicItems } from './all-items-oman-hygienic';
 import { seedOrganisations } from './all-organisations';
 import { seedPayTerms } from './all-pay-terms';
 import { seedRoles } from './all-roles';
 import { seedSeaports } from './all-seaports';
+import { seedSites } from './all-sites';
 import { seedUoms } from './all-uoms';
 
 async function confirm(message: string): Promise<boolean> {
@@ -54,6 +60,7 @@ async function cleanDatabase(prisma: PrismaClient): Promise<void> {
 		'supplier_categories',
 		'suppliers',
 		'organisation_categories',
+		'site_organisations',
 		'organisation_sites',
 		'organisations',
 		'categories',
@@ -112,6 +119,24 @@ export async function resetAndSeed(prisma: PrismaClient): Promise<void> {
 	console.log('');
 
 	await seedCategories(prisma);
+	console.log('');
+
+	await seedSites(prisma);
+	console.log('');
+
+	await seedOmanAgroItems(prisma);
+	console.log('');
+
+	await seedOmanChemicalsItems(prisma);
+	console.log('');
+
+	await seedOmanHygienicItems(prisma);
+	console.log('');
+
+	await seedAjayEnterprisesItems(prisma);
+	console.log('');
+
+	await seedAirConditioners(prisma);
 	console.log('');
 
 	await seedCurrencies(prisma);

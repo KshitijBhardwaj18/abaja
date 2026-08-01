@@ -31,7 +31,7 @@ const TYPE_LABEL = new Map<string, string>(
 );
 
 const formatTypes = (types: string[]) =>
-	types.map((type) => TYPE_LABEL.get(type) ?? type).join(', ') || '—';
+	types.map((type) => TYPE_LABEL.get(type) ?? type).join(', ') || '-';
 
 const SECTIONS: { key: SectionKey; label: string }[] = [
 	{ key: 'company', label: 'Company Information' },
@@ -40,7 +40,7 @@ const SECTIONS: { key: SectionKey; label: string }[] = [
 	{ key: 'review', label: 'Review & Submit' },
 ];
 
-const formatCreated = (iso: string) => formatDateTime(iso) ?? '—';
+const formatCreated = (iso: string) => formatDateTime(iso) ?? '-';
 
 const sectionProgress = (data: OnboardingResponse, key: SectionKey) => {
 	if (key === 'review') return null;
@@ -152,7 +152,7 @@ export function OnboardingWizard({
 					<Meta label='Type' value={formatTypes(supplier.types)} />
 					<Meta
 						label='Categories'
-						value={supplier.categories.join(', ') || '—'}
+						value={supplier.categories.join(', ') || '-'}
 					/>
 					<Meta label='Created' value={formatCreated(supplier.createdAt)} />
 				</div>

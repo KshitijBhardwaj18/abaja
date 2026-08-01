@@ -47,6 +47,14 @@ export class InboxQueryDto {
 
 	@ApiProperty({
 		required: false,
+		description: 'Filter to emails tied to this requisition',
+	})
+	@IsUUID()
+	@IsOptional()
+	requisitionId?: string;
+
+	@ApiProperty({
+		required: false,
 		type: [String],
 		description: 'Filter by matched suppliers',
 	})

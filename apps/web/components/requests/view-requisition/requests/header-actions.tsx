@@ -4,7 +4,8 @@ import { PERMISSIONS } from '@repo/constants/dist';
 import type { RequisitionType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { hasAnyPermission } from '@repo/utils';
-import { Download, Loader2, Pencil, Send, Undo2 } from 'lucide-react';
+import { Inbox, Loader2, Pencil, Send, Undo2 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -13,7 +14,6 @@ import {
 	useCancelRequisitionMutation,
 	useReSubmitRequisitionMutation,
 } from '@/queries';
-import { downloadCsvFromRows } from '@/utils/csv-template';
 import RequestAuditTrail from '../audit-trail/RequestAuditTrail';
 
 interface HeaderActionsProps {
@@ -43,7 +43,15 @@ export function HeaderActions({ requisition }: HeaderActionsProps) {
 		PERMISSIONS.REQUESTS_WITHDRAW.value
 	);
 
-	const showReSubmit = requisition.status === 'NEEDS_REVISION' && canCreate;
+	const canViewInbox = hasAnyPermission(
+		user.permissions,
+		PERMISSIONS.INBOX_VIEW.value
+	);
+
+	const showReSubmit =
+		requisition.status === 'NEEDS_REVISION' &&
+		canCreate &&
+		requisition.requestedById === user.id;
 	const showWithdraw = requisition.status === 'PENDING_FM' && canWithdraw;
 	const showEdit =
 		(requisition.status === 'PENDING_FM' ||
@@ -67,34 +75,22 @@ export function HeaderActions({ requisition }: HeaderActionsProps) {
 		router.push(`/requests/edit/${requisition.id}`);
 	};
 
-	const handleExportCsv = () => {
-		const headers = ['Description', 'Type', 'Qty', 'UOM', 'Need by', 'Status'];
-		const rows = requisition.lines.map((line) => [
-			line.itemName,
-			line.purchaseType ?? '',
-			String(line.quantity),
-			line.uom,
-			new Date(line.needByDate).toLocaleDateString('en-GB', {
-				day: '2-digit',
-				month: 'short',
-				year: 'numeric',
-			}),
-			line.status,
-		]);
-		downloadCsvFromRows(headers, rows, `${requisition.requisitionNumber}.csv`);
-	};
-
 	return (
 		<>
 			<div className='flex items-center gap-2'>
-				<Button variant='outline' size='sm' onClick={handleExportCsv}>
-					<Download className='size-4 mr-1.5' />
-					Export CSV
-				</Button>
 				<RequestAuditTrail
 					id={requisition.id}
 					code={requisition.requisitionNumber}
 				/>
+
+				{canViewInbox && (
+					<Button variant='outline' size='sm' asChild>
+						<Link href={`/inbox?requisitionId=${requisition.id}`}>
+							<Inbox className='size-4 mr-1.5' />
+							Inbox
+						</Link>
+					</Button>
+				)}
 
 				{showEdit && (
 					<Button variant='outline' size='sm' onClick={handleEdit}>

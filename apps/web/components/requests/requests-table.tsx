@@ -18,6 +18,8 @@ interface RequestsTableProps {
 	onPageSizeChange?: (pageSize: number) => void;
 	onWithdraw: (id: string) => void;
 	onDuplicate: (id: string) => void;
+	isPinned: (id: string) => boolean;
+	onTogglePin: (id: string) => void;
 	rowSelection?: RowSelectionState;
 	onRowSelectionChange?: OnChangeFn<RowSelectionState>;
 }
@@ -32,6 +34,8 @@ export function RequestsTable({
 	onPageSizeChange,
 	onWithdraw,
 	onDuplicate,
+	isPinned,
+	onTogglePin,
 	rowSelection,
 	onRowSelectionChange,
 }: RequestsTableProps) {
@@ -39,8 +43,14 @@ export function RequestsTable({
 	const user = useAuth();
 
 	const columns = useMemo(
-		() => getRequestsColumns(user, { onWithdraw, onDuplicate }),
-		[user, onWithdraw, onDuplicate]
+		() =>
+			getRequestsColumns(user, {
+				onWithdraw,
+				onDuplicate,
+				isPinned,
+				onTogglePin,
+			}),
+		[user, onWithdraw, onDuplicate, isPinned, onTogglePin]
 	);
 
 	const handleRowClick = useCallback(
@@ -61,6 +71,7 @@ export function RequestsTable({
 			onPageChange={onPageChange}
 			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No requests found.'
+			stickyColumnCount={2}
 			onRowClick={handleRowClick}
 			rowSelection={rowSelection}
 			onRowSelectionChange={onRowSelectionChange}

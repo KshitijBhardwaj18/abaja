@@ -13,7 +13,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -26,6 +25,8 @@ import { Building2, Search, Tag, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import SearchableSelect from '@/components/general/SearchableSelect';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import {
 	useAllCategoriesQuery,
 	useAllOrganisationsQuery,
@@ -113,20 +114,21 @@ export function ItemServiceForm({
 
 	const orgSites = useMemo(() => {
 		return organisations
-			.filter((org) => (org?.organisationSites?.length ?? 0) > 0)
 			.map((org) => ({
 				org,
-				sites: org?.organisationSites?.filter((site) => {
-					if (!siteSearch) return true;
-					const q = siteSearch.toLowerCase();
-					return (
-						site.name.toLowerCase().includes(q) ||
-						org.name.toLowerCase().includes(q) ||
-						org.code.toLowerCase().includes(q)
-					);
-				}),
+				sites: (org.siteLinks ?? [])
+					.map((link) => link.site)
+					.filter((site) => {
+						if (!siteSearch) return true;
+						const q = siteSearch.toLowerCase();
+						return (
+							site.name.toLowerCase().includes(q) ||
+							org.name.toLowerCase().includes(q) ||
+							org.code.toLowerCase().includes(q)
+						);
+					}),
 			}))
-			.filter((g) => (g.sites?.length ?? 0) > 0);
+			.filter((g) => g.sites.length > 0);
 	}, [organisations, siteSearch]);
 
 	const toggleSite = (siteId: string) => {
@@ -153,10 +155,13 @@ export function ItemServiceForm({
 
 	const selectedCount = selectedSiteIds.size;
 
+	const handleSubmit = useSubmitWithErrorFocus(form, handleFormSubmit);
+
 	return (
 		<Form {...form}>
+			<UnsavedChangesGuard when={form.formState.isDirty} />
 			<form
-				onSubmit={form.handleSubmit(handleFormSubmit)}
+				onSubmit={handleSubmit}
 				id='item-service-form'
 				className='space-y-6'
 			>
@@ -287,10 +292,6 @@ export function ItemServiceForm({
 														className='font-mono'
 													/>
 												</FormControl>
-												<FormDescription>
-													Enter if known - the procurement handler can also add
-													it later.
-												</FormDescription>
 											</FormItem>
 										)}
 									/>
@@ -301,12 +302,7 @@ export function ItemServiceForm({
 								name='isActive'
 								render={({ field }) => (
 									<FormItem className='flex items-center justify-between mt-1'>
-										<div>
-											<FormLabel>Active</FormLabel>
-											<FormDescription>
-												Inactive {label}s won't appear in selections.
-											</FormDescription>
-										</div>
+										<FormLabel>Active</FormLabel>
 										<FormControl>
 											<Switch
 												checked={field.value}
@@ -320,89 +316,85 @@ export function ItemServiceForm({
 					</CardContent>
 				</Card>
 
-				{isItem && (
-					<Card className='overflow-hidden shadow-none px-0 pt-0'>
-						<CardHeader className='border-b border-border bg-muted px-5 py-3!'>
-							<CardTitle className='flex items-center gap-2 text-base'>
-								<Building2 className='size-5 text-primary' />
-								Sites
-							</CardTitle>
-						</CardHeader>
-						<CardContent className='pt-0'>
-							<div className='flex items-center justify-between mb-4'>
-								<p className='text-sm text-muted-foreground'>
-									Pick one or more sites where this item is used.
+				<Card className='overflow-hidden shadow-none px-0 pt-0'>
+					<CardHeader className='border-b border-border bg-muted px-5 py-3!'>
+						<CardTitle className='flex items-center gap-2 text-base'>
+							<Building2 className='size-5 text-primary' />
+							Sites
+						</CardTitle>
+					</CardHeader>
+					<CardContent className='pt-0'>
+						<div className='flex items-center justify-between mb-4'>
+							<p className='text-sm text-muted-foreground'>
+								Pick one or more sites where this item is used.
+							</p>
+							<div className='flex items-center gap-1.5 text-sm text-muted-foreground'>
+								<Users className='size-4' />
+								{selectedCount} selected
+							</div>
+						</div>
+
+						<div className='relative mb-4'>
+							<Search className='absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground' />
+							<Input
+								placeholder='Filter sites by name, code, type or company...'
+								value={siteSearch}
+								onChange={(e) => setSiteSearch(e.target.value)}
+								className='pl-9'
+							/>
+						</div>
+
+						<div className='space-y-2 max-h-[400px] overflow-y-auto'>
+							{orgSites.length === 0 && (
+								<p className='text-sm text-muted-foreground py-4 text-center'>
+									No sites found.
 								</p>
-								<div className='flex items-center gap-1.5 text-sm text-muted-foreground'>
-									<Users className='size-4' />
-									{selectedCount} selected
-								</div>
-							</div>
-
-							<div className='relative mb-4'>
-								<Search className='absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground' />
-								<Input
-									placeholder='Filter sites by name, code, type or company...'
-									value={siteSearch}
-									onChange={(e) => setSiteSearch(e.target.value)}
-									className='pl-9'
-								/>
-							</div>
-
-							<div className='space-y-2 max-h-[400px] overflow-y-auto'>
-								{orgSites.length === 0 && (
-									<p className='text-sm text-muted-foreground py-4 text-center'>
-										No sites found.
-									</p>
-								)}
-								{orgSites.map(({ org, sites }) => (
-									<div key={org.id}>
-										<div className='flex items-center justify-between px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground'>
-											<span>{org.name}</span>
-											<span>
-												{sites?.filter((s) => selectedSiteIds.has(s.id))
-													.length ?? 0}
-												/{sites?.length ?? 1}
-											</span>
-										</div>
-										<div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
-											{sites?.map((site) => {
-												const checked = selectedSiteIds.has(site.id);
-												return (
-													<button
-														key={site.id}
-														type='button'
-														onClick={() => toggleSite(site.id)}
-														className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
+							)}
+							{orgSites.map(({ org, sites }) => (
+								<div key={org.id}>
+									<div className='flex items-center justify-between px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground'>
+										<span>{org.name}</span>
+										<span>
+											{sites?.filter((s) => selectedSiteIds.has(s.id)).length ??
+												0}
+											/{sites?.length ?? 1}
+										</span>
+									</div>
+									<div className='grid grid-cols-1 sm:grid-cols-2 gap-2'>
+										{sites?.map((site) => {
+											const checked = selectedSiteIds.has(site.id);
+											return (
+												<button
+													key={site.id}
+													type='button'
+													onClick={() => toggleSite(site.id)}
+													className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
+														checked
+															? 'border-primary bg-primary/5'
+															: 'border-border hover:bg-secondary/30'
+													}`}
+												>
+													<div
+														className={`size-4 rounded-full border-2 flex items-center justify-center ${
 															checked
-																? 'border-primary bg-primary/5'
-																: 'border-border hover:bg-secondary/30'
+																? 'border-primary'
+																: 'border-muted-foreground/40'
 														}`}
 													>
-														<div
-															className={`size-4 rounded-full border-2 flex items-center justify-center ${
-																checked
-																	? 'border-primary'
-																	: 'border-muted-foreground/40'
-															}`}
-														>
-															{checked && (
-																<div className='size-2 rounded-full bg-primary' />
-															)}
-														</div>
-														<div className='text-sm font-medium'>
-															{site.name}
-														</div>
-													</button>
-												);
-											})}
-										</div>
+														{checked && (
+															<div className='size-2 rounded-full bg-primary' />
+														)}
+													</div>
+													<div className='text-sm font-medium'>{site.name}</div>
+												</button>
+											);
+										})}
 									</div>
-								))}
-							</div>
-						</CardContent>
-					</Card>
-				)}
+								</div>
+							))}
+						</div>
+					</CardContent>
+				</Card>
 			</form>
 		</Form>
 	);

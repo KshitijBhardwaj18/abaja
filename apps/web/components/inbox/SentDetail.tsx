@@ -159,7 +159,7 @@ export function SentDetail({ id }: { id: string }) {
 										</div>
 									</div>
 									<span className='shrink-0 whitespace-nowrap text-xs text-muted-foreground'>
-										{email.sentAt ? formatDateTime(email.sentAt) : '—'}
+										{email.sentAt ? formatDateTime(email.sentAt) : '-'}
 									</span>
 								</div>
 

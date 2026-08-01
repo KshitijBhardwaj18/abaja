@@ -9,19 +9,25 @@ import {
 } from '@repo/ui/components/card';
 import { Save, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import { useCreateSupplierMutation } from '@/queries';
 import { SupplierForm } from './SupplierForm';
 
 export function SupplierFormPage() {
 	const router = useRouter();
 	const { mutate: createSupplier, isPending } = useCreateSupplierMutation();
+	const [isDirty, setIsDirty] = useState(false);
 
 	const handleSubmit = (data: SupplierInput) => {
 		createSupplier(data, {
-			onSuccess: () => router.push('/suppliers'),
+			onSuccess: () => {
+				allowNextNavigation();
+				router.push('/suppliers');
+			},
 		});
 	};
 
@@ -38,6 +44,7 @@ export function SupplierFormPage() {
 				<FormPageHeader
 					title='Onboard supplier'
 					subtitle='Add a new supplier to the system.'
+					isDirty={isDirty}
 					actions={
 						<LoadingButton
 							onClick={triggerSubmit}
@@ -58,7 +65,7 @@ export function SupplierFormPage() {
 						</CardTitle>
 					</CardHeader>
 					<CardContent className='pt-0'>
-						<SupplierForm onSubmit={handleSubmit} />
+						<SupplierForm onSubmit={handleSubmit} onDirtyChange={setIsDirty} />
 					</CardContent>
 				</Card>
 			</div>

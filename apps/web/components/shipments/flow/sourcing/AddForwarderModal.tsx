@@ -114,7 +114,7 @@ export function AddForwarderModal({
 					<DialogTitle>Add forwarders to sourcing</DialogTitle>
 					<DialogDescription>
 						Pick forwarders from the carrier master. Each added forwarder is
-						invited to quote the whole shipment — remove them with the × in the
+						invited to quote the whole shipment - remove them with the × in the
 						matrix.
 					</DialogDescription>
 				</DialogHeader>

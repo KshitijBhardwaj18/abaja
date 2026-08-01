@@ -9,7 +9,7 @@ import {
 	TabsTrigger,
 } from '@repo/ui/components/tabs';
 import { Download, Plus, Upload } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { SectionHeader } from '@/components/section-header';
@@ -24,16 +24,19 @@ import { OrganisationSitesComponent } from './OrganisationSitesComponent';
 import { OrganisationsComponent } from './OrganisationsComponent';
 import { OrganisationMetrics } from './organisation-metrics';
 import { UploadOrganisationsDialog } from './UploadOrganisationsDialog';
+import { UploadSitesDialog } from './UploadSitesDialog';
 
 export function OrganisationsAndSiteComponent() {
 	const router = useRouter();
+	const searchParams = useSearchParams();
+	const activeTab = searchParams.get('tab') || 'orgs';
 	const orgExportMutation = useExportOrganisations();
 	const sitesExportMutation = useExportSites();
 	const { data: stats } = useOrganisationStatsQuery();
-	const [activeTab, setActiveTab] = useState('orgs');
 	const [selectedOrgIds, setSelectedOrgIds] = useState<string[]>([]);
 	const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
 	const [showUpload, setShowUpload] = useState(false);
+	const [showSitesUpload, setShowSitesUpload] = useState(false);
 
 	const orgCount = stats?.totalOrganisations ?? 0;
 	const siteCount = stats?.totalSites ?? 0;
@@ -44,6 +47,12 @@ export function OrganisationsAndSiteComponent() {
 	const isExporting = isOrgsTab
 		? orgExportMutation.isPending
 		: sitesExportMutation.isPending;
+
+	const handleTabChange = (tab: string) => {
+		const params = new URLSearchParams(searchParams.toString());
+		params.set('tab', tab);
+		router.replace(`?${params.toString()}`, { scroll: false });
+	};
 
 	const handleAdd = () => {
 		if (isOrgsTab) {
@@ -66,20 +75,23 @@ export function OrganisationsAndSiteComponent() {
 			<PageHeader breadcrumbs={['Master Data', 'Organisations & Sites']} />
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
 				<SectionHeader
-					title='Organisation'
+					title='Organisations & Sites'
 					description='Every organisation, the categories chosen for it and the sites under it. Add or edit it all on one page.'
 					actions={
 						<>
-							{isOrgsTab && (
-								<RoleWrapper
-									permissions={[PERMISSIONS.ORGANISATIONS_IMPORT.value]}
+							<RoleWrapper
+								permissions={[PERMISSIONS.ORGANISATIONS_IMPORT.value]}
+							>
+								<Button
+									variant='outline'
+									onClick={() =>
+										isOrgsTab ? setShowUpload(true) : setShowSitesUpload(true)
+									}
 								>
-									<Button variant='outline' onClick={() => setShowUpload(true)}>
-										<Upload className='size-4 mr-1.5' />
-										Import
-									</Button>
-								</RoleWrapper>
-							)}
+									<Upload className='size-4 mr-1.5' />
+									Import
+								</Button>
+							</RoleWrapper>
 							<RoleWrapper
 								permissions={[PERMISSIONS.ORGANISATIONS_EXPORT.value]}
 							>
@@ -107,9 +119,9 @@ export function OrganisationsAndSiteComponent() {
 
 				<OrganisationMetrics />
 
-				<Tabs value={activeTab} onValueChange={setActiveTab}>
+				<Tabs value={activeTab} onValueChange={handleTabChange}>
 					<TabsList className='mb-1'>
-						<TabsTrigger value='orgs'>Orgs ({orgCount})</TabsTrigger>
+						<TabsTrigger value='orgs'>Organisations ({orgCount})</TabsTrigger>
 						<TabsTrigger value='sites'>Sites ({siteCount})</TabsTrigger>
 					</TabsList>
 
@@ -128,6 +140,10 @@ export function OrganisationsAndSiteComponent() {
 			<UploadOrganisationsDialog
 				open={showUpload}
 				onClose={() => setShowUpload(false)}
+			/>
+			<UploadSitesDialog
+				open={showSitesUpload}
+				onClose={() => setShowSitesUpload(false)}
 			/>
 		</>
 	);

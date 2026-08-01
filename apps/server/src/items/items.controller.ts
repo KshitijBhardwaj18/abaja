@@ -57,7 +57,7 @@ export class ItemsController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all items (optionally filtered by type)' })
-	@RequirePermissions(PERMISSIONS.ITEMS_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllItems(@Query() query: AllItemsQueryDto) {
 		return this.itemsService.getAllItems(query);
 	}

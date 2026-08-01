@@ -23,6 +23,107 @@ export enum RequisitionAuditActivity {
 	NEEDS_REVISION = 'NEEDS_REVISION',
 	COMMENT_ADDED = 'COMMENT_ADDED',
 	ETA_UPDATED = 'ETA_UPDATED',
+	HANDLERS_REASSIGNED = 'HANDLERS_REASSIGNED',
+	LINE_ITEM_APPROVED = 'LINE_ITEM_APPROVED',
+	LINE_ITEM_RETURNED = 'LINE_ITEM_RETURNED',
+	LINE_ITEM_CANCELLED = 'LINE_ITEM_CANCELLED',
+}
+
+export enum RfqAuditActivity {
+	RFQ_CREATED = 'RFQ_CREATED',
+	RFQ_DUE_DATE_UPDATED = 'RFQ_DUE_DATE_UPDATED',
+	RFQ_SENT_TO_SUPPLIERS = 'RFQ_SENT_TO_SUPPLIERS',
+	RFQ_SUPPLIER_ADDED = 'RFQ_SUPPLIER_ADDED',
+	RFQ_SUPPLIER_REMOVED = 'RFQ_SUPPLIER_REMOVED',
+	QUOTE_SUBMITTED = 'QUOTE_SUBMITTED',
+	QUOTE_UPDATED = 'QUOTE_UPDATED',
+	RFQ_REMINDER_SENT = 'RFQ_REMINDER_SENT',
+	ADDED_COST_CREATED = 'ADDED_COST_CREATED',
+	ADDED_COST_RENAMED = 'ADDED_COST_RENAMED',
+	ADDED_COST_DELETED = 'ADDED_COST_DELETED',
+}
+
+export enum QuoteComparisonAuditActivity {
+	LINE_ITEM_AWARDED = 'LINE_ITEM_AWARDED',
+	LINE_ITEM_UNAWARDED = 'LINE_ITEM_UNAWARDED',
+}
+
+export enum PoAuditActivity {
+	PO_CREATED = 'PO_CREATED',
+	PO_UPDATED = 'PO_UPDATED',
+	PO_SUBMITTED_TO_PH = 'PO_SUBMITTED_TO_PH',
+	PO_RESUBMITTED = 'PO_RESUBMITTED',
+	PO_SIGNED = 'PO_SIGNED',
+	PO_RETURNED = 'PO_RETURNED',
+	PO_SENT_TO_SUPPLIER = 'PO_SENT_TO_SUPPLIER',
+	PO_CANCELLED = 'PO_CANCELLED',
+	GRN_CREATED = 'GRN_CREATED',
+}
+
+// Requester and Factory Manager personas see only these top-level milestones
+// on their own requisition's audit trail - not internal handler/PH
+// mechanics, supplier/quote-comparison detail, or PO drafting/approval
+// steps. RFQ_CREATED is included so line items are visible once sourcing
+// starts, but nothing supplier-related (RFQ_SENT_TO_SUPPLIERS, quote
+// activity, awards) is on this list - and PO_SENT_TO_SUPPLIER's own
+// description never includes supplier name/email either way.
+export const REQUESTER_VISIBLE_ACTIVITIES: string[] = [
+	RequisitionAuditActivity.CREATED,
+	RequisitionAuditActivity.PH_APPROVED,
+	RfqAuditActivity.RFQ_CREATED,
+	PoAuditActivity.PO_CREATED,
+	PoAuditActivity.PO_SENT_TO_SUPPLIER,
+	RequisitionAuditActivity.REJECTED,
+	RequisitionAuditActivity.NEEDS_REVISION,
+	RequisitionAuditActivity.CANCELLED,
+];
+
+export enum CashPurchaseAuditActivity {
+	CREATED = 'CREATED',
+	UPDATED = 'UPDATED',
+	DELETED = 'DELETED',
+}
+
+export enum BillingAuditActivity {
+	CREATED = 'CREATED',
+	UPDATED = 'UPDATED',
+	DELETED = 'DELETED',
+	HANDLER_CLOSED = 'HANDLER_CLOSED',
+	ACCOUNTS_CLOSED = 'ACCOUNTS_CLOSED',
+	REOPENED = 'REOPENED',
+}
+
+export enum DailyContractAuditActivity {
+	CREATED = 'CREATED',
+	UPDATED = 'UPDATED',
+	DELETED = 'DELETED',
+	ITEM_LOGGED = 'ITEM_LOGGED',
+}
+
+export enum ShipmentAuditActivity {
+	CREATED = 'CREATED',
+	UPDATED = 'UPDATED',
+	DELETED = 'DELETED',
+	FORWARDERS_ADDED = 'FORWARDERS_ADDED',
+	FORWARDER_REMOVED = 'FORWARDER_REMOVED',
+	RFQ_SENT = 'RFQ_SENT',
+	QUOTE_RECEIVED = 'QUOTE_RECEIVED',
+	AWARDED = 'AWARDED',
+	UNAWARDED = 'UNAWARDED',
+	REMINDER_SENT = 'REMINDER_SENT',
+	QUOTE_FIELD_ADDED = 'QUOTE_FIELD_ADDED',
+	QUOTE_FIELD_RENAMED = 'QUOTE_FIELD_RENAMED',
+	QUOTE_FIELD_DELETED = 'QUOTE_FIELD_DELETED',
+	PO_CREATED = 'PO_CREATED',
+	PO_UPDATED = 'PO_UPDATED',
+	PO_SUBMITTED = 'PO_SUBMITTED',
+	PO_RESUBMITTED = 'PO_RESUBMITTED',
+	PO_APPROVED = 'PO_APPROVED',
+	PO_RETURNED = 'PO_RETURNED',
+	PO_SENT = 'PO_SENT',
+	PO_ACKNOWLEDGED = 'PO_ACKNOWLEDGED',
+	PO_CANCELLED = 'PO_CANCELLED',
+	PO_DELETED = 'PO_DELETED',
 }
 
 export enum SupplierOnboardingAuditActivity {

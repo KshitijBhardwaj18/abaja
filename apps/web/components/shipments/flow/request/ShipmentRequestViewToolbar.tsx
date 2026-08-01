@@ -8,13 +8,11 @@ import { ShipmentStatusChip } from '../../ShipmentStatusChip';
 
 interface ShipmentRequestViewToolbarProps {
 	shipment: ShipmentWithRelations;
-	cargoCount: number;
 	onEdit: () => void;
 }
 
 export function ShipmentRequestViewToolbar({
 	shipment,
-	cargoCount,
 	onEdit,
 }: ShipmentRequestViewToolbarProps) {
 	return (
@@ -54,7 +52,7 @@ export function ShipmentRequestViewToolbar({
 			</div>
 
 			<div className='border-t px-4 py-3'>
-				<span className='text-sm font-semibold'>Line items ({cargoCount})</span>
+				<span className='text-sm font-semibold'>Line items</span>
 			</div>
 		</div>
 	);

@@ -1,16 +1,57 @@
 'use client';
 
-import { Card } from '@repo/ui/components/card';
-import { FileText } from 'lucide-react';
+import { FreightPurchaseOrderStatusEnum } from '@repo/enums';
+import type { SaveFreightPoPayload } from '@repo/types';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import GlobalLoading from '@/app/loading';
-import { useFreightPoDetailQuery } from '@/queries';
+import { useFreightPoDetailQuery, useSaveFreightPoMutation } from '@/queries';
+import { FreightPoFlowTracker } from './FreightPoFlowTracker';
+import { FreightPoForm } from './form/FreightPoForm';
+import { useFreightPoPermissions } from './useFreightPoPermissions';
 
 interface FreightPoDetailsProps {
 	poId: string;
+	freightRequestId: string;
+	onCancelled?: () => void;
 }
 
-export function FreightPoDetails({ poId }: FreightPoDetailsProps) {
+export function FreightPoDetails({
+	poId,
+	freightRequestId,
+	onCancelled,
+}: FreightPoDetailsProps) {
+	const containerRef = useRef<HTMLDivElement>(null);
 	const { data: po, isLoading } = useFreightPoDetailQuery(poId);
+	const { isHandler, isPurchaseHead, canManagePO } = useFreightPoPermissions();
+	const saveMutation = useSaveFreightPoMutation(freightRequestId, poId);
+
+	useEffect(() => {
+		if (poId) {
+			containerRef.current?.scrollIntoView({
+				behavior: 'smooth',
+				block: 'start',
+			});
+		}
+	}, [poId]);
+
+	const [saveState, setSaveState] = useState({
+		isDirty: false,
+		isSaving: false,
+	});
+
+	const handleSaveStateChange = useCallback(
+		(state: { isDirty: boolean; isSaving: boolean }) => {
+			setSaveState(state);
+		},
+		[]
+	);
+
+	const handleSubmit = useCallback(
+		(data: SaveFreightPoPayload) => {
+			saveMutation.mutate(data);
+		},
+		[saveMutation]
+	);
 
 	if (isLoading) {
 		return (
@@ -22,15 +63,32 @@ export function FreightPoDetails({ poId }: FreightPoDetailsProps) {
 
 	if (!po) return null;
 
+	const status = po.status as FreightPurchaseOrderStatusEnum;
+	const isEditable =
+		canManagePO &&
+		(status === FreightPurchaseOrderStatusEnum.DRAFT ||
+			status === FreightPurchaseOrderStatusEnum.RETURNED_BY_PH);
+
 	return (
-		<Card className='rounded-2xl p-5 gap-0 shadow-none'>
-			<div className='flex items-center gap-2'>
-				<FileText className='size-5 text-muted-foreground' />
-				<h3 className='text-sm font-semibold'>Purchase order</h3>
-				<span className='text-sm text-muted-foreground font-mono'>
-					{po.poNumber}
-				</span>
-			</div>
-		</Card>
+		<div ref={containerRef} className='space-y-4 scroll-mt-16'>
+			<FreightPoFlowTracker
+				po={po}
+				freightRequestId={freightRequestId}
+				isHandler={isHandler}
+				isPurchaseHead={isPurchaseHead}
+				onCancelled={onCancelled}
+				showSave={isEditable}
+				isSaving={saveMutation.isPending}
+				isDirty={saveState.isDirty}
+			/>
+			<FreightPoForm
+				key={po.updatedAt?.toString()}
+				po={po}
+				readOnly={!isEditable}
+				onSaveStateChange={handleSaveStateChange}
+				onSubmit={handleSubmit}
+				isSaving={saveMutation.isPending}
+			/>
+		</div>
 	);
 }

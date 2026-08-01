@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from '@repo/constants';
+import { Session, UserSession } from '@thallesp/nestjs-better-auth';
 import type { Response } from 'express';
 import { RequirePermissions } from 'src/common/decorators/permissions.decorator';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
@@ -39,10 +40,13 @@ export class ShipmentsController {
 	@RequirePermissions(PERMISSIONS.SHIPMENTS_EXPORT)
 	async exportShipments(
 		@Query() query: ShipmentsQueryDto,
-		@Res() res: Response
+		@Res() res: Response,
+		@Session() session: UserSession
 	) {
-		const { buffer, filename } =
-			await this.exportService.exportShipments(query);
+		const { buffer, filename } = await this.exportService.exportShipments(
+			query,
+			session.user.id
+		);
 
 		res.set({
 			'Content-Type':
@@ -56,29 +60,41 @@ export class ShipmentsController {
 	@Get()
 	@ApiOperation({ summary: 'Get shipments with pagination' })
 	@RequirePermissions(PERMISSIONS.SHIPMENTS_VIEW)
-	async getShipments(@Query() query: ShipmentsQueryDto) {
-		return this.shipmentsService.getShipments(query);
+	async getShipments(
+		@Query() query: ShipmentsQueryDto,
+		@Session() session: UserSession
+	) {
+		return this.shipmentsService.getShipments(query, session.user.id);
 	}
 
 	@Get(':id/summary')
 	@ApiOperation({ summary: 'Get shipment summary for header card' })
 	@RequirePermissions(PERMISSIONS.SHIPMENTS_VIEW)
-	async getShipmentSummary(@Param('id', ParseUUIDPipe) id: string) {
-		return this.shipmentsService.getShipmentSummary(id);
+	async getShipmentSummary(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Session() session: UserSession
+	) {
+		return this.shipmentsService.getShipmentSummary(id, session.user.id);
 	}
 
 	@Get(':id')
 	@ApiOperation({ summary: 'Get full shipment detail for form' })
 	@RequirePermissions(PERMISSIONS.SHIPMENTS_VIEW)
-	async getShipmentById(@Param('id', ParseUUIDPipe) id: string) {
-		return this.shipmentsService.getShipmentById(id);
+	async getShipmentById(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Session() session: UserSession
+	) {
+		return this.shipmentsService.getShipmentById(id, session.user.id);
 	}
 
 	@Post()
 	@ApiOperation({ summary: 'Create a freight request' })
 	@RequirePermissions(PERMISSIONS.SHIPMENTS_CREATE)
-	async createShipment(@Body() dto: CreateShipmentDto) {
-		return this.shipmentsService.createShipment(dto);
+	async createShipment(
+		@Body() dto: CreateShipmentDto,
+		@Session() session: UserSession
+	) {
+		return this.shipmentsService.createShipment(dto, session.user.id);
 	}
 
 	@Patch(':id')
@@ -86,15 +102,19 @@ export class ShipmentsController {
 	@RequirePermissions(PERMISSIONS.SHIPMENTS_UPDATE)
 	async updateShipment(
 		@Param('id', ParseUUIDPipe) id: string,
-		@Body() dto: UpdateShipmentDto
+		@Body() dto: UpdateShipmentDto,
+		@Session() session: UserSession
 	) {
-		return this.shipmentsService.updateShipment(id, dto);
+		return this.shipmentsService.updateShipment(id, dto, session.user.id);
 	}
 
 	@Delete(':id')
 	@ApiOperation({ summary: 'Delete a freight request' })
 	@RequirePermissions(PERMISSIONS.SHIPMENTS_DELETE)
-	async deleteShipment(@Param('id', ParseUUIDPipe) id: string) {
-		return this.shipmentsService.deleteShipment(id);
+	async deleteShipment(
+		@Param('id', ParseUUIDPipe) id: string,
+		@Session() session: UserSession
+	) {
+		return this.shipmentsService.deleteShipment(id, session.user.id);
 	}
 }

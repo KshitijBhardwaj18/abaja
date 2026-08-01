@@ -18,12 +18,6 @@ export class PortsAndAirportsService {
 		return ApiClient.get<PortAndAirportType>(`/api/ports-and-airports/${id}`);
 	}
 
-	static async getAll() {
-		return await ApiClient.get<PortAndAirportType[]>(
-			'/api/ports-and-airports/all'
-		);
-	}
-
 	static async getPaginated(params?: Partial<PortsAndAirportsQueryParams>) {
 		return await ApiClient.get<PaginatedResponseType<PortAndAirportType[]>>(
 			'/api/ports-and-airports',

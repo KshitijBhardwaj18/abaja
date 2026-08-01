@@ -31,11 +31,41 @@ const toGraphRecipients = (addresses: string[]) =>
 		.filter(Boolean)
 		.map((address) => ({ emailAddress: { address } }));
 
-@Injectable()
-export class OutlookService {
-	private readonly logger = new Logger(OutlookService.name);
+export abstract class OutlookService {
+	get mailboxAddress(): string {
+		return config.outlook.mailbox.toLowerCase();
+	}
 
-	constructor(private readonly mailboxAuth: MailboxAuthService) {}
+	abstract fetchInboxMessagesSince(since: Date): Promise<InboxMessage[]>;
+
+	abstract fetchConversationMessages(
+		conversationId: string
+	): Promise<ConversationMessage[]>;
+
+	abstract fetchAttachments(messageId: string): Promise<OutlookAttachment[]>;
+
+	abstract sendEmailAndCaptureIds(
+		input: SendEmailInput
+	): Promise<SendEmailResult>;
+
+	abstract replyToMessageAndCaptureIds(
+		replyToMessageId: string,
+		input: ReplyInput
+	): Promise<SendEmailResult>;
+
+	abstract forwardMessageAndCaptureIds(
+		forwardMessageId: string,
+		input: ReplyInput
+	): Promise<SendEmailResult>;
+}
+
+@Injectable()
+export class GraphMailboxService extends OutlookService {
+	private readonly logger = new Logger(GraphMailboxService.name);
+
+	constructor(private readonly mailboxAuth: MailboxAuthService) {
+		super();
+	}
 
 	private getClient(accessToken: string): Client {
 		return Client.init({
@@ -47,10 +77,6 @@ export class OutlookService {
 
 	private get mailboxEmail(): string {
 		return config.outlook.mailbox.toLowerCase();
-	}
-
-	get mailboxAddress(): string {
-		return this.mailboxEmail;
 	}
 
 	async fetchInboxMessagesSince(since: Date): Promise<InboxMessage[]> {

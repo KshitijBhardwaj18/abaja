@@ -27,8 +27,11 @@ import { useForm } from 'react-hook-form';
 import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import RequiredStar from '@/components/general/RequiredStar';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import { useCreatePayTermMutation, useUpdatePayTermMutation } from '@/queries';
 import { getDefaultValues } from './get-default-values';
 
@@ -66,18 +69,28 @@ export function PayTermFormPage({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreatePayTermInput) => {
+	const onSubmit = (data: CreatePayTermInput) => {
 		if (isEditMode && payTerm) {
 			updateMutation.mutate(
 				{ id: payTerm.id, data },
-				{ onSuccess: () => router.push('/master-data/payment-terms') }
+				{
+					onSuccess: () => {
+						allowNextNavigation();
+						router.push('/master-data/payment-terms');
+					},
+				}
 			);
 		} else {
 			createMutation.mutate(data, {
-				onSuccess: () => router.push('/master-data/payment-terms'),
+				onSuccess: () => {
+					allowNextNavigation();
+					router.push('/master-data/payment-terms');
+				},
 			});
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	const triggerSubmit = () => {
 		document
@@ -95,6 +108,7 @@ export function PayTermFormPage({
 			/>
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={mode === 'create' ? 'Add payment term' : 'Edit payment term'}
 					subtitle={
 						mode === 'create'
@@ -119,9 +133,10 @@ export function PayTermFormPage({
 					</div>
 				) : (
 					<Form {...form}>
+						<UnsavedChangesGuard when={form.formState.isDirty} />
 						<form
 							id='pay-term-form'
-							onSubmit={form.handleSubmit(handleSubmit)}
+							onSubmit={handleSubmit}
 							className='space-y-6'
 						>
 							<Card className='overflow-hidden shadow-none px-0 pt-0'>
@@ -142,11 +157,7 @@ export function PayTermFormPage({
 														Code <RequiredStar />
 													</FormLabel>
 													<FormControl>
-														<Input
-															{...field}
-															placeholder='e.g. T-30'
-															disabled={isEditMode}
-														/>
+														<Input {...field} placeholder='e.g. T-30' />
 													</FormControl>
 													<FormMessage />
 												</FormItem>

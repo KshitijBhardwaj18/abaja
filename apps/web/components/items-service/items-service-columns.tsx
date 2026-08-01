@@ -7,6 +7,7 @@ import type { AuthContextType, ItemType } from '@repo/types';
 import { Checkbox } from '@repo/ui/components/checkbox';
 import { hasAnyPermission } from '@repo/utils';
 import type { ColumnDef } from '@tanstack/react-table';
+import { StatusPill } from '@/components/shared/status-pill';
 import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 import { ItemActiveStatusCell } from './ItemActiveStatusCell';
 import { ITEM_STATUS_CONFIG } from './item-status-config';
@@ -75,34 +76,31 @@ export function getItemsServiceColumns(
 	];
 
 	if (isItem) {
-		columns.push(
-			{
-				accessorKey: 'hsCode',
-				header: 'HS Code',
-				size: 120,
-				cell: ({ row }) => (
-					<span className='font-mono text-xs'>
-						{row.original.hsCode || '—'}
-					</span>
-				),
-			},
-			{
-				id: 'site',
-				header: 'Site',
-				size: 160,
-				cell: ({ row }) => {
-					const sites = row.original.itemSites ?? [];
-					if (sites.length === 0) return '—';
-					const text = sites.map((s) => s.site.name).join(', ');
-					return (
-						<span className='block max-w-[160px] truncate' title={text}>
-							{text}
-						</span>
-					);
-				},
-			}
-		);
+		columns.push({
+			accessorKey: 'hsCode',
+			header: 'HS Code',
+			size: 120,
+			cell: ({ row }) => (
+				<span className='font-mono text-xs'>{row.original.hsCode || '-'}</span>
+			),
+		});
 	}
+
+	columns.push({
+		id: 'site',
+		header: 'Site',
+		size: 160,
+		cell: ({ row }) => {
+			const sites = row.original.itemSites ?? [];
+			if (sites.length === 0) return '-';
+			const text = sites.map((s) => s.site.name).join(', ');
+			return (
+				<span className='block max-w-[160px] truncate' title={text}>
+					{text}
+				</span>
+			);
+		},
+	});
 
 	columns.push({
 		id: 'category',
@@ -113,7 +111,7 @@ export function getItemsServiceColumns(
 				className='block max-w-[160px] truncate'
 				title={row.original.category?.name}
 			>
-				{row.original.category?.name || '—'}
+				{row.original.category?.name || '-'}
 			</span>
 		),
 	});
@@ -152,14 +150,17 @@ export function getItemsServiceColumns(
 			] ?? {
 				label: row.original.status,
 				color: 'bg-muted-foreground/40',
+				textColor: 'text-muted-foreground',
+				bg: 'bg-muted',
+				border: 'border-border',
 			};
 			return (
-				<div className='flex items-center gap-1.5'>
-					<span
-						className={`inline-block size-2 rounded-full ${status.color}`}
-					/>
-					<span>{status.label}</span>
-				</div>
+				<StatusPill
+					label={status.label}
+					dot={status.color}
+					bg={status.bg}
+					border={status.border}
+				/>
 			);
 		},
 	});

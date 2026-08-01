@@ -139,7 +139,7 @@ export function AddSupplierModal({
 					<DialogTitle>Add suppliers to sourcing</DialogTitle>
 					<DialogDescription>
 						Pick existing suppliers from the master data. Added suppliers are
-						requested for every item by default — trim or remove them in the
+						requested for every item by default - trim or remove them in the
 						matrix.
 					</DialogDescription>
 				</DialogHeader>

@@ -1,11 +1,14 @@
 import {
 	BadRequestException,
+	ForbiddenException,
 	Injectable,
 	InternalServerErrorException,
 	NotFoundException,
 } from '@nestjs/common';
-import type { RequisitionAttachment } from '@repo/db';
+import { PERMISSIONS } from '@repo/constants';
+import { Prisma, type RequisitionAttachment } from '@repo/db';
 import { S3Service } from 'src/aws/services/s3.service';
+import { getUserWithEffectivePermissions } from 'src/common/permissions/resolve-effective-permissions';
 import { decodeOriginalFilename } from 'src/common/utils/decode-filename.util';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { v4 as uuid } from 'uuid';
@@ -205,6 +208,35 @@ export class AttachmentsService {
 		return { message: `${documentIds.length} document(s) deleted` };
 	}
 
+	async uploadFile(
+		file: Express.Multer.File,
+		folder: string
+	): Promise<{ url: string; key: string; meta: Record<string, unknown> }> {
+		const ext = file.originalname.split('.').pop() ?? '';
+		const fileName = `${uuid()}.${ext}`;
+		const { url, key } = await this.s3.uploadFile(file, folder, fileName);
+		return {
+			url,
+			key,
+			meta: {
+				name: decodeOriginalFilename(file.originalname),
+				type: file.mimetype,
+				size: file.size,
+			},
+		};
+	}
+
+	async deleteFileByUrl(url: string): Promise<void> {
+		const key = this.extractKeyFromUrl(url);
+		if (key) {
+			await this.s3.deleteFile(key).catch(() => {});
+		}
+	}
+
+	async deleteFileByKey(key: string): Promise<void> {
+		await this.s3.deleteFile(key).catch(() => {});
+	}
+
 	async deleteFilesByKeys(keys: string[]): Promise<void> {
 		await Promise.allSettled(keys.map((key) => this.s3.deleteFile(key)));
 	}
@@ -308,5 +340,99 @@ export class AttachmentsService {
 		});
 
 		return { message: `${attachmentIds.length} attachment(s) deleted` };
+	}
+
+	// Attaching/removing a payment receipt is restricted to the same persona
+	// who confirms a payment was actually paid - Accounts, or anyone holding
+	// PERMISSIONS.ALL (Purchase Head) - not the Handler, who only logs the
+	// expected schedule. @RequirePermissions(BILLING_UPDATE) at the controller
+	// only confirms the actor can edit invoices generally; this is the actual
+	// authorization for this specific action.
+	private async assertCanManagePaymentAttachment(actorId: string) {
+		const { permissions } = await getUserWithEffectivePermissions(
+			this.prisma,
+			actorId
+		);
+		const isAccountsPersona =
+			permissions.has(PERMISSIONS.ALL.value) ||
+			permissions.has(PERMISSIONS.BILLING_ACCOUNTS_CLOSE.value);
+
+		if (!isAccountsPersona) {
+			throw new ForbiddenException(
+				'Only Accounts or Purchase Head can manage payment attachments.'
+			);
+		}
+	}
+
+	async uploadSupplierInvoicePaymentAttachment(params: {
+		paymentId: string;
+		file: Express.Multer.File;
+		actorId: string;
+	}) {
+		const { paymentId, file, actorId } = params;
+		await this.assertCanManagePaymentAttachment(actorId);
+
+		const payment = await this.prisma.supplierInvoicePayment.findUnique({
+			where: { id: paymentId },
+			select: { id: true, attachmentUrl: true },
+		});
+
+		if (!payment) {
+			throw new NotFoundException('Payment not found');
+		}
+
+		const { url, meta } = await this.uploadFile(
+			file,
+			`supplier-invoice-payments/${paymentId}`
+		);
+
+		try {
+			await this.prisma.supplierInvoicePayment.update({
+				where: { id: paymentId },
+				data: {
+					attachmentUrl: url,
+					attachmentMeta: meta as Prisma.InputJsonValue,
+				},
+			});
+		} catch (error) {
+			await this.deleteFileByUrl(url);
+			throw error;
+		}
+
+		// Replace, not accumulate - a payment only ever has one attachment, so
+		// the previous file is deleted only after the new one is safely saved.
+		if (payment.attachmentUrl) {
+			await this.deleteFileByUrl(payment.attachmentUrl);
+		}
+
+		return { url, meta };
+	}
+
+	async deleteSupplierInvoicePaymentAttachment(params: {
+		paymentId: string;
+		actorId: string;
+	}) {
+		const { paymentId, actorId } = params;
+		await this.assertCanManagePaymentAttachment(actorId);
+
+		const payment = await this.prisma.supplierInvoicePayment.findUnique({
+			where: { id: paymentId },
+			select: { attachmentUrl: true },
+		});
+
+		if (!payment) {
+			throw new NotFoundException('Payment not found');
+		}
+
+		if (payment.attachmentUrl) {
+			await this.deleteFileByUrl(payment.attachmentUrl);
+		}
+
+		await this.prisma.supplierInvoicePayment.update({
+			where: { id: paymentId },
+			data: { attachmentUrl: null, attachmentMeta: Prisma.DbNull },
+		});
+
+		return { message: 'Attachment removed' };
 	}
 }

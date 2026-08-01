@@ -1,35 +1,35 @@
 'use client';
 
 import { AwardedStatusEnum } from '@repo/enums';
-import type {
-	LogQuotePayload,
-	RequisitionType,
-	RfqSupplierType,
-} from '@repo/types';
+import type { RequisitionType } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
 import { Card } from '@repo/ui/components/card';
-import { Plus, Send } from 'lucide-react';
+import type { RowSelectionState } from '@tanstack/react-table';
+import { Bell, Plus, Send } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import GlobalLoading from '@/app/loading';
 import { DatePicker } from '@/components/general/DatePicker';
 import { PaginatedTable } from '@/components/paginated-table';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { LockedPlaceholder } from '@/components/shared/locked-placeholder';
 import { useAuth } from '@/contexts/AuthContext';
 import {
 	useCreateRfqMutation,
-	useEditQuoteMutation,
-	useLogQuoteMutation,
+	useRemoveDraftSupplierMutation,
 	useRfqByRequisitionQuery,
+	useSendRemindersMutation,
 	useSendToSuppliersMutation,
 	useUpdateRfqDueDateMutation,
 } from '@/queries';
-import { RFQ_STATUS_CONFIG } from '../../rfq-status-config';
 import { AddSupplierModal } from './AddSupplierModal';
-import { LogQuoteModal } from './log-quote-modal';
-import { getSourcingMatrixColumns } from './sourcing-matrix-columns';
 import {
-	buildAwardMap,
+	getSourcingMatrixCellClassName,
+	getSourcingMatrixColumns,
+} from './sourcing-matrix-columns';
+import {
+	buildSupplierResponseRows,
 	getSupplierResponseColumns,
+	isSupplierRowReminderable,
 } from './supplier-response-columns';
 
 interface SourcingRfqComponentProps {
@@ -45,49 +45,51 @@ export function SourcingRfqComponent({
 		(currentUser.id === requisition.procurementHandler?.id ||
 			currentUser.id === requisition.purchaseHead?.id ||
 			requisition.lines.some((l) => l.handler?.id === currentUser.id));
-	const isReadOnly = !isAssignedHandler;
 
-	const isUnlocked =
-		requisition.status === 'SOURCING' || requisition.status === 'COMPARISON';
+	// Cancellation freezes this tab into read-only history instead of wiping
+	// it - whatever sourcing progress existed at the moment of cancellation
+	// (RFQ sent, quotes received, etc.) stays visible, just not actionable.
+	const isCancelled = requisition.status === 'CANCELLED';
+	const isEditable =
+		!isCancelled &&
+		(requisition.status === 'SOURCING' || requisition.status === 'COMPARISON');
+	const isReadOnly = !isAssignedHandler || !isEditable;
+
+	// Fetch RFQ data whenever this stage is (or was) reachable - including
+	// CANCELLED, so a cancelled requisition can still show whatever sourcing
+	// history it had instead of just a locked placeholder.
+	const shouldFetchRfq = isEditable || isCancelled;
 
 	const {
 		data: rfq,
 		isLoading: isRfqLoading,
 		isError: isRfqError,
-	} = useRfqByRequisitionQuery(requisition.id, isUnlocked);
+	} = useRfqByRequisitionQuery(requisition.id, shouldFetchRfq);
 
 	const [addSupplierOpen, setAddSupplierOpen] = useState(false);
 
-	const [activeSupplier, setActiveSupplier] = useState<RfqSupplierType | null>(
-		null
-	);
-	// Map<lineItemId, Set<supplierId>> — tracks selection per line × supplier
+	// Map<lineItemId, Set<supplierId>> - tracks selection per line × supplier
 	const [selectedAssignments, setSelectedAssignments] = useState<
 		Map<string, Set<string>>
 	>(new Map());
-	const logQuoteMutation = useLogQuoteMutation(requisition.id);
-	const editQuoteMutation = useEditQuoteMutation(requisition.id, rfq?.id ?? '');
 	const updateDueDateMutation = useUpdateRfqDueDateMutation(requisition.id);
 	const sendToSuppliersMutation = useSendToSuppliersMutation(requisition.id);
-
-	// DRAFT = not yet sent (sourcing matrix only)
-	// INVITED + RESPONDED = sent (sourcing matrix + supplier responses)
-	// DECLINED + LOCKED = excluded from both tables
-	const draftSuppliers = useMemo(
-		() =>
-			(rfq?.rfqSuppliers ?? []).filter((s) => s.selectionStatus === 'DRAFT'),
-		[rfq?.rfqSuppliers]
+	const sendRemindersMutation = useSendRemindersMutation(requisition.id);
+	const removeDraftSupplierMutation = useRemoveDraftSupplierMutation(
+		requisition.id,
+		rfq?.id ?? ''
 	);
-	const invitedSuppliers = useMemo(
-		() =>
-			(rfq?.rfqSuppliers ?? []).filter(
-				(s) =>
-					s.selectionStatus === 'INVITED' || s.selectionStatus === 'RESPONDED'
-			),
-		[rfq?.rfqSuppliers]
+	const [reminderSelection, setReminderSelection] = useState<RowSelectionState>(
+		{}
 	);
 
-	const hasQuote = activeSupplier?.selectionStatus === 'RESPONDED';
+	// Sourcing matrix candidates: a supplier's overall status (e.g. already
+	// RESPONDED because of a *different* item on this RFQ, possibly one
+	// that's since been cancelled) shouldn't block them from being ticked
+	// for a *new* item they haven't been sent yet - getSourcingMatrixColumns
+	// decides sent-vs-selectable per (item, supplier) cell, not from this
+	// whole-RFQ-scoped status. Backend already excludes DECLINED/LOCKED.
+	const matrixSuppliers = rfq?.rfqSuppliers ?? [];
 
 	// Sort rfq.lineItems to match requisition.lines order (Request tab order).
 	const lineItems = useMemo(() => {
@@ -100,6 +102,25 @@ export function SourcingRfqComponent({
 				(reqLineOrder.get(b.itemId) ?? 999)
 		);
 	}, [rfq?.lineItems, requisition.lines]);
+
+	// One row per (supplier, item) pair, scoped to items this viewer can see -
+	// a supplier sent only on a different handler's item must not show up
+	// here. Cancelled items ARE included (unlike before) so that item's row
+	// shows a "Cancelled" status instead of disappearing or showing a stale
+	// "Awarded"/"Invited" label. Drives the "Supplier responses" table and
+	// the overall Draft/Sent badge.
+	const supplierResponseRows = useMemo(() => {
+		const visibleLineItemsById = new Map(lineItems.map((l) => [l.id, l]));
+		return buildSupplierResponseRows(
+			(rfq?.rfqSuppliers ?? []).filter(
+				(s) =>
+					s.selectionStatus === 'INVITED' ||
+					s.selectionStatus === 'QUOTE_DRAFTED' ||
+					s.selectionStatus === 'RESPONDED'
+			),
+			visibleLineItemsById
+		);
+	}, [rfq?.rfqSuppliers, lineItems]);
 
 	const handleToggleSupplier = useCallback(
 		(lineItemId: string, supplierId: string) => {
@@ -165,42 +186,85 @@ export function SourcingRfqComponent({
 		);
 	}
 
+	const [supplierPendingRemoval, setSupplierPendingRemoval] = useState<{
+		id: string;
+		name: string;
+	} | null>(null);
+
+	const handleRemoveSupplier = useCallback(
+		(rfqSupplierId: string) => {
+			const supplier = matrixSuppliers.find((s) => s.id === rfqSupplierId);
+			if (!supplier) return;
+			setSupplierPendingRemoval({
+				id: rfqSupplierId,
+				name: supplier.supplier.name,
+			});
+		},
+		[matrixSuppliers]
+	);
+
+	const confirmRemoveSupplier = () => {
+		if (!supplierPendingRemoval) return;
+		removeDraftSupplierMutation.mutate(supplierPendingRemoval.id, {
+			onSuccess: () => setSupplierPendingRemoval(null),
+		});
+	};
+
 	const sourcingMatrixColumns = useMemo(
 		() =>
 			getSourcingMatrixColumns(
-				invitedSuppliers,
-				draftSuppliers,
+				matrixSuppliers,
 				selectedAssignments,
 				handleToggleSupplier,
 				handleToggleAll,
 				isReadOnly,
-				awardedLineItemIds
+				awardedLineItemIds,
+				handleRemoveSupplier
 			),
 		[
-			invitedSuppliers,
-			draftSuppliers,
+			matrixSuppliers,
 			selectedAssignments,
 			handleToggleSupplier,
 			handleToggleAll,
 			isReadOnly,
 			awardedLineItemIds,
+			handleRemoveSupplier,
 		]
 	);
 
-	// Build award map separately so column definitions only rebuild when award state changes.
-	const awardMap = useMemo(() => buildAwardMap(lineItems), [lineItems]);
 	const supplierResponseColumns = useMemo(
-		() =>
-			getSupplierResponseColumns(
-				setActiveSupplier,
-				awardMap,
-				lineItems,
-				isReadOnly
-			),
-		[awardMap, lineItems, isReadOnly]
+		() => getSupplierResponseColumns(),
+		[]
 	);
 
-	if (!isUnlocked) {
+	const reminderSelectionCount =
+		Object.values(reminderSelection).filter(Boolean).length;
+
+	function handleSendReminders() {
+		if (!rfq || reminderSelectionCount === 0) return;
+		// Selection is keyed by row (supplier, item) pair, not supplier alone -
+		// a supplier can have multiple selected rows (multiple active items),
+		// but the reminder itself is still sent once per supplier.
+		const rowsById = new Map(
+			supplierResponseRows.map((r) => [r.rowId, r.supplier.id])
+		);
+		const selectedRowIds = Object.entries(reminderSelection)
+			.filter(([, selected]) => selected)
+			.map(([rowId]) => rowId);
+		const rfqSupplierIds = [
+			...new Set(
+				selectedRowIds
+					.map((rowId) => rowsById.get(rowId))
+					.filter((id): id is string => !!id)
+			),
+		];
+		sendRemindersMutation.mutate(
+			{ rfqId: rfq.id, rfqSupplierIds },
+			{ onSuccess: () => setReminderSelection({}) }
+		);
+	}
+
+	if (!shouldFetchRfq) {
 		return (
 			<LockedPlaceholder
 				title='Sourcing & RFQ is locked'
@@ -226,7 +290,12 @@ export function SourcingRfqComponent({
 	}
 
 	if (!rfq) {
-		return (
+		return isCancelled ? (
+			<LockedPlaceholder
+				title='This request has been cancelled'
+				description='Sourcing never started on this request before it was cancelled.'
+			/>
+		) : (
 			<CreateRfqPlaceholder
 				requisitionId={requisition.id}
 				isReadOnly={isReadOnly}
@@ -237,66 +306,38 @@ export function SourcingRfqComponent({
 	const dueDate = rfq.rfqDueDate
 		? new Date(rfq.rfqDueDate).toISOString().split('T')[0]
 		: undefined;
-	const rfqStatus =
-		invitedSuppliers.length > 0
-			? RFQ_STATUS_CONFIG.SENT
-			: RFQ_STATUS_CONFIG.DRAFT;
-
-	function handleSubmitQuote(data: LogQuotePayload) {
-		if (!activeSupplier) return;
-		const mutation = hasQuote ? editQuoteMutation : logQuoteMutation;
-		mutation.mutate(
-			{ rfqId: rfq?.id ?? '', rfqSupplierId: activeSupplier.id, data },
-			{ onSuccess: () => setActiveSupplier(null) }
-		);
-	}
 
 	return (
 		<>
 			<div className='space-y-4 mt-2'>
+				{isCancelled && (
+					<div className='rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground'>
+						This request was cancelled — showing sourcing history as of
+						cancellation. Nothing here can be edited.
+					</div>
+				)}
 				<Card className='rounded-2xl px-4 py-3 gap-0 shadow-none'>
 					<div className='flex items-center gap-3 flex-wrap'>
 						<span className='text-sm font-bold font-mono'>{rfq.rfqNumber}</span>
 
-						<div className='flex items-center gap-1.5'>
-							<span
-								className={`inline-block size-2 rounded-full ${rfqStatus.color}`}
-							/>
-							<span className='text-sm text-muted-foreground'>
-								{rfqStatus.label}
-							</span>
+						<div className='flex items-center gap-3 ml-auto'>
+							<div className='flex items-center gap-1.5'>
+								<span className='text-sm text-muted-foreground'>Due</span>
+								<DatePicker
+									value={dueDate}
+									onChange={(v) => {
+										if (!v || isReadOnly) return;
+										updateDueDateMutation.mutate({
+											rfqId: rfq.id,
+											rfqDueDate: new Date(v).toISOString(),
+										});
+									}}
+									placeholder='Set due date'
+									minDate={new Date()}
+									disabled={isReadOnly}
+								/>
+							</div>
 						</div>
-
-						<div className='flex items-center gap-1.5'>
-							<span className='text-sm text-muted-foreground'>Due</span>
-							<DatePicker
-								value={dueDate}
-								onChange={(v) => {
-									if (!v || isReadOnly) return;
-									updateDueDateMutation.mutate({
-										rfqId: rfq.id,
-										rfqDueDate: new Date(v).toISOString(),
-									});
-								}}
-								placeholder='Set due date'
-								minDate={new Date()}
-								disabled={isReadOnly}
-							/>
-						</div>
-
-						{totalSelectionCount > 0 && !isReadOnly && !allItemsAwarded && (
-							<Button
-								size='sm'
-								className='ml-auto gap-1.5'
-								onClick={handleSendToSuppliers}
-								disabled={sendToSuppliersMutation.isPending}
-							>
-								<Send className='size-3.5' />
-								{sendToSuppliersMutation.isPending
-									? 'Sending…'
-									: `Send RFQ to ${uniqueSupplierCount} supplier${uniqueSupplierCount > 1 ? 's' : ''}`}
-							</Button>
-						)}
 					</div>
 				</Card>
 
@@ -311,6 +352,9 @@ export function SourcingRfqComponent({
 						onPageChange={() => {}}
 						emptyMessage='No line items.'
 						stickyLastColumn={false}
+						cellClassName='border-r border-border/60 last:border-r-0'
+						headerCellClassName='border-r border-border/60 last:border-r-0 text-sm tracking-normal font-semibold text-gray-600 dark:text-gray-300'
+						getCellClassName={getSourcingMatrixCellClassName}
 						hidePagination
 						toolbar={
 							<div className='px-4 py-3 border-b border-border/60 flex items-start justify-between gap-3'>
@@ -327,37 +371,75 @@ export function SourcingRfqComponent({
 									</p>
 								</div>
 								{!isReadOnly && !allItemsAwarded && (
-									<Button
-										variant='outline'
-										size='sm'
-										className='gap-1.5 shrink-0'
-										onClick={() => setAddSupplierOpen(true)}
-									>
-										<Plus className='size-3.5' />
-										Add Supplier
-									</Button>
+									<div className='flex items-center gap-2 shrink-0'>
+										<Button
+											variant='outline'
+											size='sm'
+											className='gap-1.5'
+											onClick={() => setAddSupplierOpen(true)}
+										>
+											<Plus className='size-3.5' />
+											Add Supplier
+										</Button>
+										{totalSelectionCount > 0 && (
+											<Button
+												size='sm'
+												className='gap-1.5'
+												onClick={handleSendToSuppliers}
+												disabled={sendToSuppliersMutation.isPending}
+											>
+												<Send className='size-3.5' />
+												{sendToSuppliersMutation.isPending
+													? 'Sending\u2026'
+													: `Send RFQ to ${uniqueSupplierCount} supplier${uniqueSupplierCount > 1 ? 's' : ''}`}
+											</Button>
+										)}
+									</div>
 								)}
 							</div>
 						}
 					/>
 				)}
 
-				{invitedSuppliers.length > 0 && (
+				{supplierResponseRows.length > 0 && (
 					<PaginatedTable
-						data={invitedSuppliers}
+						data={supplierResponseRows}
 						columns={supplierResponseColumns}
 						isLoading={false}
 						page={1}
-						totalCount={invitedSuppliers.length}
-						pageSize={invitedSuppliers.length || 10}
+						totalCount={supplierResponseRows.length}
+						pageSize={supplierResponseRows.length || 10}
 						onPageChange={() => {}}
 						emptyMessage='No suppliers invited yet.'
 						hidePagination
+						getRowId={(r) => r.rowId}
+						rowSelection={reminderSelection}
+						onRowSelectionChange={setReminderSelection}
+						enableRowSelection={(row) =>
+							isSupplierRowReminderable(row.original)
+						}
 						toolbar={
-							<div className='px-4 py-3 border-b border-border/60'>
+							<div className='px-4 py-3 border-b border-border/60 flex items-center justify-between gap-3'>
 								<h2 className='text-sm font-semibold'>
-									Supplier responses ({invitedSuppliers.length})
+									Supplier response status
 								</h2>
+								{!isReadOnly && (
+									<Button
+										variant='outline'
+										size='sm'
+										className='gap-1.5 shrink-0'
+										disabled={
+											reminderSelectionCount === 0 ||
+											sendRemindersMutation.isPending
+										}
+										onClick={handleSendReminders}
+									>
+										<Bell className='size-3.5' />
+										Send Reminder
+										{reminderSelectionCount > 0 &&
+											` (${reminderSelectionCount})`}
+									</Button>
+								)}
 							</div>
 						}
 					/>
@@ -373,18 +455,15 @@ export function SourcingRfqComponent({
 				existingSuppliers={rfq.rfqSuppliers ?? []}
 			/>
 
-			<LogQuoteModal
-				open={!!activeSupplier}
-				rfqSupplier={activeSupplier}
-				lineItems={lineItems.filter(
-					(l) =>
-						activeSupplier?.rfqSupplierItems.some(
-							(si) => si.rfqLineId === l.id
-						) && l.awardedStatus !== AwardedStatusEnum.APPROVED
-				)}
-				isPending={logQuoteMutation.isPending || editQuoteMutation.isPending}
-				onSubmit={handleSubmitQuote}
-				onClose={() => setActiveSupplier(null)}
+			<ConfirmDialog
+				open={!!supplierPendingRemoval}
+				onOpenChange={(open) => !open && setSupplierPendingRemoval(null)}
+				title='Remove supplier?'
+				description={`${supplierPendingRemoval?.name ?? 'This supplier'} will be removed from sourcing for this RFQ. You can add them back later from "Add supplier".`}
+				confirmLabel='Remove'
+				confirmVariant='destructive'
+				isPending={removeDraftSupplierMutation.isPending}
+				onConfirm={confirmRemoveSupplier}
 			/>
 		</>
 	);

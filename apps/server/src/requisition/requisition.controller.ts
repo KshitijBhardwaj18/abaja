@@ -52,6 +52,16 @@ export class RequisitionController {
 		return this.mainReadService.getRequisitions(query, session.user.id);
 	}
 
+	@Get('filter-options')
+	@ApiOperation({
+		summary:
+			'Get Organisation/Requester/Handler options for the requests filter bar',
+	})
+	@RequirePermissions(PERMISSIONS.REQUESTS_VIEW)
+	async getFilterOptions(@Session() session: UserSession) {
+		return this.mainReadService.getFilterOptions(session.user.id);
+	}
+
 	@Get('export')
 	@ApiOperation({ summary: 'Export my requisitions as Excel' })
 	@RequirePermissions(PERMISSIONS.REQUESTS_VIEW)
@@ -86,6 +96,7 @@ export class RequisitionController {
 	@RequirePermissions(PERMISSIONS.REQUESTS_VIEW)
 	async getAuditLog(
 		@Param('id', ParseUUIDPipe) id: string,
+		@Session() session: UserSession,
 		@Query('cursor') cursor?: string,
 		@Query('limit') limit?: string
 	) {
@@ -96,7 +107,7 @@ export class RequisitionController {
 		) {
 			throw new BadRequestException('Limit must be a positive integer');
 		}
-		return this.mainReadService.getAuditLog(id, {
+		return this.mainReadService.getAuditLog(id, session.user.id, {
 			cursor,
 			limit: parsedLimit,
 		});

@@ -28,8 +28,11 @@ import { useForm } from 'react-hook-form';
 import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import RequiredStar from '@/components/general/RequiredStar';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import {
 	useCreateDocumentTypeMutation,
 	useUpdateDocumentTypeMutation,
@@ -70,9 +73,11 @@ export function DocumentTypeFormPage({
 		setIsDirty(form.formState.isDirty);
 	}, [form.formState.isDirty]);
 
-	const handleSubmit = (data: CreateDocumentTypeInput) => {
-		const redirect = () => router.push('/master-data/documents');
-
+	const onSubmit = (data: CreateDocumentTypeInput) => {
+		const redirect = () => {
+			allowNextNavigation();
+			router.push('/master-data/documents-types');
+		};
 		if (isEditMode && documentType) {
 			updateMutation.mutate(
 				{ id: documentType.id, data },
@@ -82,6 +87,8 @@ export function DocumentTypeFormPage({
 			createMutation.mutate(data, { onSuccess: redirect });
 		}
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	const triggerSubmit = () => {
 		(
@@ -96,6 +103,7 @@ export function DocumentTypeFormPage({
 			<PageHeader breadcrumbs={['Master Data', 'Documents', breadcrumbLabel]} />
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={mode === 'create' ? 'Add document' : 'Edit document'}
 					subtitle={
 						mode === 'create'
@@ -120,9 +128,10 @@ export function DocumentTypeFormPage({
 					</div>
 				) : (
 					<Form {...form}>
+						<UnsavedChangesGuard when={form.formState.isDirty} />
 						<form
 							id='document-form'
-							onSubmit={form.handleSubmit(handleSubmit)}
+							onSubmit={handleSubmit}
 							className='space-y-6'
 						>
 							<Card className='overflow-hidden shadow-none px-0 pt-0'>

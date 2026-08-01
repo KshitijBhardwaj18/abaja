@@ -3,6 +3,7 @@ import type {
 	CreateRequisitionPayload,
 	PaginatedResponseType,
 	ReassignHandlersInput,
+	RequisitionFilterOptionsType,
 	RequisitionsQueryParams,
 	RequisitionType,
 	RevisionThreadEntryType,
@@ -11,6 +12,12 @@ import type {
 import { ApiClient } from '@/lib/api-client';
 
 export class RequisitionsService {
+	static async getFilterOptions() {
+		return await ApiClient.get<RequisitionFilterOptionsType>(
+			'/api/requisitions/filter-options'
+		);
+	}
+
 	static async getRequisitions(params?: RequisitionsQueryParams) {
 		return await ApiClient.get<PaginatedResponseType<RequisitionType[]>>(
 			'/api/requisitions',

@@ -24,15 +24,21 @@ export class ShipmentsQueryDto {
 	@Trim()
 	search?: string;
 
-	@IsString()
+	@IsArray()
+	@IsString({ each: true })
 	@IsOptional()
-	@Trim()
-	status?: string;
+	@Transform(({ value }) =>
+		typeof value === 'string' ? value.split(',') : value
+	)
+	status?: string[];
 
-	@IsString()
+	@IsArray()
+	@IsString({ each: true })
 	@IsOptional()
-	@Trim()
-	modeOfTransport?: string;
+	@Transform(({ value }) =>
+		typeof value === 'string' ? value.split(',') : value
+	)
+	modeOfTransport?: string[];
 
 	@Type(() => Number)
 	@IsInt()

@@ -3,11 +3,11 @@ import { NextResponse } from 'next/server';
 // Browsers block cross-origin `fetch()` reads of S3 assets that don't send
 // CORS headers (native <img> tags render fine without CORS, but reading the
 // bytes to embed in a client-generated PDF requires it). This route fetches
-// the asset server-side — where CORS doesn't apply — and streams it back
+// the asset server-side - where CORS doesn't apply - and streams it back
 // same-origin. Restricted to our S3 bucket host to avoid becoming an open
 // proxy for arbitrary URLs.
 const ALLOWED_HOST_PATTERN = /^[\w.-]+\.s3\.[\w-]+\.amazonaws\.com$/;
-const MAX_BYTES = 10 * 1024 * 1024; // 10MB — letterhead/stamp images are small
+const MAX_BYTES = 10 * 1024 * 1024; // 10MB - letterhead/stamp images are small
 
 export async function GET(request: Request) {
 	const url = new URL(request.url).searchParams.get('url');

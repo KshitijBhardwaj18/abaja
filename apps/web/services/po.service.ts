@@ -16,6 +16,10 @@ export class PoService {
 		return await ApiClient.get<ShipmentPo[]>('/api/po');
 	}
 
+	static async getPosForBilling() {
+		return await ApiClient.get<ShipmentPo[]>('/api/po/for-billing');
+	}
+
 	static async getAwardedSuppliers(requestId: string) {
 		return await ApiClient.get<AwardedSupplier[]>(
 			`/api/po/${requestId}/suppliers`
@@ -28,10 +32,14 @@ export class PoService {
 		);
 	}
 
-	static async createLocalPo(requestId: string, lineIds: string[]) {
+	static async createLocalPo(
+		requestId: string,
+		lineIds: string[],
+		purchaseType?: 'LOCAL' | 'IMPORT'
+	) {
 		return await ApiClient.post<PurchaseOrderType>(
 			`/api/po/${requestId}/local-po`,
-			{ lineIds }
+			{ lineIds, ...(purchaseType && { purchaseType }) }
 		);
 	}
 

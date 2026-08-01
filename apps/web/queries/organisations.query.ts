@@ -118,6 +118,22 @@ export const useImportOrganisations = () => {
 	});
 };
 
+export const useImportSites = () => {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (data: FormData) => OrganisationsService.uploadSites(data),
+		onSuccess: (data) => {
+			queryClient.invalidateQueries({
+				queryKey: ORGANISATIONS_QUERY_KEY.all,
+			});
+			toast.success(data.message);
+		},
+		onError: (error: Error) => {
+			toast.error(error.message);
+		},
+	});
+};
+
 export const useToggleOrgActiveMutation = () => {
 	const queryClient = useQueryClient();
 

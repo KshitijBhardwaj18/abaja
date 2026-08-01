@@ -72,7 +72,7 @@ export function getShipmentsColumns(
 				).purchaseOrder;
 				return (
 					<span className='text-[13px] text-muted-foreground'>
-						{po?.poNumber ?? '—'}
+						{po?.poNumber ?? '-'}
 					</span>
 				);
 			},
@@ -93,9 +93,9 @@ export function getShipmentsColumns(
 			header: 'Route',
 			size: 200,
 			cell: ({ row }) => {
-				const origin = row.original.pol || row.original.originCity || '—';
+				const origin = row.original.pol || row.original.originCity || '-';
 				const destination =
-					row.original.pod || row.original.destinationCity || '—';
+					row.original.pod || row.original.destinationCity || '-';
 				return (
 					<span className='text-[13px] text-muted-foreground'>
 						{origin} → {destination}
@@ -110,7 +110,7 @@ export function getShipmentsColumns(
 			cell: ({ row }) => {
 				const d = row.original.needByDate;
 				if (!d) {
-					return <span className='text-[13px] text-muted-foreground'>—</span>;
+					return <span className='text-[13px] text-muted-foreground'>-</span>;
 				}
 				return (
 					<span className='text-[13px] text-muted-foreground'>

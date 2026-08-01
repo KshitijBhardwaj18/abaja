@@ -2,9 +2,14 @@
 
 import type { CreateFreightRequestInput } from '@repo/types';
 import { Button } from '@repo/ui/components/button';
-import { Card, CardContent, CardTitle } from '@repo/ui/components/card';
+import {
+	Card,
+	CardContent,
+	CardHeader,
+	CardTitle,
+} from '@repo/ui/components/card';
 import { Textarea } from '@repo/ui/components/textarea';
-import { Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import { type UseFormReturn, useFieldArray } from 'react-hook-form';
 
 interface SpecialRequirementsSectionProps {
@@ -20,13 +25,21 @@ export function SpecialRequirementsSection({
 	});
 
 	return (
-		<Card className='shadow-none p-4'>
-			<CardContent className='space-y-4 p-0'>
-				<CardTitle className='text-base'>Special requirements</CardTitle>
+		<Card className='overflow-hidden shadow-none px-0 py-0 gap-0'>
+			<CardHeader className='border-b border-border bg-muted px-5 py-3!'>
+				<CardTitle className='flex items-center gap-2 text-base'>
+					<AlertTriangle className='size-5 text-primary' />
+					Special requirements
+				</CardTitle>
+				<p className='text-sm text-muted-foreground'>
+					Additional handling or compliance notes.
+				</p>
+			</CardHeader>
+			<CardContent className='p-5'>
 				<div className='space-y-3'>
 					{fields.length === 0 && (
 						<p className='text-sm text-muted-foreground'>
-							None yet — add the first one below.
+							None yet - add the first one below.
 						</p>
 					)}
 					{fields.map((item, index) => (

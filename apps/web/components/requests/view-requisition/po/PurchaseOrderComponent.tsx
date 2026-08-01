@@ -14,10 +14,12 @@ import { PoDetailsComponent } from './PoDetailsComponent';
 
 interface PurchaseOrderComponentProps {
 	requisition: RequisitionType;
+	selectedPoId: string | null;
+	onSelectedPoIdChange: (poId: string | null) => void;
 }
 
 // PO creation only makes sense once Purchase Head has approved and sourcing
-// has started — same gate as Quote Comparison. CLOSED stays included since a
+// has started - same gate as Quote Comparison. CLOSED stays included since a
 // closed requisition can still have leftover line items with no PO raised
 // against them yet.
 const UNLOCKED_STATUSES = new Set([
@@ -29,26 +31,43 @@ const UNLOCKED_STATUSES = new Set([
 
 export function PurchaseOrderComponent({
 	requisition,
+	selectedPoId,
+	onSelectedPoIdChange: setSelectedPoId,
 }: PurchaseOrderComponentProps) {
-	const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
 	const [createPoOpen, setCreatePoOpen] = useState(false);
-	const { canManagePO } = usePOPermissions(requisition);
+	const { canManagePO: canManagePORaw } = usePOPermissions(requisition);
+	const isCancelled = requisition.status === 'CANCELLED';
 	const isUnlocked = UNLOCKED_STATUSES.has(requisition.status);
+	// Cancellation freezes this tab into read-only history - existing POs
+	// stay visible and reviewable, but nothing can be created or edited.
+	const canManagePO = canManagePORaw && !isCancelled;
 
-	const { data: allPurchaseOrders = [], isPending: isPosPending } =
+	const { data: purchaseOrders = [], isPending: isPosPending } =
 		usePosByRequisitionQuery(requisition.id);
 
-	const purchaseOrders = allPurchaseOrders.filter(
+	// A cancelled PO (e.g. its line got cancelled) stays visible as read-only
+	// history, same principle as Sourcing/Quote Comparison - only actually
+	// active POs count for "existing supplier" dedup on Create PO, though,
+	// since a new PO for that supplier is legitimate once the old one is dead.
+	const activePurchaseOrders = purchaseOrders.filter(
 		(po) => po.status !== 'CANCELLED'
 	);
 
-	const effectiveSelectedPoId = selectedPoId ?? purchaseOrders[0]?.id ?? null;
+	const effectiveSelectedPoId = selectedPoId;
+	const selectedPo = purchaseOrders.find(
+		(po) => po.id === effectiveSelectedPoId
+	);
 	const hasPos = purchaseOrders.length > 0;
 
 	if (isPosPending) return <GlobalLoading />;
 
-	if (!isUnlocked) {
-		return (
+	if (!isUnlocked && !(isCancelled && hasPos)) {
+		return isCancelled ? (
+			<LockedPlaceholder
+				title='This request has been cancelled'
+				description='No purchase orders had been raised before this request was cancelled.'
+			/>
+		) : (
 			<LockedPlaceholder
 				title='Purchase Order is locked'
 				description='Waiting for Purchase Head approval before a PO can be created.'
@@ -58,7 +77,13 @@ export function PurchaseOrderComponent({
 
 	return (
 		<div className='space-y-4 mt-2'>
-			{/* Header with top-right Create PO — only when POs already exist */}
+			{isCancelled && (
+				<div className='rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground'>
+					This request was cancelled — showing purchase order history as of
+					cancellation. Nothing here can be edited.
+				</div>
+			)}
+			{/* Header with top-right Create PO - only when POs already exist */}
 			{hasPos && (
 				<div className='flex items-center justify-between'>
 					<div>
@@ -89,7 +114,7 @@ export function PurchaseOrderComponent({
 							po={po}
 							isSelected={effectiveSelectedPoId === po.id}
 							onViewManage={() =>
-								setSelectedPoId((prev) => (prev === po.id ? null : po.id))
+								setSelectedPoId(effectiveSelectedPoId === po.id ? null : po.id)
 							}
 						/>
 					))}
@@ -126,10 +151,11 @@ export function PurchaseOrderComponent({
 					poId={effectiveSelectedPoId}
 					requisition={requisition}
 					onDeleted={() => setSelectedPoId(null)}
+					isReadOnly={isCancelled || selectedPo?.status === 'CANCELLED'}
 				/>
 			)}
 
-			{/* Create PO Modal — remounted fresh each time it opens so internal
+			{/* Create PO Modal - remounted fresh each time it opens so internal
 				selection state (e.g. the local items multi-select) never carries
 				over from a previous open */}
 			{createPoOpen && (
@@ -139,7 +165,7 @@ export function PurchaseOrderComponent({
 					requestId={requisition.id}
 					existingSupplierIds={
 						new Set(
-							purchaseOrders
+							activePurchaseOrders
 								.map((po) => po.supplierId)
 								.filter((id): id is string => id !== null)
 						)

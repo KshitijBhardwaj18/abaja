@@ -1,9 +1,6 @@
 services:
   albahja-app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: albahja:latest
+    image: 876169278021.dkr.ecr.ap-south-1.amazonaws.com/albahja:staging-latest
     container_name: albahja-app
     command: sh -c "pnpm db:deploy && pnpm start"
     ports:
@@ -19,7 +16,7 @@ services:
       - app_network
 
   albahja-worker:
-    image: albahja:latest
+    image: 876169278021.dkr.ecr.ap-south-1.amazonaws.com/albahja:staging-latest
     container_name: albahja-worker
     command: sh -c "pnpm start:worker"
     env_file:

@@ -5,8 +5,9 @@ import { PurchaseOrderSchema } from '@repo/schemas';
 import type { CreatePurchaseOrderInput, PurchaseOrderType } from '@repo/types';
 import { Card } from '@repo/ui/components/card';
 import { Form } from '@repo/ui/components/form';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import { useUpdatePoMutation } from '@/queries';
 import { PoHeaderSection } from './po-header-section';
 import { PoLineItemsSection } from './po-line-items-section';
@@ -29,6 +30,9 @@ function poToFormValues(po: PurchaseOrderType): CreatePurchaseOrderInput {
 		currency: po.currency ?? 'OMR',
 		rateToOmanRial: po.rateToOmanRial ? Number(po.rateToOmanRial) : undefined,
 		toSupplier: po.toSupplier ?? '',
+		toSupplierAddress: po.toSupplierAddress ?? '',
+		masterSupplierId: po.masterSupplier?.id ?? null,
+		correspondenceOrgName: po.correspondenceOrgName ?? '',
 		correspondenceAddress: po.correspondenceAddress ?? '',
 		deliveryTo: po.deliveryTo ?? '',
 		subject: po.subject ?? '',
@@ -50,6 +54,12 @@ function poToFormValues(po: PurchaseOrderType): CreatePurchaseOrderInput {
 		supplierDiscountPercentage: po.supplierDiscountPercentage
 			? Number(po.supplierDiscountPercentage)
 			: 0,
+		additionalCharges: (po.additionalCharges ?? []).map((c) => ({
+			id: c.id,
+			srNo: c.srNo,
+			label: c.label,
+			amount: Number(c.amount),
+		})),
 		subtotal: Number(po.subtotal),
 		vatAmount: Number(po.vatAmount),
 		totalAmount: Number(po.totalAmount),
@@ -67,9 +77,18 @@ interface PoFormProps {
 	po: PurchaseOrderType;
 	readOnly?: boolean;
 	onSaveStateChange?: (state: { isDirty: boolean; isSaving: boolean }) => void;
+	// Lets the parent keep a live snapshot of unsaved edits, so switching to
+	// the Preview tab (a separate, unmounted view) can still reflect what the
+	// user just typed instead of only showing the last-saved server data.
+	onValuesChange?: (values: CreatePurchaseOrderInput) => void;
 }
 
-export function PoForm({ po, readOnly, onSaveStateChange }: PoFormProps) {
+export function PoForm({
+	po,
+	readOnly,
+	onSaveStateChange,
+	onValuesChange,
+}: PoFormProps) {
 	const updatePo = useUpdatePoMutation();
 
 	const defaultValues = useMemo(() => poToFormValues(po), [po]);
@@ -85,26 +104,38 @@ export function PoForm({ po, readOnly, onSaveStateChange }: PoFormProps) {
 
 	const isDirty = form.formState.isDirty;
 	const isSaving = updatePo.isPending;
+	const liveValues = form.watch();
 
 	useEffect(() => {
 		onSaveStateChange?.({ isDirty, isSaving });
 	}, [isDirty, isSaving, onSaveStateChange]);
 
-	const handleSubmit = (data: CreatePurchaseOrderInput) => {
+	// form.watch() returns a new object reference every render, so depending
+	// on `liveValues` directly would fire this on every keystroke-unrelated
+	// re-render too. Comparing a serialized snapshot in a ref (and running
+	// with no dependency array) reports actual value changes only, without
+	// lying to the exhaustive-deps rule about what the effect depends on.
+	const lastReportedRef = useRef<string | null>(null);
+	useEffect(() => {
+		const snapshot = JSON.stringify(liveValues);
+		if (snapshot === lastReportedRef.current) return;
+		lastReportedRef.current = snapshot;
+		onValuesChange?.(liveValues);
+	});
+
+	const onSubmit = (data: CreatePurchaseOrderInput) => {
 		updatePo.mutate({ poId: po.id, data });
 	};
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
 
 	return (
 		<Card className='rounded-2xl p-4 gap-0 shadow-none'>
 			<Form {...form}>
-				<form
-					onSubmit={form.handleSubmit(handleSubmit)}
-					id='po-form'
-					className='space-y-6'
-				>
+				<form onSubmit={handleSubmit} id='po-form' className='space-y-6'>
 					<fieldset disabled={readOnly}>
 						<div className='space-y-6'>
-							<PoHeaderSection form={form} />
+							<PoHeaderSection form={form} po={po} />
 							<PoLineItemsSection form={form} po={po} />
 							<PoShippingSection form={form} />
 							<PoTermsSection form={form} />

@@ -1,0 +1,15 @@
+export const CASH_PURCHASES_EXPORT_HEADERS = [
+	'CP Number',
+	'Requisition',
+	'Organisation',
+	'Site',
+	'Category',
+	'Supplier',
+	'Handler',
+	'Logged On Behalf Of',
+	'Purchase Date',
+	'Total Amount',
+	'Receipt Number',
+	'Notes',
+	'Items',
+] as const;

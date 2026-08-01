@@ -9,6 +9,7 @@ import { TableActionsMenu } from '@/components/shared/TableActionsMenu';
 import { CategoryStatusCell } from './CategoryStatusCell';
 
 interface CategoriesColumnsOptions {
+	onView?: (id: string) => void;
 	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 }
@@ -70,21 +71,20 @@ export function getCategoriesColumns(
 		});
 	}
 
-	if (canUpdate || canDelete) {
-		columns.push({
-			id: 'actions',
-			header: 'Actions',
-			size: 75,
-			cell: ({ row }) => (
-				<TableActionsMenu
-					onEdit={() => options?.onEdit?.(row.original.id)}
-					canEdit={canUpdate}
-					onDelete={() => options?.onDelete?.(row.original.id)}
-					canDelete={canDelete}
-				/>
-			),
-		});
-	}
+	columns.push({
+		id: 'actions',
+		header: 'Actions',
+		size: 75,
+		cell: ({ row }) => (
+			<TableActionsMenu
+				onView={() => options?.onView?.(row.original.id)}
+				onEdit={() => options?.onEdit?.(row.original.id)}
+				canEdit={canUpdate}
+				onDelete={() => options?.onDelete?.(row.original.id)}
+				canDelete={canDelete}
+			/>
+		),
+	});
 
 	return columns;
 }

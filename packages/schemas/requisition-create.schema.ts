@@ -52,8 +52,8 @@ export const LineItemSchema = z.object({
 
 export const CreateRequisitionSchema = z.object({
 	lineType: z.enum(ItemTypeEnum),
-	departmentId: StringSchema,
-	requesterId: StringSchema.optional(),
+	departmentId: StringSchema.min(1, 'Organisation is required'),
+	requesterId: StringSchema.min(1, 'Requester is required'),
 	remarks: StringSchema.optional(),
 	lines: z.array(LineItemSchema).min(1, 'At least one line item is required'),
 	attachments: z.array(z.custom<File>()).optional(),

@@ -1,19 +1,30 @@
 import {
 	BadRequestException,
+	ForbiddenException,
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
-import { type Prisma, Prisma as PrismaNamespace } from '@repo/db';
+import {
+	type FreightRequestStatus,
+	type ModeOfTransport,
+	type Prisma,
+	Prisma as PrismaNamespace,
+} from '@repo/db';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type {
 	CreateShipmentDto,
 	UpdateShipmentDto,
 } from '../dto/create-shipment.dto';
 import type { ShipmentsQueryDto } from '../dto/shipments-query.dto';
+import { buildShipmentAccessWhere } from '../utils/shipment-access-where';
+import { ShipmentsAuditService } from './shipments-audit.service';
 
 @Injectable()
 export class ShipmentsService {
-	constructor(private readonly prisma: PrismaService) {}
+	constructor(
+		private readonly prisma: PrismaService,
+		private readonly auditService: ShipmentsAuditService
+	) {}
 
 	private readonly includeRelations = {
 		purchaseOrder: {
@@ -23,7 +34,7 @@ export class ShipmentsService {
 		deliveryOrganisation: { select: { id: true, name: true, address: true } },
 	} satisfies Prisma.FreightRequestInclude;
 
-	async getShipments(query: ShipmentsQueryDto) {
+	async getShipments(query: ShipmentsQueryDto, userId: string) {
 		const page = Math.max(1, Number.isFinite(query.page) ? query.page : 1);
 		const pageSize = Math.min(
 			100,
@@ -31,34 +42,41 @@ export class ShipmentsService {
 		);
 		const skip = (page - 1) * pageSize;
 
-		const where: Prisma.FreightRequestWhereInput = {};
+		// Access scoping already uses OR internally (default handler OR
+		// per-line handler) - keeping it in its own AND branch means the
+		// search filter's own OR below can never accidentally overwrite it.
+		const accessWhere = await buildShipmentAccessWhere(this.prisma, userId);
+		const where: Prisma.FreightRequestWhereInput = { AND: [accessWhere] };
 		if (query.ids?.length) {
 			where.id = { in: query.ids };
 		}
 		if (query.search) {
-			where.OR = [
-				{
-					requestNumber: {
-						contains: query.search,
-						mode: 'insensitive',
-					},
-				},
-				{
-					purchaseOrder: {
-						poNumber: {
+			(where.AND as Prisma.FreightRequestWhereInput[]).push({
+				OR: [
+					{
+						requestNumber: {
 							contains: query.search,
 							mode: 'insensitive',
 						},
 					},
-				},
-			];
+					{
+						purchaseOrder: {
+							poNumber: {
+								contains: query.search,
+								mode: 'insensitive',
+							},
+						},
+					},
+				],
+			});
 		}
-		if (query.status) {
-			where.status = query.status as Prisma.EnumFreightRequestStatusFilter;
+		if (query.status?.length) {
+			where.status = { in: query.status as FreightRequestStatus[] };
 		}
-		if (query.modeOfTransport) {
-			where.modeOfTransport =
-				query.modeOfTransport as Prisma.EnumModeOfTransportFilter;
+		if (query.modeOfTransport?.length) {
+			where.modeOfTransport = {
+				in: query.modeOfTransport as ModeOfTransport[],
+			};
 		}
 
 		const [data, totalCount] = await Promise.all([
@@ -75,7 +93,9 @@ export class ShipmentsService {
 		return { data, totalCount, page, limit: pageSize };
 	}
 
-	async getShipmentSummary(id: string) {
+	async getShipmentSummary(id: string, userId: string) {
+		await this.verifyCanAccessShipment(id, userId);
+
 		const shipment = await this.prisma.freightRequest.findUnique({
 			where: { id },
 			select: {
@@ -109,11 +129,21 @@ export class ShipmentsService {
 				requisition: {
 					select: { id: true, requisitionNumber: true },
 				},
+				freightRequestSuppliers: {
+					select: { incoterm: true },
+					where: { incoterm: { not: null } },
+				},
 			},
 		});
 		if (!shipment) {
 			throw new NotFoundException(`Freight request with id '${id}' not found`);
 		}
+
+		const incoterms = [
+			...new Set(
+				shipment.freightRequestSuppliers.map((s) => s.incoterm).filter(Boolean)
+			),
+		].join(', ');
 
 		return {
 			...shipment,
@@ -121,10 +151,13 @@ export class ShipmentsService {
 			cargoReadyDate: shipment.cargoReadyDate,
 			deliveryOrganisation: shipment.deliveryOrganisation?.name ?? null,
 			hasFreightPo: shipment.freightPurchaseOrders.length > 0,
+			incoterms: incoterms || null,
 		};
 	}
 
-	async getShipmentById(id: string) {
+	async getShipmentById(id: string, userId: string) {
+		await this.verifyCanAccessShipment(id, userId);
+
 		const shipment = await this.prisma.freightRequest.findUnique({
 			where: { id },
 			include: {
@@ -165,6 +198,27 @@ export class ShipmentsService {
 			throw new NotFoundException(`Freight request with id '${id}' not found`);
 		}
 		return shipment;
+	}
+
+	// Distinguishes "doesn't exist" (NotFound) from "exists but you're not
+	// the default/assigned handler for it" (Forbidden) - same split the
+	// requisition read side uses in verifyCanOpen.
+	private async verifyCanAccessShipment(id: string, userId: string) {
+		const accessWhere = await buildShipmentAccessWhere(this.prisma, userId);
+		const exists = await this.prisma.freightRequest.findUnique({
+			where: { id },
+			select: { id: true },
+		});
+		if (!exists) {
+			throw new NotFoundException(`Freight request with id '${id}' not found`);
+		}
+		const accessible = await this.prisma.freightRequest.findFirst({
+			where: { AND: [{ id }, accessWhere] },
+			select: { id: true },
+		});
+		if (!accessible) {
+			throw new ForbiddenException('You do not have access to this shipment');
+		}
 	}
 
 	private buildCargoCreateData(
@@ -252,7 +306,7 @@ export class ShipmentsService {
 		};
 	}
 
-	async createShipment(dto: CreateShipmentDto) {
+	async createShipment(dto: CreateShipmentDto, actorId: string) {
 		const po = await this.prisma.purchaseOrder.findUnique({
 			where: { id: dto.purchaseOrderId },
 			select: { id: true, requisitionId: true },
@@ -330,6 +384,16 @@ export class ShipmentsService {
 				return shipment;
 			});
 
+			const snapshot = await this.auditService.findSnapshot(result.id);
+			if (snapshot) {
+				this.auditService.emitCreated({
+					freightRequestId: result.id,
+					actorId,
+					requestNumber: result.requestNumber,
+					snapshot,
+				});
+			}
+
 			return {
 				message: 'Freight request created successfully',
 				id: result.id,
@@ -350,11 +414,9 @@ export class ShipmentsService {
 		}
 	}
 
-	async updateShipment(id: string, dto: UpdateShipmentDto) {
-		const existing = await this.prisma.freightRequest.findUnique({
-			where: { id },
-		});
-		if (!existing) {
+	async updateShipment(id: string, dto: UpdateShipmentDto, actorId: string) {
+		const before = await this.auditService.findSnapshot(id);
+		if (!before) {
 			throw new NotFoundException(`Freight request with id '${id}' not found`);
 		}
 
@@ -432,16 +494,30 @@ export class ShipmentsService {
 			}
 		});
 
+		const after = await this.auditService.findSnapshot(id);
+		if (after) {
+			this.auditService.emitUpdated({
+				freightRequestId: id,
+				actorId,
+				before,
+				after,
+			});
+		}
+
 		return { message: 'Freight request updated successfully' };
 	}
 
-	async deleteShipment(id: string) {
-		const existing = await this.prisma.freightRequest.findUnique({
-			where: { id },
-		});
-		if (!existing) {
+	async deleteShipment(id: string, actorId: string) {
+		const snapshot = await this.auditService.findSnapshot(id);
+		if (!snapshot) {
 			throw new NotFoundException(`Freight request with id '${id}' not found`);
 		}
+
+		this.auditService.emitDeleted({
+			freightRequestId: id,
+			actorId,
+			snapshot,
+		});
 
 		await this.prisma.freightRequest.delete({ where: { id } });
 		return { message: 'Freight request deleted successfully' };

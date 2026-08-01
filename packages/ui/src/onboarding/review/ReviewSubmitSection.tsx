@@ -42,7 +42,7 @@ export default function ReviewSubmitSection({
 
 	const submitLabel =
 		status === 'UNDER_REVIEW'
-			? 'Submitted — awaiting review'
+			? 'Submitted - awaiting review'
 			: status === 'IN_PROGRESS' || status === 'NOT_STARTED'
 				? 'Submit for review'
 				: 'Resubmit for review';
@@ -70,7 +70,7 @@ export default function ReviewSubmitSection({
 					<CheckCircle2 className='size-4 text-emerald-600' />
 					<AlertTitle>Approved</AlertTitle>
 					<AlertDescription>
-						Approved on {formatDateTime(supplier.reviewedAt) ?? '—'}.
+						Approved on {formatDateTime(supplier.reviewedAt) ?? '-'}.
 					</AlertDescription>
 				</Alert>
 			)}
@@ -79,7 +79,7 @@ export default function ReviewSubmitSection({
 					<CheckCircle2 className='size-4 text-blue-600' />
 					<AlertTitle>Under review</AlertTitle>
 					<AlertDescription>
-						Submitted on {formatDateTime(supplier.submittedAt) ?? '—'}.
+						Submitted on {formatDateTime(supplier.submittedAt) ?? '-'}.
 						We&apos;ll let you know once it&apos;s reviewed.
 					</AlertDescription>
 				</Alert>

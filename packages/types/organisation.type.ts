@@ -3,6 +3,7 @@ import {
 	Organisation,
 	OrganisationCategory,
 	OrganisationSite,
+	SiteOrganisation,
 } from '@repo/db';
 import {
 	CreateSiteSchema,
@@ -52,8 +53,12 @@ export type OrganisationCategoryType = Omit<
 	category: Omit<Category, 'createdAt' | 'updatedAt'>;
 };
 
+export type SiteOrganisationLinkType = SiteOrganisation & {
+	site: OrganisationSite;
+};
+
 export type OrganisationType = Organisation & {
-	organisationSites?: OrganisationSite[];
+	siteLinks?: SiteOrganisationLinkType[];
 	categories: OrganisationCategoryType[];
 	factoryManager?: { id: string; name: string } | null;
 };
@@ -71,8 +76,14 @@ export type OrganisationsQueryParams = PaginatedRequestType & {
 export type CreateSiteInput = z.infer<typeof CreateSiteSchema>;
 export type UpdateSiteInput = z.infer<typeof UpdateSiteSchema>;
 
-export type SiteType = OrganisationSite & {
+export type SiteOrganisationRefType = {
+	id: string;
+	organisationId: string;
 	organisation: { id: string; name: string; code: string };
+};
+
+export type SiteType = OrganisationSite & {
+	organisations: SiteOrganisationRefType[];
 };
 
 export type SitesQueryParams = PaginatedRequestType & {

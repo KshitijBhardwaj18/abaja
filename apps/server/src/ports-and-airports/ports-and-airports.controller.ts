@@ -55,6 +55,7 @@ export class PortsAndAirportsController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all ports and airports' })
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllPortsAndAirports() {
 		return this.portsAndAirportsService.getAllPortsAndAirports();
 	}

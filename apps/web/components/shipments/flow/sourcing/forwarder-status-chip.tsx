@@ -15,8 +15,8 @@ export function ForwarderStatusChip({
 		FREIGHT_SUPPLIER_STATUS_CONFIG.DRAFT ?? {
 			label: 'Unknown',
 			dot: 'bg-gray-400',
-			bg: 'bg-gray-100',
-			border: 'border-gray-300',
+			bg: 'bg-gray-100 dark:bg-gray-800',
+			border: 'border-gray-300 dark:border-gray-600',
 		};
 
 	return (

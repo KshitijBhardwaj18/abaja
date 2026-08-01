@@ -2,6 +2,21 @@ import { deepTrim } from '@repo/utils';
 import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import axios, { isAxiosError } from 'axios';
 import { envConfig } from '@/config/env.config';
+
+// Preserves the HTTP status code that a plain Error would otherwise discard,
+// so callers (React Query's retry logic in particular) can tell a permanent
+// 4xx (bad request, forbidden, not found - retrying won't help) apart from a
+// transient network/5xx failure worth retrying.
+export class ApiError extends Error {
+	status?: number;
+
+	constructor(message: string, status?: number) {
+		super(message);
+		this.name = 'ApiError';
+		this.status = status;
+	}
+}
+
 export class ApiClient {
 	private static async getServerSideHeaders(): Promise<Record<string, string>> {
 		if (typeof globalThis.window !== 'undefined') {
@@ -79,10 +94,13 @@ export class ApiClient {
 			return response.data;
 		} catch (err) {
 			if (isAxiosError(err)) {
-				throw new Error(err.response?.data.message || 'Something went wrong');
+				throw new ApiError(
+					err.response?.data.message || 'Something went wrong',
+					err.response?.status
+				);
 			}
 			console.log(err);
-			throw new Error('Something went wrong');
+			throw new ApiError('Something went wrong');
 		}
 	}
 

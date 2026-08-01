@@ -5,13 +5,19 @@ import { SampleFormatLayout } from '@/components/general/SampleFormatLayout';
 
 const COMMON_COLUMNS = [
 	{
+		header: 'Code',
+		tooltip:
+			'Item/Service code. If provided and matches an existing record, it will be updated. If omitted, a new code is auto-generated.',
+		sampleValue: 'ITM-0001',
+	},
+	{
 		header: 'Name',
 		tooltip: 'Name (required).',
 		sampleValue: 'AC annual maintenance',
 	},
 	{
 		header: 'Category Code',
-		tooltip: 'Category code — must match an existing category (required).',
+		tooltip: 'Category code - must match an existing category (required).',
 		sampleValue: 'PACK-MAT',
 	},
 ];
@@ -40,6 +46,12 @@ const TAIL_COLUMNS = [
 		tooltip: 'ACTIVE or INACTIVE. Defaults to ACTIVE if omitted.',
 		sampleValue: 'ACTIVE',
 	},
+	{
+		header: 'Sites',
+		tooltip:
+			'Comma-separated site codes to link to this item. Must match existing site codes.',
+		sampleValue: 'SITE-001, SITE-002',
+	},
 ];
 
 export function ItemsSampleFormat({
@@ -64,7 +76,8 @@ export function ItemsSampleFormat({
 			instructions={
 				<div className='space-y-2 text-sm text-muted-foreground'>
 					<p>
-						- Records are matched by <strong>Name</strong> +{' '}
+						- If <strong>Code</strong> is provided, records are matched by code
+						first. Otherwise, matched by <strong>Name</strong> +{' '}
 						<strong>Category Code</strong>. If a match is found, the record is
 						updated; otherwise a new record is created.
 					</p>
@@ -78,6 +91,10 @@ export function ItemsSampleFormat({
 							code.
 						</p>
 					)}
+					<p>
+						- <strong>Sites</strong> is optional. Provide comma-separated site
+						codes to link the item to specific sites.
+					</p>
 				</div>
 			}
 		/>

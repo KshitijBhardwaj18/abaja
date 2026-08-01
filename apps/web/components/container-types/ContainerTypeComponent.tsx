@@ -76,7 +76,7 @@ export function ContainerTypeComponent() {
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
 				<SectionHeader
 					title='Container Types'
-					description='Shipment and container catalogue — sea, air, courier and road options.'
+					description='Shipment and container catalogue - sea, air, courier and road options.'
 					actions={
 						<>
 							<RoleWrapper

@@ -3,9 +3,10 @@
 import type { CreatePurchaseOrderInput, PurchaseOrderType } from '@repo/types';
 import { Input } from '@repo/ui/components/input';
 import { formatCurrency } from '@repo/utils';
-import { useCallback, useMemo } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import { useCallback, useEffect, useMemo } from 'react';
+import { type UseFormReturn, useFieldArray } from 'react-hook-form';
 import { PaginatedTable } from '@/components/paginated-table';
+import { AddedCostsEditor } from '@/components/requests/added-costs-editor';
 import { useAllItemsQuery } from '@/queries';
 import { useAllImportDocumentsQuery } from '@/queries/import-documents.query';
 import { getPoLineItemColumns } from './po-line-items-columns';
@@ -21,6 +22,7 @@ export function PoLineItemsSection({ form, po }: PoLineItemsSectionProps) {
 		[]) as CreatePurchaseOrderInput['lineItems'];
 	const discountPct = (form.watch('supplierDiscountPercentage') ?? 0) as number;
 	const currency = (form.watch('currency') ?? 'OMR') as string;
+	const rateToOmanRial = form.watch('rateToOmanRial');
 
 	const { data: items = [] } = useAllItemsQuery({});
 	const itemOptions = useMemo(
@@ -34,6 +36,13 @@ export function PoLineItemsSection({ form, po }: PoLineItemsSectionProps) {
 
 	const { data: importDocuments = [] } = useAllImportDocumentsQuery();
 
+	const {
+		fields: chargeFields,
+		append: appendCharge,
+		remove: removeCharge,
+	} = useFieldArray({ control: form.control, name: 'additionalCharges' });
+	const watchedCharges = form.watch('additionalCharges') ?? [];
+
 	const { subtotal, vatTotal, grandTotal } = useMemo(() => {
 		let sub = 0;
 		let vat = 0;
@@ -44,14 +53,24 @@ export function PoLineItemsSection({ form, po }: PoLineItemsSectionProps) {
 			sub += discounted;
 			vat += lineVat;
 		}
-		return { subtotal: sub, vatTotal: vat, grandTotal: sub + vat };
-	}, [lineItems, discountPct]);
+		// Named extra costs (freight, packing, legalisation, etc.) sit on top of
+		// subtotal + VAT - flat amounts, not subject to discount or VAT.
+		const charges = watchedCharges.reduce((sum, c) => sum + (c.amount || 0), 0);
+		return {
+			subtotal: sub,
+			vatTotal: vat,
+			grandTotal: sub + vat + charges,
+		};
+	}, [lineItems, discountPct, watchedCharges]);
 
-	useMemo(() => {
+	useEffect(() => {
 		form.setValue('subtotal', subtotal);
 		form.setValue('vatAmount', vatTotal);
 		form.setValue('totalAmount', grandTotal);
 	}, [subtotal, vatTotal, grandTotal, form]);
+
+	const totalInRial =
+		currency !== 'OMR' && rateToOmanRial ? grandTotal * rateToOmanRial : null;
 
 	const updateLineItem = useCallback(
 		(index: number, field: string, value: string | number | null) => {
@@ -112,8 +131,8 @@ export function PoLineItemsSection({ form, po }: PoLineItemsSectionProps) {
 							Line Items
 						</p>
 						<p className='text-xs text-muted-foreground mt-0.5'>
-							Capture the finished product each line feeds, per item (internal
-							&mdash; not printed).
+							Capture the finished product each line feeds, per item (internal -
+							not printed).
 						</p>
 					</div>
 				}
@@ -121,42 +140,91 @@ export function PoLineItemsSection({ form, po }: PoLineItemsSectionProps) {
 
 			{/* Totals */}
 			<div className='flex justify-end'>
-				<div className='border border-border rounded-lg p-3 space-y-1 min-w-[280px]'>
-					<div className='flex justify-between text-sm text-muted-foreground'>
+				<div className='border border-border rounded-lg p-3 space-y-2 w-[320px]'>
+					<div className='flex items-center justify-between text-sm text-muted-foreground'>
 						<span>Subtotal</span>
 						<span>{formatCurrency(subtotal, currency)}</span>
 					</div>
-					<div className='flex justify-between text-sm text-muted-foreground'>
+
+					<div className='flex items-center justify-between gap-3 text-sm'>
+						<label htmlFor='discount-pct' className='text-muted-foreground'>
+							Discount before VAT (%)
+						</label>
+						<Input
+							id='discount-pct'
+							type='number'
+							min={0}
+							max={100}
+							value={discountPct}
+							onChange={(e) =>
+								form.setValue(
+									'supplierDiscountPercentage',
+									Number.parseFloat(e.target.value) || 0,
+									{ shouldDirty: true }
+								)
+							}
+							className='h-8 w-28 text-right'
+						/>
+					</div>
+
+					<div className='flex items-center justify-between text-sm text-muted-foreground'>
 						<span>VAT</span>
 						<span>{formatCurrency(vatTotal, currency)}</span>
 					</div>
-					<div className='flex justify-between text-sm font-semibold pt-1 border-t border-border'>
+
+					<div className='border-t border-border pt-2'>
+						<AddedCostsEditor
+							title='Additional charges'
+							addButtonLabel='Add charge'
+							fields={chargeFields}
+							values={watchedCharges}
+							onAdd={() =>
+								appendCharge({
+									srNo: chargeFields.length + 1,
+									label: '',
+									amount: 0,
+								})
+							}
+							onRemove={removeCharge}
+							onChangeLabel={(index, value) =>
+								form.setValue(`additionalCharges.${index}.label`, value, {
+									shouldDirty: true,
+								})
+							}
+							onChangeAmount={(index, value) =>
+								form.setValue(`additionalCharges.${index}.amount`, value, {
+									shouldDirty: true,
+								})
+							}
+						/>
+					</div>
+
+					<div className='flex items-center justify-between text-sm font-semibold pt-2 border-t border-border'>
 						<span>Total ({currency})</span>
 						<span>{formatCurrency(grandTotal, currency)}</span>
 					</div>
-				</div>
-			</div>
 
-			{/* Discount */}
-			<div className='max-w-xs'>
-				<label htmlFor='discount-pct' className='text-sm font-medium'>
-					Discount before VAT (%)
-				</label>
-				<Input
-					id='discount-pct'
-					type='number'
-					min={0}
-					max={100}
-					value={discountPct}
-					onChange={(e) =>
-						form.setValue(
-							'supplierDiscountPercentage',
-							Number.parseFloat(e.target.value) || 0,
-							{ shouldDirty: true }
-						)
-					}
-					className='mt-1.5'
-				/>
+					{currency !== 'OMR' && (
+						<div className='rounded-md border border-dashed border-border p-2 space-y-1'>
+							<div className='flex items-center justify-between text-xs text-muted-foreground'>
+								<span>Exchange rate</span>
+								<span>
+									{rateToOmanRial
+										? `1 ${currency} = ${rateToOmanRial} OMR`
+										: 'Not set'}
+								</span>
+							</div>
+							<div className='flex items-center justify-between text-sm font-semibold'>
+								<span>Total (OMR)</span>
+								<span>
+									{totalInRial != null
+										? formatCurrency(totalInRial, 'OMR')
+										: '-'}
+								</span>
+							</div>
+						</div>
+					)}
+				</div>
 			</div>
 		</div>
 	);

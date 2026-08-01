@@ -68,7 +68,7 @@ export function PermitsComponent() {
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-4'>
 				<SectionHeader
 					title='Permits'
-					description='Import permits per importer and HS code — the available quantity deducts as POs draw on the HS code.'
+					description='Import permits per importer and HS code - the available quantity deducts as POs draw on the HS code.'
 					actions={
 						<>
 							<RoleWrapper permissions={[PERMISSIONS.PERMITS_IMPORT.value]}>

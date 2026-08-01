@@ -23,8 +23,12 @@ export async function syncRequisitionAccess(
 			factoryManagerId: true,
 			purchaseHeadId: true,
 			procurementHandlerId: true,
+			// Not filtered by status - a handler who was ever assigned to a line
+			// keeps visibility into the requisition even after that line (or the
+			// whole requisition) is cancelled, so it doesn't vanish from their
+			// Requests table. What they can *do* with it is governed separately
+			// by the read-only checks in each tab, not by access itself.
 			lines: {
-				where: { status: { not: 'CANCELLED' } },
 				select: { handlerId: true },
 			},
 		},

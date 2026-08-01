@@ -17,6 +17,7 @@ export interface RawSupplierRow {
 	Email?: string;
 	Types?: string;
 	Country?: string;
+	Categories?: string;
 	[key: string]: string | number | null | undefined;
 }
 
@@ -25,6 +26,7 @@ export interface ParsedSupplierRow {
 	email: string;
 	types: SupplierTypeEnum[];
 	country: string;
+	categoryCodes?: string[];
 }
 
 export interface ParsedSuppliersOutput {

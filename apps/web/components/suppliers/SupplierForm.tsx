@@ -16,12 +16,15 @@ import {
 } from '@repo/ui/components/form';
 import { Input } from '@repo/ui/components/input';
 import { MultiSelect } from '@repo/ui/components/multi-select';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
+import { UnsavedChangesGuard } from '@/components/general/UnsavedChangesGuard';
+import { useSubmitWithErrorFocus } from '@/hooks/useSubmitWithErrorFocus';
 import { useAllCategoriesQuery } from '@/queries';
 
 interface SupplierFormProps {
 	onSubmit: (data: SupplierInput) => void;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
 const TYPE_OPTIONS = SUPPLIER_TYPE_OPTIONS.map((t) => ({
@@ -29,7 +32,7 @@ const TYPE_OPTIONS = SUPPLIER_TYPE_OPTIONS.map((t) => ({
 	value: t.value,
 }));
 
-export function SupplierForm({ onSubmit }: SupplierFormProps) {
+export function SupplierForm({ onSubmit, onDirtyChange }: SupplierFormProps) {
 	const { data: allCategories = [], isLoading: isCategoriesLoading } =
 		useAllCategoriesQuery();
 
@@ -54,13 +57,16 @@ export function SupplierForm({ onSubmit }: SupplierFormProps) {
 		},
 	});
 
+	useEffect(() => {
+		onDirtyChange?.(form.formState.isDirty);
+	}, [form.formState.isDirty, onDirtyChange]);
+
+	const handleSubmit = useSubmitWithErrorFocus(form, onSubmit);
+
 	return (
 		<Form {...form}>
-			<form
-				id='supplier-form'
-				onSubmit={form.handleSubmit(onSubmit)}
-				className='space-y-6'
-			>
+			<UnsavedChangesGuard when={form.formState.isDirty} />
+			<form id='supplier-form' onSubmit={handleSubmit} className='space-y-6'>
 				<div className='grid grid-cols-1 gap-x-6 gap-y-6 md:grid-cols-2'>
 					<FormField
 						control={form.control}

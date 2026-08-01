@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import GlobalLoading from '@/app/loading';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import { useCreateSiteMutation, useUpdateSiteMutation } from '@/queries';
 import { SiteForm } from './SiteForm';
 
@@ -32,13 +33,19 @@ export function SiteFormPage({ mode, site, isLoading }: SiteFormPageProps) {
 	const handleSubmit = (data: CreateSiteInput | UpdateSiteInput) => {
 		if (mode === 'create') {
 			createMutation.mutate(data as CreateSiteInput, {
-				onSuccess: () => router.push('/master-data/organisations'),
+				onSuccess: () => {
+					allowNextNavigation();
+					router.push('/master-data/organisations?tab=sites');
+				},
 			});
 		} else if (site) {
 			updateMutation.mutate(
 				{ id: site.id, data: data as UpdateSiteInput },
 				{
-					onSuccess: () => router.push('/master-data/organisations'),
+					onSuccess: () => {
+						allowNextNavigation();
+						router.push('/master-data/organisations?tab=sites');
+					},
 				}
 			);
 		}
@@ -57,6 +64,7 @@ export function SiteFormPage({ mode, site, isLoading }: SiteFormPageProps) {
 			<PageHeader breadcrumbs={['Master Data', 'Organisations', actionLabel]} />
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title={mode === 'create' ? 'Add new site' : 'Edit site'}
 					subtitle={
 						mode === 'create'

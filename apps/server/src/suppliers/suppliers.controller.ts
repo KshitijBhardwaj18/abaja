@@ -58,6 +58,13 @@ export class SuppliersController {
 		return this.suppliersService.getStats();
 	}
 
+	@Get('all')
+	@ApiOperation({ summary: 'Get all suppliers (unpaginated, for dropdowns)' })
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
+	async getAllSuppliers() {
+		return this.suppliersService.getAllSuppliers();
+	}
+
 	@Get('export')
 	@ApiOperation({ summary: 'Export suppliers as Excel' })
 	@RequirePermissions(PERMISSIONS.SUPPLIERS_EXPORT)
@@ -82,14 +89,6 @@ export class SuppliersController {
 	@RequirePermissions(PERMISSIONS.SUPPLIERS_VIEW)
 	async getSuppliers(@Query() query: SuppliersQueryDto) {
 		return this.suppliersService.getSuppliers(query);
-	}
-
-	// a;;
-	@Get('all')
-	@ApiOperation({ summary: 'Get all suppliers' })
-	@RequirePermissions(PERMISSIONS.SUPPLIERS_VIEW)
-	async getAllSuppliers() {
-		return this.suppliersService.getAllSuppliers();
 	}
 
 	@Post()

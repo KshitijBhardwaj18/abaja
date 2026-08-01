@@ -48,7 +48,7 @@ export class ImportDocumentsController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all permits and exemptions (no pagination)' })
-	@RequirePermissions(PERMISSIONS.PERMITS_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllDocuments() {
 		return this.service.getAllDocuments();
 	}

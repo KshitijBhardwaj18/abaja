@@ -1,5 +1,5 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
 import {
 	IsArray,
 	IsDateString,
@@ -64,6 +64,27 @@ export class UpdatePoLineItemDto {
 	importDocumentId?: string | null;
 }
 
+export class UpdatePoAdditionalChargeDto {
+	@ApiPropertyOptional()
+	@IsUUID()
+	@IsOptional()
+	id?: string;
+
+	@ApiPropertyOptional()
+	@IsNumber()
+	@IsOptional()
+	srNo?: number;
+
+	@ApiProperty()
+	@IsString()
+	label: string;
+
+	@ApiProperty()
+	@IsNumber()
+	@Min(0)
+	amount: number;
+}
+
 export class UpdatePoDto {
 	@ApiPropertyOptional()
 	@IsDateString()
@@ -103,6 +124,22 @@ export class UpdatePoDto {
 	@IsString()
 	@IsOptional()
 	toSupplier?: string;
+
+	@ApiPropertyOptional()
+	@IsString()
+	@IsOptional()
+	toSupplierAddress?: string;
+
+	@ApiPropertyOptional()
+	@Transform(({ value }) => (value === '' ? null : value))
+	@IsUUID()
+	@IsOptional()
+	masterSupplierId?: string | null;
+
+	@ApiPropertyOptional()
+	@IsString()
+	@IsOptional()
+	correspondenceOrgName?: string;
 
 	@ApiPropertyOptional()
 	@IsString()
@@ -169,4 +206,11 @@ export class UpdatePoDto {
 	@Type(() => UpdatePoLineItemDto)
 	@IsOptional()
 	lineItems?: UpdatePoLineItemDto[];
+
+	@ApiPropertyOptional({ type: [UpdatePoAdditionalChargeDto] })
+	@IsArray()
+	@ValidateNested({ each: true })
+	@Type(() => UpdatePoAdditionalChargeDto)
+	@IsOptional()
+	additionalCharges?: UpdatePoAdditionalChargeDto[];
 }

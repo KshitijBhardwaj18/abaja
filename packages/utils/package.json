@@ -11,8 +11,9 @@
 	},
 	"dependencies": {
 		"@repo/constants": "workspace:*",
+		"@repo/db": "workspace:*",
 		"@repo/enums": "workspace:*",
 		"@repo/types": "workspace:*",
-		"@repo/db": "workspace:*"
+		"to-words": "^5.6.1"
 	}
 }

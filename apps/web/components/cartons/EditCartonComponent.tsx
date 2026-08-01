@@ -8,6 +8,7 @@ import GlobalLoading from '@/app/loading';
 import LoadingButton from '@/components/general/LoadingButton';
 import { PageHeader } from '@/components/page-header';
 import { FormPageHeader } from '@/components/shared/form-page-header';
+import { allowNextNavigation } from '@/hooks/useUnsavedChangesConfirm';
 import { useCartonByIdQuery, useUpdateCartonMutation } from '@/queries';
 import { CartonForm } from './carton-form';
 
@@ -27,6 +28,7 @@ export function EditCartonComponent({ id }: EditCartonComponentProps) {
 			{ id, data: { ...data, isActive: data.isActive ?? true } },
 			{
 				onSuccess: () => {
+					allowNextNavigation();
 					router.push('/master-data/cartons');
 				},
 			}
@@ -65,10 +67,11 @@ export function EditCartonComponent({ id }: EditCartonComponentProps) {
 			<PageHeader breadcrumbs={['Master Data', 'Carton', 'Edit Carton']} />
 			<div className='flex-1 min-w-0 overflow-y-auto p-6 space-y-6'>
 				<FormPageHeader
+					isDirty={isDirty}
 					title='Edit carton'
 					subtitle={
 						carton
-							? `Update the details below — ${carton.code}${carton.name ? ` · ${carton.name}` : ''}`
+							? `Update the details below - ${carton.code}${carton.name ? ` · ${carton.name}` : ''}`
 							: 'Update the carton details below.'
 					}
 					actions={

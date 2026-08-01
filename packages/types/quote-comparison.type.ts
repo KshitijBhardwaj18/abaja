@@ -1,5 +1,7 @@
 import type { AwardedStatusEnum } from '@repo/enums';
-import type { RfqSupplierItemType } from './rfq.type';
+import type { AddedCostLabelType, RfqSupplierItemType } from './rfq.type';
+
+export type { AddedCostLabelType };
 
 // Quote Comparison types — independent of rfq.type.ts
 
@@ -11,6 +13,7 @@ export type QuoteComparisonSupplierItemType = Pick<
 	| 'taxPct'
 	| 'leadTimeDays'
 	| 'paymentTerms'
+	| 'addedCostAmounts'
 >;
 
 export type QuoteComparisonSupplierType = {
@@ -20,6 +23,7 @@ export type QuoteComparisonSupplierType = {
 	leadTimeDays: number | null;
 	quotedTotal: number | null;
 	discountPct: number | null;
+	rateToOmanRial: number | null;
 	qualifications: string[];
 	remarks: string | null;
 };
@@ -29,9 +33,12 @@ export type QuoteComparisonLineItemType = {
 	itemName: string;
 	quantity: number;
 	uom: string;
+	isCancelled: boolean;
+	isPoLocked: boolean;
 	rewardedSupplierId: string | null;
 	awardedStatus: AwardedStatusEnum | null;
 	rejectionReason: string | null;
+	addedCosts: AddedCostLabelType[];
 	supplierItems: QuoteComparisonSupplierItemType[];
 };
 

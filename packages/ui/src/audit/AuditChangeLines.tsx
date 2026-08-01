@@ -14,7 +14,7 @@ export function AuditChangeLines({ entry, config }: AuditChangeLinesProps) {
 			{entry.metadata.map((change: AuditFieldChange, index: number) => {
 				const from = displayValue(change.from);
 				const to = displayValue(change.to);
-				const isFirstEntry = from === '—';
+				const isFirstEntry = from === '-';
 				return (
 					<p
 						key={`${change.field}-${index}`}

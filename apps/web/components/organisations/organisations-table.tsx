@@ -15,6 +15,7 @@ interface OrganisationsTableProps {
 	pageSize: number;
 	onPageChange: (page: number) => void;
 	onPageSizeChange?: (pageSize: number) => void;
+	onView?: (id: string) => void;
 	onEdit?: (id: string) => void;
 	onDelete?: (id: string) => void;
 	rowSelection?: RowSelectionState;
@@ -29,6 +30,7 @@ export function OrganisationsTable({
 	pageSize,
 	onPageChange,
 	onPageSizeChange,
+	onView,
 	onEdit,
 	onDelete,
 	rowSelection,
@@ -36,8 +38,8 @@ export function OrganisationsTable({
 }: OrganisationsTableProps) {
 	const user = useAuth();
 	const columns = useMemo(
-		() => getOrganisationsColumns(user, { onEdit, onDelete }),
-		[user, onEdit, onDelete]
+		() => getOrganisationsColumns(user, { onView, onEdit, onDelete }),
+		[user, onView, onEdit, onDelete]
 	);
 
 	return (
@@ -51,7 +53,7 @@ export function OrganisationsTable({
 			onPageChange={onPageChange}
 			onPageSizeChange={onPageSizeChange}
 			emptyMessage='No organisations found.'
-			onRowClick={(row) => onEdit?.(row.id)}
+			onRowClick={(row) => onView?.(row.id)}
 			rowSelection={rowSelection}
 			onRowSelectionChange={onRowSelectionChange}
 			getRowId={(row) => row.id}

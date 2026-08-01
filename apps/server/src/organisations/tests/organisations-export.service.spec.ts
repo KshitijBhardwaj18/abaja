@@ -60,7 +60,7 @@ describe('OrganisationsExportService', () => {
 				isoFormNumber: 'ORG/F/53',
 				address: '123 Main St',
 				isFMApprovalRequired: true,
-				organisationSites: [{ name: 'Site A' }],
+				siteLinks: [{ site: { name: 'Site A' } }],
 				categories: [{ category: { name: 'Raw Materials' } }],
 			},
 		]);
@@ -82,7 +82,7 @@ describe('OrganisationsExportService', () => {
 				isoFormNumber: null,
 				address: null,
 				isFMApprovalRequired: false,
-				organisationSites: [],
+				siteLinks: [],
 				categories: [],
 			},
 		]);
@@ -103,7 +103,7 @@ describe('OrganisationsExportService', () => {
 				isoFormNumber: 'ORG/F/53',
 				address: '123 Main St',
 				isFMApprovalRequired: true,
-				organisationSites: [{ name: 'Site A' }],
+				siteLinks: [{ site: { name: 'Site A' } }],
 				categories: [{ category: { name: 'Raw Materials' } }],
 			},
 		]);

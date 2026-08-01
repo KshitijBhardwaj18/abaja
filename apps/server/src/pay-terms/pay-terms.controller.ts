@@ -53,7 +53,7 @@ export class PayTermsController {
 
 	@Get('all')
 	@ApiOperation({ summary: 'Get all payment terms' })
-	@RequirePermissions(PERMISSIONS.PAY_TERMS_VIEW)
+	@RequirePermissions(PERMISSIONS.MASTER_DATA_VIEW_ALL)
 	async getAllPayTerms() {
 		return this.payTermsService.getAllPayTerms();
 	}

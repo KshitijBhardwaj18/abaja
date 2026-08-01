@@ -1,4 +1,5 @@
 import type {
+	POStatus,
 	Requisition,
 	RequisitionAttachment,
 	RequisitionLineItem,
@@ -53,6 +54,15 @@ export type RevisionThreadEntryType = RequisitionRevisionThread & {
 	user: { id: string; name: string };
 };
 
+export type RequisitionPurchaseOrderType = {
+	id: string;
+	poNumber: string;
+	poDate: Date;
+	totalAmount: string;
+	currency: string | null;
+	status: POStatus;
+};
+
 export type RequisitionType = Requisition & {
 	requestedBy: { id: string; name: string; email: string };
 	organisation?: { id: string; name: string; code: string } | null;
@@ -61,6 +71,7 @@ export type RequisitionType = Requisition & {
 	procurementHandler?: { id: string; name: string } | null;
 	lines: RequisitionLineType[];
 	attachments?: AttachmentType[];
+	purchaseOrders?: RequisitionPurchaseOrderType[];
 };
 
 export interface LineAssignmentInput {
@@ -89,7 +100,18 @@ export interface ReassignHandlersInput {
 export interface RequisitionsQueryParams {
 	page?: number;
 	limit?: number;
-	status?: string;
+	status?: string[];
 	search?: string;
 	ids?: string[];
+	organisationId?: string[];
+	requesterId?: string[];
+	handlerId?: string[];
+	dateFrom?: string;
+	dateTo?: string;
+}
+
+export interface RequisitionFilterOptionsType {
+	organisations: { id: string; name: string; code: string }[];
+	requesters: { id: string; name: string }[];
+	handlers: { id: string; name: string }[];
 }

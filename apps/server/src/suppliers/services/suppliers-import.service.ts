@@ -33,15 +33,15 @@ export class SuppliersImportService {
 				continue;
 			}
 
-			// Reuses the standard create flow — generates a code, creates the
-			// linked user, sends the onboarding invite, and logs the audit
-			// event exactly as a manual "Add Supplier" would.
+			const categoryIds = await this.resolveCategoryIds(row.categoryCodes);
+
 			await this.suppliersService.createSupplier(
 				{
 					name: row.name,
 					email: row.email,
 					types: row.types,
 					country: row.country,
+					categoryIds,
 				},
 				actorId
 			);
@@ -55,5 +55,25 @@ export class SuppliersImportService {
 			created,
 			updated: skipped,
 		};
+	}
+
+	private async resolveCategoryIds(
+		categoryCodes?: string[]
+	): Promise<string[] | undefined> {
+		if (!categoryCodes || categoryCodes.length === 0) return undefined;
+
+		const categories = await this.prisma.category.findMany({
+			where: { code: { in: categoryCodes } },
+			select: { id: true, code: true },
+		});
+
+		const foundCodes = new Set(categories.map((c) => c.code));
+		for (const code of categoryCodes) {
+			if (!foundCodes.has(code)) {
+				this.logger.warn(`Category with code '${code}' not found, skipping`);
+			}
+		}
+
+		return categories.length > 0 ? categories.map((c) => c.id) : undefined;
 	}
 }

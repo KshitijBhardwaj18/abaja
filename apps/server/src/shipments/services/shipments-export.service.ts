@@ -1,19 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { SHIPMENT_EXPORT_HEADERS } from '@repo/constants';
-import type { Prisma } from '@repo/db';
+import type { FreightRequestStatus, ModeOfTransport } from '@repo/db';
 import { formatDate } from '@repo/utils';
 import { PrismaService } from 'src/prisma/prisma.service';
 import * as XLSX from 'xlsx';
 import type { ShipmentsQueryDto } from '../dto/shipments-query.dto';
+import { buildShipmentAccessWhere } from '../utils/shipment-access-where';
 
 @Injectable()
 export class ShipmentsExportService {
 	constructor(private readonly prisma: PrismaService) {}
 
 	async exportShipments(
-		query: ShipmentsQueryDto
+		query: ShipmentsQueryDto,
+		userId: string
 	): Promise<{ buffer: Buffer; filename: string }> {
-		const where: Prisma.FreightRequestWhereInput = {};
+		const where = await buildShipmentAccessWhere(this.prisma, userId);
 		if (query.ids?.length) {
 			where.id = { in: query.ids };
 		}
@@ -23,12 +25,13 @@ export class ShipmentsExportService {
 				mode: 'insensitive',
 			};
 		}
-		if (query.status) {
-			where.status = query.status as Prisma.EnumFreightRequestStatusFilter;
+		if (query.status?.length) {
+			where.status = { in: query.status as FreightRequestStatus[] };
 		}
-		if (query.modeOfTransport) {
-			where.modeOfTransport =
-				query.modeOfTransport as Prisma.EnumModeOfTransportFilter;
+		if (query.modeOfTransport?.length) {
+			where.modeOfTransport = {
+				in: query.modeOfTransport as ModeOfTransport[],
+			};
 		}
 
 		const items = await this.prisma.freightRequest.findMany({

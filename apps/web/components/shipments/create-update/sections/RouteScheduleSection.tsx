@@ -1,7 +1,13 @@
 'use client';
 
+import { ModeOfTransportEnum } from '@repo/enums';
 import type { CreateFreightRequestInput } from '@repo/types';
-import { Card, CardContent, CardTitle } from '@repo/ui/components/card';
+import {
+	Card,
+	CardContent,
+	CardHeader,
+	CardTitle,
+} from '@repo/ui/components/card';
 import {
 	FormControl,
 	FormField,
@@ -10,34 +16,36 @@ import {
 	FormMessage,
 } from '@repo/ui/components/form';
 import { Input } from '@repo/ui/components/input';
+import { Route } from 'lucide-react';
 import type { UseFormReturn } from 'react-hook-form';
+import { AirportPortSelect } from '@/components/general/AirportPortSelect';
 import { DatePicker } from '@/components/general/DatePicker';
 import RequiredStar from '@/components/general/RequiredStar';
-import SearchableSelect from '@/components/general/SearchableSelect';
-import { useAllPortsAndAirportsQuery } from '@/queries';
 
 interface RouteScheduleSectionProps {
 	form: UseFormReturn<CreateFreightRequestInput>;
 }
 
 export function RouteScheduleSection({ form }: RouteScheduleSectionProps) {
-	const { data: portsAndAirports } = useAllPortsAndAirportsQuery();
-
 	const modeOfTransport = form.watch('modeOfTransport');
-	const isSea = modeOfTransport === 'BY_SEA';
-	const isRoad = modeOfTransport === 'BY_ROAD';
-	const showPortFields = isSea || modeOfTransport === 'BY_AIR';
-	const showCityFields = isRoad || modeOfTransport === 'BY_COURIER';
-
-	const portOptions = (portsAndAirports ?? []).map((p) => ({
-		value: p.code,
-		label: `${p.code} - ${p.name}`,
-	}));
+	const isSea = modeOfTransport === ModeOfTransportEnum.SEA;
+	const isRoad = modeOfTransport === ModeOfTransportEnum.ROAD;
+	const showPortFields = isSea || modeOfTransport === ModeOfTransportEnum.AIR;
+	const showCityFields =
+		isRoad || modeOfTransport === ModeOfTransportEnum.COURIER;
 
 	return (
-		<Card className='shadow-none p-4'>
-			<CardContent className='space-y-4 p-0'>
-				<CardTitle className='text-base'>Route & schedule</CardTitle>
+		<Card className='overflow-hidden shadow-none px-0 py-0 gap-0'>
+			<CardHeader className='border-b border-border bg-muted px-5 py-3!'>
+				<CardTitle className='flex items-center gap-2 text-base'>
+					<Route className='size-5 text-primary' />
+					Route & schedule
+				</CardTitle>
+				<p className='text-sm text-muted-foreground'>
+					Origin, destination and key dates.
+				</p>
+			</CardHeader>
+			<CardContent className='p-5'>
 				<div className='grid grid-cols-3 gap-x-4 gap-y-5 items-start'>
 					{showPortFields && (
 						<>
@@ -48,19 +56,18 @@ export function RouteScheduleSection({ form }: RouteScheduleSectionProps) {
 									<FormItem>
 										<FormLabel>
 											{isSea
-												? 'POL — Port of Loading'
-												: 'POL — Airport of Loading'}{' '}
+												? 'POL - Port of Loading'
+												: 'POL - Airport of Loading'}{' '}
 											<RequiredStar />
 										</FormLabel>
 										<FormControl>
-											<SearchableSelect
-												options={portOptions}
+											<AirportPortSelect
 												value={field.value ?? ''}
 												onChange={field.onChange}
 												placeholder={
 													isSea
-														? 'POL — Port of Loading'
-														: 'POL — Airport of Loading'
+														? 'POL - Port of Loading'
+														: 'POL - Airport of Loading'
 												}
 												searchPlaceholder='Search...'
 											/>
@@ -77,19 +84,18 @@ export function RouteScheduleSection({ form }: RouteScheduleSectionProps) {
 									<FormItem>
 										<FormLabel>
 											{isSea
-												? 'POD — Port of Discharge'
-												: 'POD — Airport of Discharge'}{' '}
+												? 'POD - Port of Discharge'
+												: 'POD - Airport of Discharge'}{' '}
 											<RequiredStar />
 										</FormLabel>
 										<FormControl>
-											<SearchableSelect
-												options={portOptions}
+											<AirportPortSelect
 												value={field.value ?? ''}
 												onChange={field.onChange}
 												placeholder={
 													isSea
-														? 'POD — Port of Discharge'
-														: 'POD — Airport of Discharge'
+														? 'POD - Port of Discharge'
+														: 'POD - Airport of Discharge'
 												}
 												searchPlaceholder='Search...'
 											/>
@@ -224,9 +230,6 @@ export function RouteScheduleSection({ form }: RouteScheduleSectionProps) {
 										minDate={new Date()}
 									/>
 								</FormControl>
-								<p className='text-xs text-muted-foreground'>
-									Cannot be earlier than today.
-								</p>
 								<FormMessage />
 							</FormItem>
 						)}

@@ -1,0 +1,72 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: self-hosted
+    if: contains(github.event.head_commit.message, 'DEPLOY')
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.PROD_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.PROD_AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
+
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        env:
+          ECR_REGISTRY: 628306021019.dkr.ecr.ap-south-1.amazonaws.com
+          ECR_REPOSITORY: albahja
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            --build-arg NEXT_PUBLIC_APP_URL=https://app.albahja.heizen.tech \
+            --build-arg NEXT_PUBLIC_API_URL=https://api.albahja.heizen.tech \
+            --build-arg NEXT_PUBLIC_BETTER_AUTH_URL=https://api.albahja.heizen.tech \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY:latest \
+            .
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+
+      - name: Deploy server service
+        run: |
+          aws ecs update-service \
+            --cluster albahja \
+            --service albahja-server \
+            --force-new-deployment \
+            --region ap-south-1
+
+      - name: Deploy web service
+        run: |
+          aws ecs update-service \
+            --cluster albahja \
+            --service albahja-web \
+            --force-new-deployment \
+            --region ap-south-1
+
+      - name: Wait for server deployment
+        run: |
+          aws ecs wait services-stable \
+            --cluster albahja \
+            --services albahja-server \
+            --region ap-south-1
+
+      - name: Wait for web deployment
+        run: |
+          aws ecs wait services-stable \
+            --cluster albahja \
+            --services albahja-web \
+            --region ap-south-1
